@@ -1,0 +1,250 @@
+.beginner-mistakes-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-6);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.page-header {
+  text-align: center;
+  margin-bottom: var(--sp-4);
+}
+
+.page-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.page-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+.mistakes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.mistake-card {
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mistake-card:hover {
+  border-color: var(--blue);
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.15);
+}
+
+.mistake-card.selected {
+  border-color: var(--blue);
+  background: rgba(27, 42, 107, 0.05);
+}
+
+.mistake-card h3 {
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-primary);
+}
+
+.mistake-card .cost {
+  margin: 0 0 var(--sp-2) 0;
+  color: #FF6B6B;
+  font-weight: 600;
+}
+
+.mistake-card .description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.mistake-detail-panel {
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.detail-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-primary);
+}
+
+.btn-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+
+.btn-close:hover {
+  color: var(--text-primary);
+}
+
+.detail-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.detail-section h4 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.detail-section p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.cost-highlight {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #FF6B6B;
+}
+
+.detail-section ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.detail-section li {
+  margin-bottom: var(--sp-1);
+  line-height: 1.6;
+}
+
+.success-stories {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.success-stories h3 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.stories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.story-card {
+  padding: var(--sp-4);
+  background: rgba(76, 175, 80, 0.05);
+  border: 1px solid rgba(76, 175, 80, 0.3);
+  border-radius: var(--radius-md);
+  border-left: 4px solid #4CAF50;
+}
+
+.story-card h4 {
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-primary);
+}
+
+.story-card p {
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-muted);
+  line-height: 1.6;
+  font-style: italic;
+}
+
+.story-card .author {
+  display: block;
+  color: #4CAF50;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.action-buttons {
+  display: flex;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn {
+  padding: var(--sp-3) var(--sp-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #1a2a6b;
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.3);
+}
+
+.btn-secondary {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+@media (max-width: 768px) {
+  .page-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .mistakes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-content {
+    grid-template-columns: 1fr;
+  }
+
+  .stories-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .action-buttons {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+  }
+}

@@ -4,10 +4,10 @@ const ToastContext = createContext(null);
 
 function ToastItem({ id, message, type, duration, onDismiss }) {
   return (
-    <div className={`toast toast-${type}`} style={{ '--toast-duration': `${duration}ms` }}>
+    <div className={`toast toast-${type}`} style={{ '--toast-duration': `${duration}ms` }} role={type === 'error' ? 'alert' : 'status'}>
       <div className="toast-top">
         <span>{message}</span>
-        <button className="toast-dismiss" onClick={() => onDismiss(id)}>✕</button>
+        <button className="toast-dismiss" onClick={() => onDismiss(id)} aria-label="Dismiss notification">✕</button>
       </div>
       <div className="toast-progress" />
     </div>
@@ -30,7 +30,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={addToast}>
       {children}
-      <div className="toast-container">
+      <div className="toast-container" aria-live="polite" aria-atomic="false">
         {toasts.map(t => (
           <ToastItem key={t.id} {...t} onDismiss={dismiss} />
         ))}

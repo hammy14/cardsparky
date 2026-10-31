@@ -1,0 +1,637 @@
+.singles-vs-wax {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.guide-header {
+  text-align: center;
+  margin-bottom: var(--sp-8);
+}
+
+.guide-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.guide-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+/* Tabs Navigation */
+.tabs-navigation {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-6);
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.tab-btn {
+  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+/* Tab Content */
+.tab-content {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.content-section h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.content-section > p {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-4);
+  line-height: 1.6;
+}
+
+/* Comparison Table */
+.comparison-table-container {
+  overflow-x: auto;
+  margin: var(--sp-4) 0;
+}
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.comparison-table th {
+  background: var(--blue);
+  color: white;
+  padding: var(--sp-4);
+  text-align: left;
+  font-weight: 600;
+}
+
+.comparison-table td {
+  padding: var(--sp-4);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.comparison-table tr:nth-child(even) {
+  background: var(--bg-secondary);
+}
+
+.aspect-col {
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 150px;
+}
+
+.singles-col {
+  color: var(--green);
+  min-width: 250px;
+}
+
+.wax-col {
+  color: var(--orange);
+  min-width: 250px;
+}
+
+/* Verdict Box */
+.verdict-box {
+  background: var(--bg-primary);
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.verdict-box h3 {
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.verdict-box p {
+  margin-bottom: var(--sp-2);
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.verdict-box strong {
+  color: var(--text-primary);
+}
+
+/* Sport Selector */
+.sport-selector {
+  margin: var(--sp-4) 0;
+  padding: var(--sp-4);
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+}
+
+.sport-selector label {
+  display: block;
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.sport-buttons {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.sport-btn {
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+}
+
+.sport-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.sport-btn.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+/* Probability Card */
+.probability-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.probability-card h3 {
+  font-size: 1.3rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.probability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.prob-item {
+  padding: var(--sp-3);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.prob-item strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-1);
+}
+
+.prob-item span {
+  font-size: 1.3rem;
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.odds-breakdown {
+  margin: var(--sp-4) 0;
+}
+
+.odds-breakdown h4 {
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.odds-item {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.odds-item:last-child {
+  border-bottom: none;
+}
+
+.odds-label {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.odds-value {
+  color: var(--orange);
+  font-weight: 500;
+}
+
+.odds-warning {
+  padding: var(--sp-3);
+  background: rgba(255, 152, 0, 0.1);
+  border-left: 4px solid var(--orange);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  margin-top: var(--sp-4);
+}
+
+/* ROI Comparison */
+.roi-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0;
+}
+
+.roi-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.roi-card h3 {
+  font-size: 1.2rem;
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.breakdown {
+  margin-bottom: var(--sp-3);
+}
+
+.breakdown strong {
+  display: block;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.breakdown ul {
+  list-style-position: inside;
+  color: var(--text-secondary);
+}
+
+.breakdown li {
+  margin-bottom: var(--sp-1);
+  font-size: 0.9rem;
+}
+
+.roi-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.metric {
+  text-align: center;
+}
+
+.metric strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-1);
+}
+
+.metric span {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.verdict {
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-weight: 500;
+}
+
+.verdict.negative {
+  background: rgba(244, 67, 54, 0.1);
+  color: #f44336;
+}
+
+.verdict.positive {
+  background: rgba(76, 175, 80, 0.1);
+  color: var(--green);
+}
+
+/* Cost Breakdown Section */
+.cost-breakdown-section {
+  margin-top: var(--sp-6);
+}
+
+.cost-breakdown-section h3 {
+  font-size: 1.3rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.cost-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.cost-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.cost-card h4 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.cost-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.cost-item {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-2);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.cost-item .label {
+  color: var(--text-secondary);
+}
+
+.cost-item .value {
+  font-weight: 600;
+  color: var(--blue);
+}
+
+/* Decision Grid */
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0;
+}
+
+.decision-item {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.scenario {
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-2);
+}
+
+.recommendation {
+  display: inline-block;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  margin-bottom: var(--sp-2);
+  font-size: 0.9rem;
+}
+
+.recommendation.singles {
+  background: rgba(76, 175, 80, 0.2);
+  color: var(--green);
+}
+
+.recommendation.wax {
+  background: rgba(255, 152, 0, 0.2);
+  color: var(--orange);
+}
+
+.reason {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Decision Summary */
+.decision-summary {
+  margin-top: var(--sp-6);
+}
+
+.decision-summary h3 {
+  font-size: 1.3rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.summary-box {
+  background: var(--bg-primary);
+  border-left: 4px solid;
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.summary-box h4 {
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.summary-box ul {
+  list-style-position: inside;
+  color: var(--text-secondary);
+}
+
+.summary-box li {
+  margin-bottom: var(--sp-2);
+}
+
+.singles-box {
+  border-left-color: var(--green);
+}
+
+.wax-box {
+  border-left-color: var(--orange);
+}
+
+/* Practices Grid */
+.practices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0;
+}
+
+.practice-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  text-align: center;
+}
+
+.practice-icon {
+  font-size: 2rem;
+  margin-bottom: var(--sp-2);
+}
+
+.practice-card h3 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.practice-card p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Strategy Box */
+.strategy-box {
+  background: var(--bg-primary);
+  border: 2px solid var(--blue);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+  margin-top: var(--sp-6);
+}
+
+.strategy-box h3 {
+  font-size: 1.3rem;
+  margin-bottom: var(--sp-4);
+  color: var(--blue);
+}
+
+.strategy-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.step {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+.step-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--blue);
+  color: white;
+  border-radius: 50%;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.step-content strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-1);
+}
+
+.step-content p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .singles-vs-wax {
+    padding: var(--sp-4);
+  }
+
+  .guide-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .tabs-navigation {
+    flex-direction: column;
+  }
+
+  .tab-btn {
+    border-bottom: none;
+    border-left: 3px solid transparent;
+    justify-content: flex-start;
+  }
+
+  .tab-btn.active {
+    border-bottom: none;
+    border-left-color: var(--blue);
+  }
+
+  .comparison-table {
+    font-size: 0.9rem;
+  }
+
+  .comparison-table td,
+  .comparison-table th {
+    padding: var(--sp-2);
+  }
+
+  .roi-comparison {
+    grid-template-columns: 1fr;
+  }
+
+  .cost-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .practices-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .strategy-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .sport-buttons {
+    flex-direction: column;
+  }
+
+  .sport-btn {
+    width: 100%;
+  }
+}

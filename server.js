@@ -3,28 +3,263 @@ import mysql from 'mysql2/promise'
 import cors from 'cors'
 import dotenv from 'dotenv'
 import bcrypt from 'bcrypt'
+import crypto from 'crypto'
+import ebayAdvancedRoutes from './routes/ebayAdvanced.js'
+import ebayTasks888_895Routes from './routes/ebayTasks888_895.js'
+import mobileRoutes from './routes/mobile.js'
+// Single source of truth for the category->db/table map (shared with the
+// frontend). Used to derive the server-side table/db allow-lists.
+import { VALID_SET_TABLES as SPORT_SET_TABLES } from './src/config/sports.js'
 
-dotenv.config()
+// Load environment variables
+// Try production path first, then fall back to .env.development for local dev
+const productionEnvPath = process.env.ENV_PATH || '.env'
+dotenv.config({ path: productionEnvPath })
+// Also load .env.development to pick up local dev overrides (PORT, etc.)
+if (!process.env.NODE_ENV || process.env.NODE_ENV === 'development') {
+  dotenv.config({ path: '.env.development' })
+}
 
 const app = express()
 
 // ── CORS Configuration ────────────────────────────────────────────────────────
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:5174').split(',').map(s => s.trim())
-app.use(cors({ 
-  origin: (origin, cb) => (!origin || ALLOWED_ORIGINS.includes(origin)) ? cb(null, true) : cb(null, false), 
-  credentials: true 
-}))
-app.use(express.json())
+
+// Manual CORS middleware
+app.use((req, res, next) => {
+  const origin = req.get('origin')
+  // Allow if no origin (same-origin requests) or if origin is in allowed list
+  if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+    res.set('Access-Control-Allow-Origin', origin || '*')
+    res.set('Access-Control-Allow-Credentials', 'true')
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH')
+    res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
+    res.set('Access-Control-Max-Age', '86400')
+  }
+  // Always respond to OPTIONS requests
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200)
+  }
+  next()
+})
+
+app.use(express.json({ limit: '25mb' })) // headroom for large Set Finder CSV imports
+
+// ── No-cache for dynamic API responses ─────────────────────────────────────────
+// Express auto-generates a (weak) ETag for JSON responses but sets no
+// Cache-Control header. A response with an ETag and no Cache-Control is
+// eligible for the browser's *heuristic* caching: the browser may reuse the
+// cached copy without revalidating for a while. That caused a real bug where a
+// card's price change (e.g. saved as 11.50) persisted in the DB, but the
+// Individual Cards page kept showing the previously cached value (33.57) on
+// refresh because the browser served a stale /api/mycards/individual response
+// instead of refetching. These endpoints are all live, per-user data that
+// must never be cached, so force revalidation and drop the ETag entirely.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+  res.set('Pragma', 'no-cache')
+  res.set('Expires', '0')
+  next()
+})
+
+// ── eBay Marketplace Account Deletion/Closure Notifications ────────────────────
+// Mandatory compliance endpoint: every eBay production keyset must either
+// subscribe to these notifications or apply for an exemption, or eBay disables
+// the keyset. Since CardSparky's schema (ebay_orders: buyerId/buyerUsername)
+// is designed to persist eBay user data, we comply by subscribing rather than
+// claiming the "not persisting data" exemption.
+//
+// Setup: in the eBay Developer Portal (developer.ebay.com/my/keys), under the
+// Production keyset's Notifications settings, register:
+//   Endpoint URL:        https://cardsparky.com/api/ebay/deletion-notification
+//   Verification Token:  value of EBAY_DELETION_VERIFICATION_TOKEN (below)
+// eBay immediately sends a GET with ?challenge_code=... to validate the
+// endpoint, then later sends real POST notifications when a user requests
+// account deletion. Docs: https://developer.ebay.com/develop/guides-v2/marketplace-user-account-deletion
+const EBAY_DELETION_ENDPOINT = process.env.EBAY_DELETION_ENDPOINT || 'https://cardsparky.com/api/ebay/deletion-notification'
+const EBAY_DELETION_VERIFICATION_TOKEN = process.env.EBAY_DELETION_VERIFICATION_TOKEN
+
+app.get('/api/ebay/deletion-notification', (req, res) => {
+  const { challenge_code } = req.query
+  if (!challenge_code) {
+    return res.status(400).json({ error: 'Missing challenge_code' })
+  }
+  if (!EBAY_DELETION_VERIFICATION_TOKEN) {
+    console.error('[eBay Deletion Notification] EBAY_DELETION_VERIFICATION_TOKEN is not set - cannot answer challenge')
+    return res.status(500).json({ error: 'Verification token not configured' })
+  }
+  // eBay-mandated hash: SHA-256 of challengeCode + verificationToken + endpoint,
+  // concatenated in exactly that order, using the exact registered endpoint URL.
+  const hash = crypto.createHash('sha256')
+  hash.update(challenge_code)
+  hash.update(EBAY_DELETION_VERIFICATION_TOKEN)
+  hash.update(EBAY_DELETION_ENDPOINT)
+  const challengeResponse = hash.digest('hex')
+  res.status(200).json({ challengeResponse })
+})
+
+app.post('/api/ebay/deletion-notification', async (req, res) => {
+  try {
+    const { metadata, notification } = req.body || {}
+    const topic = metadata?.topic
+    const notificationId = notification?.notificationId
+    const userId = notification?.data?.userId
+    const username = notification?.data?.username
+
+    if (topic !== 'MARKETPLACE_ACCOUNT_DELETION') {
+      console.warn('[eBay Deletion Notification] Unexpected topic:', topic)
+      return res.sendStatus(200) // still ack so eBay doesn't retry indefinitely
+    }
+
+    console.log(`[eBay Deletion Notification] Received deletion request - notificationId=${notificationId} userId=${userId} username=${username}`)
+
+    // Purge any eBay-sourced data tied to this user from our own tables.
+    // ebay_orders is the only table that currently stores eBay user identifiers
+    // (buyerId / buyerUsername) - see migrations/phase2_ebay_tables.sql.
+    if (userId && pools['IndCards']) {
+      try {
+        await pools['IndCards'].query(
+          'DELETE FROM ebay_orders WHERE buyerId = ? OR buyerUsername = ?',
+          [userId, username || null]
+        )
+      } catch (dbErr) {
+        // Log but still acknowledge - eBay disables the keyset if we don't
+        // return 2xx within 24h, and retrying won't fix a query/schema error.
+        console.error('[eBay Deletion Notification] Failed to purge buyer data:', dbErr.message)
+      }
+    }
+
+    // 200/201/202/204 are all acceptable acknowledgements.
+    res.sendStatus(204)
+  } catch (err) {
+    console.error('[eBay Deletion Notification] Handler error:', err.message)
+    // Still ack with 2xx where possible is not appropriate here since we don't
+    // know the notification was processed; let it fail so eBay retries.
+    res.status(500).json({ error: err.message })
+  }
+})
 
 const pools = {}
+// One pool per database. With ~29 databases an unbounded pool could blow past
+// the GoDaddy MySQL connection cap under load, so cap each pool and queue
+// overflow instead of opening unlimited connections. Tunable via DB_CONN_LIMIT.
+const DB_CONN_LIMIT = parseInt(process.env.DB_CONN_LIMIT) || 3
 process.env.DB_NAMES.split(',').forEach(db => {
-  pools[db.trim()] = mysql.createPool({
+  const trimmedDb = db.trim()
+  pools[trimmedDb] = mysql.createPool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     port: process.env.DB_PORT,
-    database: db.trim()
+    database: trimmedDb,
+    waitForConnections: true,
+    connectionLimit: DB_CONN_LIMIT,
+    queueLimit: 0,
   })
+  // Add alias for common database names (e.g., 'Auth' for 'tex7275_Auth')
+  if (trimmedDb.includes('_Auth')) {
+    pools['Auth'] = pools[trimmedDb]
+  }
+  if (trimmedDb.includes('_IndCards')) {
+    pools['IndCards'] = pools[trimmedDb]
+  }
+})
+
+// ── Authentication / authorization ──────────────────────────────────────────
+// CardSparky previously had NO server-side auth: research writes were open to
+// anyone and every /api/mycards/* route trusted a client-supplied "owner"
+// string (IDOR). We now issue a compact signed token at login (HMAC-SHA256
+// over the payload, JWT-style, using JWT_SECRET — no extra dependency) and:
+//   • verify it on every /api request (invalid/expired token → 401; no token
+//     → anonymous, so public pages keep working),
+//   • require an admin token for the research catalog endpoints,
+//   • require a logged-in token for /api/mycards and force the owner to come
+//     from the token (non-admins can only ever touch their own collection),
+//   • lock the user-management endpoints to admins.
+const AUTH_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me'
+const AUTH_TTL_SEC = (() => {
+  const raw = String(process.env.JWT_EXPIRES_IN || '8h').trim()
+  const m = raw.match(/^(\d+)\s*([smhd])?$/i)
+  if (!m) return 8 * 3600
+  const n = parseInt(m[1], 10)
+  const unit = (m[2] || 's').toLowerCase()
+  return n * ({ s: 1, m: 60, h: 3600, d: 86400 }[unit] || 1)
+})()
+
+function signToken(payload, ttlSec = AUTH_TTL_SEC) {
+  const now = Math.floor(Date.now() / 1000)
+  const body = { ...payload, iat: now, exp: now + ttlSec }
+  const data = Buffer.from(JSON.stringify(body)).toString('base64url')
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url')
+  return `${data}.${sig}`
+}
+function verifyToken(token) {
+  if (!token || typeof token !== 'string' || token.indexOf('.') < 0) return null
+  const [data, sig] = token.split('.')
+  if (!data || !sig) return null
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url')
+  const a = Buffer.from(sig), b = Buffer.from(expected)
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
+  let body
+  try { body = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) } catch { return null }
+  if (!body.exp || body.exp < Math.floor(Date.now() / 1000)) return null
+  return body
+}
+function getBearer(req) {
+  const h = req.get('authorization') || ''
+  const m = h.match(/^Bearer\s+(.+)$/i)
+  return m ? m[1].trim() : null
+}
+
+// Attach req.auth from a valid bearer token. Anonymous requests (no token) are
+// allowed through so public/customer pages still work; only a *present but
+// invalid/expired* token is rejected.
+app.use('/api', (req, res, next) => {
+  const token = getBearer(req)
+  if (!token) { req.auth = null; return next() }
+  const payload = verifyToken(token)
+  if (!payload) return res.status(401).json({ error: 'Session expired — please sign in again.', code: 'AUTH_EXPIRED' })
+  req.auth = {
+    uid: payload.uid ?? null,
+    owner: payload.owner || '',
+    role: payload.role || 'user',
+    plan: payload.plan || 'explorer',
+  }
+  next()
+})
+function requireAuth(req, res, next) {
+  if (!req.auth) return res.status(401).json({ error: 'Sign in required.', code: 'AUTH_REQUIRED' })
+  next()
+}
+function requireAdmin(req, res, next) {
+  if (!req.auth) return res.status(401).json({ error: 'Sign in required.', code: 'AUTH_REQUIRED' })
+  if (req.auth.role !== 'admin') return res.status(403).json({ error: 'Admin access required.', code: 'ADMIN_REQUIRED' })
+  next()
+}
+
+// Admin-only guard for the research catalog endpoints. One matcher covers all
+// of /api/:db/<research-op>/... (reads + writes) so the whole admin workbench
+// is protected without annotating ~20 routes individually. Customer-facing
+// /setexplorer and the hardened read-only /query are intentionally excluded.
+const RESEARCH_OPS = 'summary|numbers|cardtype|settype|mfgbrand|seteditor|setfinder|setcards|research-panel|yearsummary|cardlist|research|bulkprogress'
+const RESEARCH_GUARD_RE = new RegExp(`^(?:/api)?/[^/]+/(?:${RESEARCH_OPS})(?:/|$)`)
+app.use('/api', (req, res, next) => {
+  if (RESEARCH_GUARD_RE.test(req.path)) return requireAdmin(req, res, next)
+  next()
+})
+
+// My Cards: must be signed in, and the owner is taken from the token — never
+// from the client — so a user can only ever read/modify their own cards. An
+// admin may optionally target another owner via the usual query/body param.
+app.use('/api/mycards', requireAuth, (req, res, next) => {
+  if (req.auth.role === 'admin') {
+    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
+    if (req.body && typeof req.body === 'object' && req.body.owner == null) req.body.owner = req.auth.owner
+  } else {
+    if (req.query) req.query.owner = req.auth.owner
+    if (req.body && typeof req.body === 'object') req.body.owner = req.auth.owner
+  }
+  next()
 })
 
 // ── Test ──────────────────────────────────────────────────────────────────────
@@ -39,13 +274,44 @@ app.get('/api/:db/test', async (req, res) => {
   }
 })
 
+// ── Debug CORS ─────────────────────────────────────────────────────────────────
+app.get('/api/debug/cors', (req, res) => {
+  res.json({
+    allowedOrigins: ALLOWED_ORIGINS,
+    requestOrigin: req.get('origin'),
+    corsHeaders: {
+      'Access-Control-Allow-Origin': res.get('Access-Control-Allow-Origin'),
+      'Access-Control-Allow-Credentials': res.get('Access-Control-Allow-Credentials'),
+    }
+  })
+})
+
+// ── Research / set-catalog routes ───────────────────────────────────────────
+// The `:table` (and `:db`) params are interpolated into SQL, so allow-list them
+// against the known set-catalog tables/databases to prevent injection. Both
+// lists are DERIVED from the shared category map (src/config/sports.js) so the
+// server can never drift from the frontend — add a sport in one place.
+const VALID_SET_TABLES = new Set(SPORT_SET_TABLES)
+// Allow-list the :db param the same way as :table (#2083). `db` isn't
+// interpolated into SQL (it only selects a connection pool), but validating it
+// centrally rejects unknown databases up front with a clear 400 instead of
+// relying on each handler's own `if (!pools[db])` check.
+app.param('db', (req, res, next, db) => {
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  next()
+})
+app.param('table', (req, res, next, table) => {
+  if (!VALID_SET_TABLES.has(table)) return res.status(400).json({ error: 'Unknown table' })
+  next()
+})
+
 // ── Summary ───────────────────────────────────────────────────────────────────
 app.get('/api/:db/summary/:table', async (req, res) => {
   const { db, table } = req.params
   if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
   try {
     const p = pools[db]
-    const [[categories], [bySetType], [byCardType], [byPassFail], [byMfgBrand], [byCardType2], [byCardList]] = await Promise.all([
+    const [[categories], [bySetType], [byCardType], [byPassFail], [byMfgBrand], [byCardType2], [byCardList], [progress]] = await Promise.all([
       p.query(`SELECT Category, SUM(PriceInfo) AS PriceInfo, COUNT(*) AS TotalSets, SUM(CardList) AS CardList, SUM(TotalCards) AS TotalCards, SUM(TotalValue) AS TotalValue, SUM(NoValue) AS NoValue FROM \`${table}\` GROUP BY Category ORDER BY Category`),
       p.query(`SELECT SetTypeStatus AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY SetTypeStatus ORDER BY FIELD(SetTypeStatus,'New','Completed','Duplicate'), SetTypeStatus`),
       p.query(`SELECT CardTypeStatus AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY CardTypeStatus ORDER BY CardTypeStatus`),
@@ -53,8 +319,19 @@ app.get('/api/:db/summary/:table', async (req, res) => {
       p.query(`SELECT MFGBrandStatus AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY MFGBrandStatus ORDER BY MFGBrandStatus`),
       p.query(`SELECT COALESCE(CardType,'(Unspecified)') AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY COALESCE(CardType,'(Unspecified)') ORDER BY total DESC`),
       p.query(`SELECT CardList AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY CardList ORDER BY total DESC`),
+      // Completion progress for each Set Finder / TCDB flag (checkbox) across all sets.
+      p.query(`SELECT COUNT(*) AS total,
+                 SUM(CASE WHEN MFGBrandStatus='Completed' THEN 1 ELSE 0 END) AS mb,
+                 SUM(CASE WHEN CardTypeStatus='Completed' THEN 1 ELSE 0 END) AS ct,
+                 SUM(CASE WHEN SetTypeStatus='Completed' THEN 1 ELSE 0 END) AS st,
+                 SUM(CASE WHEN CardList=1 THEN 1 ELSE 0 END) AS list,
+                 SUM(CASE WHEN TCDB=1 THEN 1 ELSE 0 END) AS tcdb,
+                 SUM(CASE WHEN PriceInfo=1 THEN 1 ELSE 0 END) AS price,
+                 SUM(CASE WHEN PassFail IN ('Pass','PassPrice','PassPrice0','Complete') THEN 1 ELSE 0 END) AS passed,
+                 SUM(CASE WHEN ReleaseDate IS NOT NULL THEN 1 ELSE 0 END) AS releasedate
+               FROM \`${table}\``),
     ])
-    res.json({ categories, bySetType, byCardType, byPassFail, byMfgBrand, byCardType2, byCardList })
+    res.json({ categories, bySetType, byCardType, byPassFail, byMfgBrand, byCardType2, byCardList, progress: progress[0] })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -70,6 +347,7 @@ app.get('/api/:db/numbers/:table', async (req, res) => {
   const where = []
   const params = []
   if (fpriceinfo === '1') { where.push('PriceInfo = ?'); params.push(1) }
+  if (fpriceinfo === '0') { where.push('(PriceInfo = 0 OR PriceInfo IS NULL)') }
   if (fcards === '0')     { where.push('TotalCards = 0') }
   if (fcards === 'gt0')   { where.push('TotalCards > 0') }
   const passfailOpts = ['Pass','Fail','PassPrice','PassPrice0','Complete','Duplicate','Error']
@@ -77,36 +355,20 @@ app.get('/api/:db/numbers/:table', async (req, res) => {
   if (fsearch) { where.push('SetName LIKE ?'); params.push(`%${fsearch}%`) }
   const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
   try {
-    const [[rows], [countResult]] = await Promise.all([
+    const [[rows], [countResult], [kpiResult]] = await Promise.all([
       pools[db].query(`SELECT id, SetName, PriceInfo, TotalValue, TotalCards, Memorabilia, Rookie, Autograph, Serial, PassFail, Link FROM \`${table}\` ${whereSql} ORDER BY SetName ASC LIMIT ? OFFSET ?`, [...params, limit, offset]),
       pools[db].query(`SELECT COUNT(*) AS total FROM \`${table}\` ${whereSql}`, params),
+      pools[db].query(`SELECT COUNT(*) AS totalSets, SUM(CASE WHEN PriceInfo = 1 THEN 1 ELSE 0 END) AS priceComplete, SUM(CASE WHEN PassFail = 'Pass' OR PassFail = 'PassPrice' OR PassFail = 'PassPrice0' OR PassFail = 'Complete' THEN 1 ELSE 0 END) AS passed, SUM(CASE WHEN PassFail = 'Fail' OR PassFail = 'Error' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN PassFail IS NULL OR PassFail = '' THEN 1 ELSE 0 END) AS unset, SUM(TotalCards) AS totalCards FROM \`${table}\``),
     ])
-    res.json({ rows, total: countResult[0].total, page: parseInt(page), perpage: limit })
+    res.json({ rows, total: countResult[0].total, kpi: kpiResult[0], page: parseInt(page), perpage: limit })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-app.post('/api/:db/numbers/:table/:id', async (req, res) => {
-  const { db, table, id } = req.params
-  const { column, value } = req.body
-  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
-  const allowed = ['PriceInfo','TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial','PassFail']
-  if (!allowed.includes(column)) return res.status(400).json({ error: 'Invalid column' })
-  try {
-    if (column === 'PassFail' && value === 'Duplicate') {
-      await pools[db].query(`DELETE FROM \`${table}\` WHERE id = ? LIMIT 1`, [id])
-      return res.json({ deleted: true })
-    }
-    let val = value
-    if (column === 'PriceInfo') val = value == 1 ? 1 : 0
-    else if (column !== 'PassFail') val = parseInt(value) || 0
-    await pools[db].query(`UPDATE \`${table}\` SET \`${column}\` = ? WHERE id = ? LIMIT 1`, [val, id])
-    res.json({ ok: true })
-  } catch (err) {
-    res.status(500).json({ error: err.message })
-  }
-})
+// (Removed, #2080) POST /numbers/:table/:id — superseded by /research/:table/batch
+// (endpoint:'numbers'), which NumbersUpdate.jsx now calls and which also handles
+// the PassFail='Duplicate' delete.
 
 // ── Card Type Update ──────────────────────────────────────────────────────────
 app.get('/api/:db/cardtype/:table', async (req, res) => {
@@ -133,23 +395,8 @@ app.get('/api/:db/cardtype/:table', async (req, res) => {
   }
 })
 
-app.post('/api/:db/cardtype/:table/:id', async (req, res) => {
-  const { db, table, id } = req.params
-  const { column, value } = req.body
-  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
-  const allowed = ['CardType','ParallelInsertVariation','InsertName','TotalCards','CardTypeStatus']
-  if (!allowed.includes(column)) return res.status(400).json({ error: 'Invalid column' })
-  try {
-    let val = value
-    if (column === 'TotalCards') val = parseInt(value) || 0
-    if (column === 'CardType' && !['Base','Parallel','Insert'].includes(val)) val = 'Base'
-    if (column === 'CardTypeStatus' && !['New','Completed'].includes(val)) val = 'New'
-    await pools[db].query(`UPDATE \`${table}\` SET \`${column}\` = ? WHERE id = ? LIMIT 1`, [val, id])
-    res.json({ ok: true })
-  } catch (err) {
-    res.status(500).json({ error: err.message })
-  }
-})
+// (Removed, #2080) POST /cardtype/:table/:id — dead code (its update tab was
+// removed; Set Editor edits these fields via /research/:table/batch).
 
 // ── Set Type Update ──────────────────────────────────────────────────────────
 app.get('/api/:db/settype/:table', async (req, res) => {
@@ -180,21 +427,7 @@ app.get('/api/:db/settype/:table', async (req, res) => {
   }
 })
 
-app.post('/api/:db/settype/:table/:id', async (req, res) => {
-  const { db, table, id } = req.params
-  const { column, value } = req.body
-  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
-  const allowed = ['SetType', 'Category', 'SetTypeStatus']
-  if (!allowed.includes(column)) return res.status(400).json({ error: 'Invalid column' })
-  try {
-    let val = value
-    if (column === 'SetTypeStatus' && !['New','Completed'].includes(val)) val = 'New'
-    await pools[db].query(`UPDATE \`${table}\` SET \`${column}\` = ? WHERE id = ? LIMIT 1`, [val, id])
-    res.json({ ok: true })
-  } catch (err) {
-    res.status(500).json({ error: err.message })
-  }
-})
+// (Removed, #2080) POST /settype/:table/:id — dead code (edited via /research/:table/batch).
 
 // ── MFG Brand Update ─────────────────────────────────────────────────────────
 app.get('/api/:db/mfgbrand/:table', async (req, res) => {
@@ -226,19 +459,448 @@ app.get('/api/:db/mfgbrand/:table', async (req, res) => {
   }
 })
 
-app.post('/api/:db/mfgbrand/:table/:id', async (req, res) => {
-  const { db, table, id } = req.params
-  const { column, value } = req.body
+// (Removed, #2080) POST /mfgbrand/:table/:id — dead code (edited via /research/:table/batch).
+
+// ── Batch Bulk Update (Task 1808) ────────────────────────────────────────────
+// Accepts array of updates and executes them in a single transaction
+app.post('/api/:db/research/:table/batch', async (req, res) => {
+  const { db, table } = req.params
   if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
-  const allowed = ['Manufacturer', 'Brand', 'TotalCards', 'MFGBrandStatus']
-  if (!allowed.includes(column)) return res.status(400).json({ error: 'Invalid column' })
+  const { updates, endpoint } = req.body
+  // updates: [{ id, column, value }, ...]
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return res.status(400).json({ error: 'updates array required' })
+  }
+  if (updates.length > 500) {
+    return res.status(400).json({ error: 'Maximum 500 updates per batch' })
+  }
+
+  // Determine allowed columns based on endpoint type
+  const allowedCols = {
+    numbers: ['PriceInfo','TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial','PassFail'],
+    cardtype: ['CardType','ParallelInsertVariation','InsertName','TotalCards','CardTypeStatus'],
+    settype: ['SetType','Category','SetTypeStatus'],
+    mfgbrand: ['Manufacturer','Brand','TotalCards','MFGBrandStatus'],
+    cardlist: ['CardList','TotalCards'],
+    // Set Finder's combined inline editor: Numbers Update + Card List Update +
+    // Set Editor (Card Type / Set Type / Mfg Brand) fields in one save, so a
+    // set can be fully curated from a single expand without tab-hopping.
+    setfinder: [
+      'Year','PriceInfo','TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial','SerialTo','PassFail','CardList','TCDB','ReleaseDate',
+      'CardType','ParallelInsertVariation','InsertName','CardTypeStatus',
+      'SetType','Category','SetTypeStatus',
+      'Manufacturer','Brand','MFGBrandStatus',
+    ],
+  }
+  const allowed = allowedCols[endpoint] || [...new Set(Object.values(allowedCols).flat())]
+
+  const connection = await pools[db].getConnection()
   try {
-    let val = value
-    if (column === 'TotalCards') val = parseInt(value) || 0
-    if (column === 'MFGBrandStatus' && !['New','Completed'].includes(val)) val = 'New'
-    await pools[db].query(`UPDATE \`${table}\` SET \`${column}\` = ? WHERE id = ? LIMIT 1`, [val, id])
-    res.json({ ok: true })
+    await connection.beginTransaction()
+    const results = []
+    let deleted = 0
+
+    for (const { id, column, value } of updates) {
+      if (!allowed.includes(column)) continue
+
+      // Handle delete via Duplicate status
+      if (column === 'PassFail' && value === 'Duplicate') {
+        await connection.query(`DELETE FROM \`${table}\` WHERE id = ? LIMIT 1`, [id])
+        results.push({ id, deleted: true })
+        deleted++
+        continue
+      }
+
+      // Sanitize value based on column type
+      let val = value
+      if (['PriceInfo','TotalCards','Memorabilia','Rookie','Autograph','Serial','SerialTo'].includes(column)) {
+        val = parseInt(value) || 0
+      }
+      if (column === 'PriceInfo') val = value == 1 ? 1 : 0
+      if (column === 'CardList') val = value == 1 ? 1 : 0
+      if (column === 'TCDB') val = value == 1 ? 1 : 0
+      if (column === 'ReleaseDate') val = value ? value : null
+
+      await connection.query(`UPDATE \`${table}\` SET \`${column}\` = ? WHERE id = ? LIMIT 1`, [val, id])
+      results.push({ id, ok: true })
+    }
+
+    await connection.commit()
+    res.json({ ok: true, processed: results.length, deleted, results })
   } catch (err) {
+    await connection.rollback()
+    res.status(500).json({ error: err.message })
+  } finally {
+    connection.release()
+  }
+})
+
+// ── Add a new set (Set Finder / TCDB "Add Set" button) ──────────────────────
+// Inserts a minimal new set row. Provides all NOT-NULL columns that lack a
+// default (Name, UpdatedBy, PassFail, the three *Status flags) so the insert
+// succeeds across every sport's Sets table (shared schema).
+app.post('/api/:db/research/:table/add', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  const SetName = (req.body.SetName || '').trim()
+  const Year = (req.body.Year || '').trim()
+  if (!SetName) return res.status(400).json({ error: 'SetName is required' })
+  try {
+    const [result] = await pools[db].query(
+      `INSERT INTO \`${table}\` (SetName, Name, Year, UpdatedBy, PassFail, CardTypeStatus, MFGBrandStatus, SetTypeStatus)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [SetName, SetName, Year, 'SetFinder', '', 'New', 'New', 'New']
+    )
+    res.json({ ok: true, id: result.insertId })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// (Removed, #2081) The legacy POST /api/:db/research/:table/bulk-add endpoint
+// was orphaned: the frontend CSV importer only ever calls /upsert with { rows }.
+// Its insert-only behavior is fully covered by /upsert (which inserts rows
+// without an id and updates rows with one), so it was deleted as dead code.
+
+// ── Upsert sets (Set Finder / TCDB full-template import) ────────────────────
+// Body: { rows: [{ ...columns... }, ...] }. Each row with a numeric `id`
+// UPDATEs that set (only the columns present in the row); rows without an id
+// INSERT a new set. Column names + types are read from the table itself so it
+// adapts to each sport's schema and never touches unknown columns.
+app.post('/api/:db/research/:table/upsert', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  const { rows } = req.body
+  if (!Array.isArray(rows) || rows.length === 0) return res.status(400).json({ error: 'rows array required' })
+  if (rows.length > 2000) return res.status(400).json({ error: 'Maximum 2000 rows per request (the importer chunks larger files automatically)' })
+
+  const connection = await pools[db].getConnection()
+  try {
+    const [colDefs] = await connection.query(`SHOW COLUMNS FROM \`${table}\``)
+    const typeByCol = {}
+    colDefs.forEach(c => { typeByCol[c.Field] = String(c.Type).toLowerCase() })
+    const valid = new Set(Object.keys(typeByCol))
+    const NEVER = new Set(['id', 'LastUpdated'])
+
+    const sanitize = (col, v) => {
+      const t = typeByCol[col] || ''
+      if (v == null) return null
+      const s = String(v).trim()
+      if (t.startsWith('tinyint')) return s === '' ? 0 : (parseInt(s) || 0)
+      if (t.startsWith('int') || t.startsWith('decimal') || t.startsWith('float') || t.startsWith('double')) return s === '' ? 0 : (Number(s) || 0)
+      if (t.startsWith('date')) { const m = s.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : null }
+      // Drop characters that latin1 columns cannot store so one bad byte in a
+      // mis-encoded file never aborts the whole chunk: the Unicode replacement
+      // char (U+FFFD, from a bad decode) and astral-plane chars (e.g. emoji).
+      const clean = s.replace(/\uFFFD/g, '').replace(/[\u{10000}-\u{10FFFF}]/gu, '')
+      return clean.slice(0, 255)
+    }
+
+    await connection.beginTransaction()
+    let inserted = 0, updated = 0, skipped = 0
+    for (const row of rows) {
+      const idRaw = row.id ?? row.ID ?? row.Id
+      const id = (idRaw != null && String(idRaw).trim() !== '') ? parseInt(idRaw) : null
+      const writeCols = Object.keys(row).filter(k => valid.has(k) && !NEVER.has(k))
+
+      if (id) {
+        if (!writeCols.length) { skipped++; continue }
+        const setSql = writeCols.map(c => `\`${c}\` = ?`).join(', ')
+        const vals = writeCols.map(c => sanitize(c, row[c]))
+        const [r] = await connection.query(`UPDATE \`${table}\` SET ${setSql} WHERE id = ? LIMIT 1`, [...vals, id])
+        if (r.affectedRows > 0) updated++; else skipped++
+      } else {
+        const SetName = (row.SetName || '').trim()
+        if (!SetName) { skipped++; continue }
+        const obj = {}
+        for (const c of writeCols) obj[c] = sanitize(c, row[c])
+        obj.SetName = SetName
+        if (!obj.Name) obj.Name = SetName
+        if (obj.UpdatedBy == null) obj.UpdatedBy = 'SetFinder'
+        if (obj.PassFail == null) obj.PassFail = ''
+        if (obj.CardTypeStatus == null) obj.CardTypeStatus = 'New'
+        if (obj.MFGBrandStatus == null) obj.MFGBrandStatus = 'New'
+        if (obj.SetTypeStatus == null) obj.SetTypeStatus = 'New'
+        const icols = Object.keys(obj)
+        await connection.query(
+          `INSERT INTO \`${table}\` (${icols.map(c => `\`${c}\``).join(', ')}) VALUES (${icols.map(() => '?').join(', ')})`,
+          icols.map(c => obj[c])
+        )
+        inserted++
+      }
+    }
+    await connection.commit()
+    res.json({ ok: true, inserted, updated, skipped, total: rows.length })
+  } catch (err) {
+    await connection.rollback()
+    res.status(500).json({ error: err.message })
+  } finally {
+    connection.release()
+  }
+})
+
+// ── Research Panel (Task 1811) ───────────────────────────────────────────────
+app.get('/api/:db/research-panel/:table', async (req, res) => {
+  const { db, table } = req.params
+  const { setname } = req.query
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  if (!setname) return res.status(400).json({ error: 'setname query param required' })
+  try {
+    const [rows] = await pools[db].query(`SELECT * FROM \`${table}\` WHERE SetName = ? LIMIT 1`, [setname])
+    if (rows.length === 0) return res.status(404).json({ error: 'Set not found' })
+    res.json(rows[0])
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Unified Set Editor ───────────────────────────────────────────────────────
+// One list combining Card Type + Set Type + Mfg Brand fields and their three
+// statuses, so a set can be curated in a single pass. Writes go through the
+// existing /research/:table/batch endpoint (union column allow-list).
+app.get('/api/:db/seteditor/:table', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  const { page = 1, perpage = 50, fsearch = '', fstatus = 'new' } = req.query
+  const limit = Math.min(parseInt(perpage), 200)
+  const offset = (parseInt(page) - 1) * limit
+  const where = []
+  const params = []
+  if (fsearch) { where.push('SetName LIKE ?'); params.push(`%${fsearch}%`) }
+  if (fstatus === 'new') {
+    where.push("(COALESCE(CardTypeStatus,'') <> 'Completed' OR COALESCE(SetTypeStatus,'') <> 'Completed' OR COALESCE(MFGBrandStatus,'') <> 'Completed')")
+  } else if (fstatus === 'done') {
+    where.push("(CardTypeStatus = 'Completed' AND SetTypeStatus = 'Completed' AND MFGBrandStatus = 'Completed')")
+  }
+  const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+  try {
+    const [[rows], [countResult], [kpi]] = await Promise.all([
+      pools[db].query(`SELECT id, SetName, Year, CardType, ParallelInsertVariation, InsertName, TotalCards, SetType, Category, Manufacturer, Brand, CardTypeStatus, SetTypeStatus, MFGBrandStatus, Link FROM \`${table}\` ${whereSql} ORDER BY SetName ASC LIMIT ? OFFSET ?`, [...params, limit, offset]),
+      pools[db].query(`SELECT COUNT(*) AS total FROM \`${table}\` ${whereSql}`, params),
+      pools[db].query(`SELECT COUNT(*) AS totalSets,
+        SUM(CASE WHEN CardTypeStatus='Completed' AND SetTypeStatus='Completed' AND MFGBrandStatus='Completed' THEN 1 ELSE 0 END) AS fullyDone,
+        SUM(CASE WHEN COALESCE(CardTypeStatus,'')='Completed' THEN 1 ELSE 0 END) AS cardTypeDone,
+        SUM(CASE WHEN COALESCE(SetTypeStatus,'')='Completed' THEN 1 ELSE 0 END) AS setTypeDone,
+        SUM(CASE WHEN COALESCE(MFGBrandStatus,'')='Completed' THEN 1 ELSE 0 END) AS mfgBrandDone
+        FROM \`${table}\``),
+    ])
+    res.json({ rows, total: countResult[0].total, kpi: kpi[0], page: parseInt(page), perpage: limit })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Set Finder (browse/filter the raw *Sets table by Year/Brand/Mfg) ───────
+// Read-only. Distinct filter-option lists come from the whole table; the
+// `rows` list applies whichever filters are supplied.
+app.get('/api/:db/setfinder/:table', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  const p = pools[db]
+  const { fsearch = '', fyear = '', fbrand = '', fmfg = '', page = 1, perpage = 50, sort = '', dir = 'asc' } = req.query
+  const limit = Math.min(parseInt(perpage) || 50, 200)
+  const offset = (parseInt(page) - 1) * limit
+  const where = []
+  const params = []
+  if (fsearch) { where.push('SetName LIKE ?'); params.push(`%${fsearch}%`) }
+  if (fyear)   { where.push('Year = ?'); params.push(fyear) }
+  if (fbrand)  { where.push('Brand = ?'); params.push(fbrand) }
+  if (fmfg)    { where.push('Manufacturer = ?'); params.push(fmfg) }
+  const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+  try {
+    const [[rows], [countRes], [years], [brands], [mfgs]] = await Promise.all([
+      // SELECT * so the query tolerates per-table schema differences (e.g. the
+      // MultiSport / UFC tables lack the TCDB/ReleaseDate columns because the
+      // DB user has no ALTER privilege on those two databases). Missing columns
+      // simply come back undefined instead of erroring the whole page.
+      p.query(
+        `SELECT * FROM \`${table}\` ${whereSql} ORDER BY ${
+          sort === 'SetName' ? `SetName ${dir === 'desc' ? 'DESC' : 'ASC'}, Year DESC`
+          : sort === 'Year'  ? `Year ${dir === 'desc' ? 'DESC' : 'ASC'}, SetName ASC`
+          : 'Year DESC, SetName ASC'
+        } LIMIT ? OFFSET ?`,
+        [...params, limit, offset]),
+      p.query(`SELECT COUNT(*) AS total FROM \`${table}\` ${whereSql}`, params),
+      p.query(`SELECT DISTINCT Year AS v FROM \`${table}\` WHERE Year IS NOT NULL AND Year <> '' ORDER BY Year DESC`),
+      p.query(`SELECT DISTINCT Brand AS v FROM \`${table}\` WHERE Brand IS NOT NULL AND Brand <> '' ORDER BY Brand ASC`),
+      p.query(`SELECT DISTINCT Manufacturer AS v FROM \`${table}\` WHERE Manufacturer IS NOT NULL AND Manufacturer <> '' ORDER BY Manufacturer ASC`),
+    ])
+    res.json({
+      rows, total: countRes[0].total, page: parseInt(page), perpage: limit,
+      years: years.map(r => r.v), brands: brands.map(r => r.v), manufacturers: mfgs.map(r => r.v),
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Cards in Set (cards-per-set catalog: read-only) ─────────────────────────
+// Two modes:
+//   • no set_id  -> `sets`: the sets that have catalog cards (pick-list)
+//   • set_id=N   -> `set` header + `rows` (cards) + `kpi`
+// Reads the per-sport `Cards` table (created by the cards-per-set migration).
+// If that table doesn't exist yet for this db, returns catalogMissing:true so
+// the UI can show a friendly "not populated yet" message instead of an error.
+app.get('/api/:db/setcards/:table', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  const p = pools[db]
+  const { set_id = '', search = '', page = 1, perpage = 50 } = req.query
+  const limit = Math.min(parseInt(perpage) || 50, 200)
+  const offset = (parseInt(page) - 1) * limit
+  try {
+    // Mode A: list sets that have catalog cards
+    if (!set_id) {
+      const [sets] = await p.query(
+        `SELECT c.set_id AS id, s.SetName, s.Year,
+                COUNT(*) AS cardCount,
+                SUM(c.loose_price) AS totalLoose
+         FROM Cards c LEFT JOIN \`${table}\` s ON s.id = c.set_id
+         GROUP BY c.set_id, s.SetName, s.Year
+         ORDER BY s.SetName ASC`)
+      return res.json({ sets })
+    }
+
+    // Mode B: cards for one set
+    const where = ['set_id = ?']
+    const params = [set_id]
+    if (search) { where.push('(Name LIKE ? OR Number LIKE ?)'); params.push(`%${search}%`, `%${search}%`) }
+    const whereSql = 'WHERE ' + where.join(' AND ')
+
+    const [[rows], [countRes], [kpi], [setHdr]] = await Promise.all([
+      p.query(
+        `SELECT id, set_id, Number, Name, Team, RookieCard, CardType, Variation, InsertName,
+                loose_price, grade7_price, grade8_price, grade9_price, psa10_price,
+                retail_loose_buy, retail_loose_sell, sales_volume, release_date,
+                sportscardspro_id, price_updated_at
+         FROM Cards ${whereSql}
+         ORDER BY CAST(NULLIF(Number,'') AS UNSIGNED), Number ASC
+         LIMIT ? OFFSET ?`, [...params, limit, offset]),
+      p.query(`SELECT COUNT(*) AS total FROM Cards ${whereSql}`, params),
+      p.query(
+        `SELECT COUNT(*) AS totalCards,
+                SUM(loose_price IS NOT NULL) AS withPrice,
+                SUM(RookieCard = 1) AS rookies,
+                ROUND(SUM(loose_price),2) AS sumLoose,
+                ROUND(AVG(loose_price),2) AS avgLoose,
+                ROUND(MAX(loose_price),2) AS maxLoose
+         FROM Cards WHERE set_id = ?`, [set_id]),
+      p.query(`SELECT id, SetName, Year, Category, TotalCards FROM \`${table}\` WHERE id = ?`, [set_id]),
+    ])
+    res.json({
+      set: setHdr[0] || null,
+      rows,
+      kpi: kpi[0],
+      total: countRes[0].total,
+      page: parseInt(page),
+      perpage: limit,
+    })
+  } catch (err) {
+    if (err.code === 'ER_NO_SUCH_TABLE') {
+      return res.json({ catalogMissing: true, sets: [], rows: [], total: 0 })
+    }
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Set Explorer (customer-facing, read-only, tier-gated columns) ──────────
+// Same underlying Cards catalog as /setcards (admin), but:
+//   • checklist (Number/Name/RookieCard) is free for everyone (Explorer tier)
+//   • price columns require Collector+
+//   • grade tiers + trend/history require Premier+
+// Gating is enforced here, server-side, by resolving the caller's plan from
+// `owner` (client-supplied; see requireTier/getAccountByOwner note above —
+// not hardened against a spoofed owner, consistent with the rest of the app).
+app.get('/api/:db/setexplorer/:table', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  const p = pools[db]
+  const { set_id = '', search = '', year = '', brand = '', owner = '', page = 1, perpage = 50 } = req.query
+  const limit = Math.min(parseInt(perpage) || 50, 200)
+  const offset = (parseInt(page) - 1) * limit
+  const account = await getAccountByOwner(owner)
+  const canSeePrice = planMeetsTier(account, 'collector')
+  const canSeeTrend  = planMeetsTier(account, 'premier')
+  const viewerTier = account.role === 'admin' ? 'elite' : account.plan
+
+  try {
+    // Mode A: directory of sets with a populated catalog (checklist-only, always free)
+    if (!set_id) {
+      const where = []
+      const params = []
+      if (search) { where.push('s.SetName LIKE ?'); params.push(`%${search}%`) }
+      if (year)   { where.push('s.Year = ?'); params.push(year) }
+      if (brand)  { where.push('s.Brand = ?'); params.push(brand) }
+      const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+
+      const [[sets], [years], [brands]] = await Promise.all([
+        p.query(
+          `SELECT c.set_id AS id, s.SetName, s.Year, s.Category, s.Brand, COUNT(*) AS cardCount,
+                  SUM(c.RookieCard = 1) AS rookies
+           FROM Cards c LEFT JOIN \`${table}\` s ON s.id = c.set_id
+           ${whereSql}
+           GROUP BY c.set_id, s.SetName, s.Year, s.Category, s.Brand
+           ORDER BY s.SetName ASC`,
+          params
+        ),
+        // Distinct years/brands across all sets that HAVE a catalog (for the filter dropdowns)
+        p.query(
+          `SELECT DISTINCT s.Year AS year FROM Cards c LEFT JOIN \`${table}\` s ON s.id = c.set_id
+           WHERE s.Year IS NOT NULL AND s.Year <> '' ORDER BY s.Year DESC`),
+        p.query(
+          `SELECT DISTINCT s.Brand AS brand FROM Cards c LEFT JOIN \`${table}\` s ON s.id = c.set_id
+           WHERE s.Brand IS NOT NULL AND s.Brand <> '' ORDER BY s.Brand ASC`),
+      ])
+      return res.json({
+        sets, viewerTier, canSeePrice, canSeeTrend,
+        years: years.map(r => r.year), brands: brands.map(r => r.brand),
+      })
+    }
+
+    // Mode B: cards in a set
+    const where = ['set_id = ?']
+    const params = [set_id]
+    if (search) { where.push('(Name LIKE ? OR Number LIKE ?)'); params.push(`%${search}%`, `%${search}%`) }
+    const whereSql = 'WHERE ' + where.join(' AND ')
+
+    const priceCols = canSeePrice
+      ? `loose_price, retail_loose_buy, retail_loose_sell,`
+      : `NULL AS loose_price, NULL AS retail_loose_buy, NULL AS retail_loose_sell,`
+    const gradeCols = canSeeTrend
+      ? `grade7_price, grade8_price, grade9_price, psa10_price,`
+      : `NULL AS grade7_price, NULL AS grade8_price, NULL AS grade9_price, NULL AS psa10_price,`
+
+    const [[rows], [countRes], [setHdr], [kpi]] = await Promise.all([
+      p.query(
+        `SELECT id, set_id, Number, Name, Team, RookieCard, CardType, Variation,
+                ${priceCols} ${gradeCols} sales_volume, price_updated_at
+         FROM Cards ${whereSql}
+         ORDER BY CAST(NULLIF(Number,'') AS UNSIGNED), Number ASC
+         LIMIT ? OFFSET ?`, [...params, limit, offset]),
+      p.query(`SELECT COUNT(*) AS total FROM Cards ${whereSql}`, params),
+      p.query(`SELECT id, SetName, Year, Category, TotalCards FROM \`${table}\` WHERE id = ?`, [set_id]),
+      // KPI values are always computed; the frontend blurs/locks the ones the
+      // viewer's tier doesn't cover (canSeePrice / canSeeTrend flags below).
+      p.query(
+        `SELECT COUNT(*) AS totalCards, SUM(RookieCard = 1) AS rookies,
+                SUM(loose_price IS NOT NULL) AS withPrice,
+                ROUND(SUM(loose_price),2) AS sumLoose,
+                ROUND(AVG(loose_price),2) AS avgLoose
+         FROM Cards WHERE set_id = ?`, [set_id]),
+    ])
+    res.json({
+      set: setHdr[0] || null,
+      rows,
+      kpi: kpi[0],
+      total: countRes[0].total,
+      page: parseInt(page),
+      perpage: limit,
+      viewerTier, canSeePrice, canSeeTrend,
+    })
+  } catch (err) {
+    if (err.code === 'ER_NO_SUCH_TABLE') {
+      return res.json({ catalogMissing: true, sets: [], rows: [], total: 0, viewerTier, canSeePrice, canSeeTrend })
+    }
     res.status(500).json({ error: err.message })
   }
 })
@@ -256,7 +918,15 @@ app.get('/api/:db/yearsummary/:table', async (req, res) => {
   const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
   try {
     const [[rows], [countResult], [totals]] = await Promise.all([
-      pools[db].query(`SELECT Year, COUNT(*) AS SetTypeCount, SUM(TotalCards) AS TotalCards, SUM(TotalValue) AS TotalValue FROM \`${table}\` ${whereSql} GROUP BY Year ORDER BY Year ASC LIMIT ? OFFSET ?`, [...params, limit, offset]),
+      pools[db].query(
+        `SELECT Year, COUNT(*) AS SetTypeCount, SUM(TotalCards) AS TotalCards, SUM(TotalValue) AS TotalValue,
+                SUM(CardTypeStatus = 'Completed')  AS cardTypeDone,
+                SUM(SetTypeStatus  = 'Completed')  AS setTypeDone,
+                SUM(MFGBrandStatus = 'Completed')  AS mfgBrandDone,
+                SUM(CardList = 1)                  AS cardListDone,
+                SUM(PassFail IN ('Pass','PassPrice','Complete')) AS passDone
+         FROM \`${table}\` ${whereSql} GROUP BY Year ORDER BY Year ASC LIMIT ? OFFSET ?`,
+        [...params, limit, offset]),
       pools[db].query(`SELECT COUNT(DISTINCT Year) AS total FROM \`${table}\` ${whereSql}`, params),
       pools[db].query(`SELECT COUNT(*) AS SetTypeCount, SUM(TotalCards) AS TotalCards, SUM(TotalValue) AS TotalValue FROM \`${table}\``),
     ])
@@ -293,17 +963,123 @@ app.get('/api/:db/cardlist/:table', async (req, res) => {
   }
 })
 
-app.post('/api/:db/cardlist/:table/:id', async (req, res) => {
-  const { db, table, id } = req.params
-  const { column, value } = req.body
-  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
-  const allowed = ['CardList', 'TotalCards']
-  if (!allowed.includes(column)) return res.status(400).json({ error: 'Invalid column' })
+// (Removed, #2080) POST /cardlist/:table/:id — superseded by /research/:table/batch
+// (endpoint:'cardlist'), which CardListUpdate.jsx now calls.
+
+// ── Bulk Update — per-year progress tracking ────────────────────────────────
+// Lets an admin bulk-import a CSV for a sport and track, per Year, how far
+// along that year is so already-finished years aren't re-downloaded/re-worked.
+// The manual status + notes are stored centrally in the IndCards DB (which the
+// app can CREATE TABLE in) keyed by (sport_db, sport_table, year), so this
+// works even for sport DBs where the DB user has no ALTER/CREATE privilege.
+let _bulkProgressReady = false
+async function ensureBulkProgressTable() {
+  if (_bulkProgressReady || !pools['IndCards']) return
   try {
-    let val = value
-    if (column === 'CardList') val = value == 1 ? 1 : 0
-    if (column === 'TotalCards') val = parseInt(value) || 0
-    await pools[db].query(`UPDATE \`${table}\` SET \`${column}\` = ? WHERE id = ? LIMIT 1`, [val, id])
+    await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS bulk_update_progress (
+      sport_db     VARCHAR(191) NOT NULL,
+      sport_table  VARCHAR(191) NOT NULL,
+      year         VARCHAR(16)  NOT NULL,
+      status       VARCHAR(20)  NOT NULL DEFAULT 'Not Started',
+      notes        TEXT NULL,
+      updated_by   VARCHAR(191) NULL,
+      updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (sport_db, sport_table, year)
+    )`)
+    _bulkProgressReady = true
+  } catch { /* ignore — endpoint degrades to live metrics only */ }
+}
+const BULK_STATUSES = new Set(['Not Started', 'In Progress', 'Done'])
+
+// GET: per-year rollup for one sport = live completion metrics from the Sets
+// table merged with the saved manual status/notes.
+app.get('/api/:db/bulkprogress/:table', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  try {
+    // Live per-year aggregates. Only columns present on every sport table are
+    // referenced (Year/PriceInfo/CardList/PassFail/TotalCards) so this never
+    // trips over the MultiSport/UFC tables that lack TCDB/ReleaseDate.
+    const [years] = await pools[db].query(
+      `SELECT Year AS year,
+              COUNT(*)                                                   AS sets,
+              SUM(CASE WHEN PriceInfo = 1 THEN 1 ELSE 0 END)             AS priced,
+              SUM(CASE WHEN CardList  = 1 THEN 1 ELSE 0 END)             AS listed,
+              SUM(CASE WHEN PassFail IN ('Pass','PassPrice','PassPrice0','Complete') THEN 1 ELSE 0 END) AS passed,
+              SUM(TotalCards)                                            AS totalCards
+         FROM \`${table}\`
+        WHERE Year IS NOT NULL AND Year <> ''
+        GROUP BY Year
+        ORDER BY Year DESC`
+    )
+
+    // Saved manual status / notes for this sport (best-effort).
+    let savedByYear = {}
+    if (pools['IndCards']) {
+      try {
+        await ensureBulkProgressTable()
+        const [saved] = await pools['IndCards'].query(
+          'SELECT year, status, notes, updated_by, updated_at FROM bulk_update_progress WHERE sport_db = ? AND sport_table = ?',
+          [db, table]
+        )
+        saved.forEach(r => { savedByYear[r.year] = r })
+      } catch { /* ignore */ }
+    }
+
+    const rows = years.map(y => {
+      const saved = savedByYear[String(y.year)] || {}
+      const sets = Number(y.sets) || 0
+      const priced = Number(y.priced) || 0
+      // "complete" = fully priced; drives the auto-suggested status badge.
+      const autoComplete = sets > 0 && priced === sets
+      return {
+        year: String(y.year),
+        sets,
+        priced,
+        listed: Number(y.listed) || 0,
+        passed: Number(y.passed) || 0,
+        totalCards: Number(y.totalCards) || 0,
+        pricedPct: sets ? Math.round((priced / sets) * 100) : 0,
+        status: saved.status || (autoComplete ? 'Done' : 'Not Started'),
+        statusSaved: !!saved.status,
+        notes: saved.notes || '',
+        updatedBy: saved.updated_by || null,
+        updatedAt: saved.updated_at || null,
+      }
+    })
+
+    const summary = {
+      totalYears: rows.length,
+      doneYears: rows.filter(r => r.status === 'Done').length,
+      inProgressYears: rows.filter(r => r.status === 'In Progress').length,
+      notStartedYears: rows.filter(r => r.status === 'Not Started').length,
+      totalSets: rows.reduce((s, r) => s + r.sets, 0),
+    }
+    res.json({ rows, summary })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// POST: save the manual status/notes for one (sport, year).
+app.post('/api/:db/bulkprogress/:table', async (req, res) => {
+  const { db, table } = req.params
+  if (!pools[db]) return res.status(400).json({ error: `Database '${db}' not configured` })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'Progress store (IndCards) not configured' })
+  const year = String(req.body.year ?? '').trim()
+  const status = String(req.body.status ?? '').trim()
+  const notes = req.body.notes != null ? String(req.body.notes) : null
+  const updatedBy = req.body.owner != null ? String(req.body.owner).slice(0, 191) : null
+  if (!year) return res.status(400).json({ error: 'year is required' })
+  if (!BULK_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid status' })
+  try {
+    await ensureBulkProgressTable()
+    await pools['IndCards'].query(
+      `INSERT INTO bulk_update_progress (sport_db, sport_table, year, status, notes, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE status = VALUES(status), notes = VALUES(notes), updated_by = VALUES(updated_by)`,
+      [db, table, year, status, notes, updatedBy]
+    )
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -332,10 +1108,116 @@ app.get('/api/auth/loginhistory', async (req, res) => {
 })
 
 // ── Auth ──────────────────────────────────────────────────────────────────
+
+// Ensure the subscription-tier column exists on users. Runs once. Existing
+// users are grandfathered to 'elite' so nobody loses access on rollout; new
+// signups default to 'explorer'.
+const VALID_PLANS = ['explorer', 'collector', 'premier', 'elite']
+let _userPlanReady = false
+async function ensureUserPlanColumn() {
+  if (_userPlanReady || !pools['Auth']) return
+  try {
+    await pools['Auth'].query("ALTER TABLE users ADD COLUMN plan VARCHAR(20) NOT NULL DEFAULT 'explorer'")
+    // Column was just created — grandfather all existing accounts to elite.
+    await pools['Auth'].query("UPDATE users SET plan = 'elite'")
+  } catch (e) {
+    // Column already exists — nothing to do.
+  }
+  _userPlanReady = true
+}
+const normalizePlan = (p) => VALID_PLANS.includes(p) ? p : 'explorer'
+
+// ── Plan enforcement ─────────────────────────────────────────────────────────
+// CardSparky sessions are client-stored (no token), so the server must resolve
+// the caller's plan from the DB by their owner name rather than trusting the
+// client. Admin is unlimited. Keep these limits in sync with the frontend
+// TIER_LIMITS in src/context/AuthContext.jsx.
+const PLAN_LIMITS = {
+  explorer:  { lookupsPerDay: 50,   maxCards: 100 },
+  collector: { lookupsPerDay: 500,  maxCards: 5000 },
+  premier:   { lookupsPerDay: 2000, maxCards: 50000 },
+  elite:     { lookupsPerDay: null, maxCards: null },
+}
+const PLAN_RANK = { explorer: 0, collector: 1, premier: 2, elite: 3 }
+
+async function getAccountByOwner(owner) {
+  if (!owner || !pools['Auth']) return { plan: 'explorer', role: 'user' }
+  try {
+    await ensureUserPlanColumn()
+    const [rows] = await pools['Auth'].query(
+      'SELECT role, plan FROM users WHERE display_name = ? OR full_name = ? LIMIT 1',
+      [owner, owner]
+    )
+    const u = rows[0]
+    if (!u) return { plan: 'explorer', role: 'user' }
+    return { plan: normalizePlan(u.plan), role: u.role === 'Admin' ? 'admin' : 'user' }
+  } catch { return { plan: 'explorer', role: 'user' } }
+}
+function limitsFor(account) {
+  if (account.role === 'admin') return { lookupsPerDay: null, maxCards: null }
+  return PLAN_LIMITS[account.plan] || PLAN_LIMITS.explorer
+}
+function planMeetsTier(account, minTier) {
+  if (account.role === 'admin') return true
+  return (PLAN_RANK[account.plan] ?? 0) >= (PLAN_RANK[minTier] ?? 0)
+}
+
+// Endpoint guard: resolves the caller's plan by owner and blocks with 403 if
+// below the required tier. Returns true if allowed.
+async function requireTier(owner, minTier, res) {
+  const account = await getAccountByOwner(owner)
+  if (!planMeetsTier(account, minTier)) {
+    res.status(403).json({
+      error: `This feature requires the ${minTier} plan or higher. Upgrade to unlock it.`,
+      code: 'LIMIT_TIER', requiredTier: minTier, plan: account.plan,
+    })
+    return false
+  }
+  return true
+}
+
+// Daily per-user usage counter (for lookups/day). Best-effort; never blocks the
+// main flow if the table can't be created.
+let _usageTableReady = false
+async function ensureUsageTable() {
+  if (_usageTableReady || !pools['IndCards']) return
+  try {
+    await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS mycards_usage (
+      owner VARCHAR(191) NOT NULL,
+      day DATE NOT NULL,
+      kind VARCHAR(20) NOT NULL,
+      count INT NOT NULL DEFAULT 0,
+      PRIMARY KEY (owner, day, kind)
+    )`)
+    _usageTableReady = true
+  } catch { /* ignore */ }
+}
+async function getUsageToday(owner, kind) {
+  if (!owner || !pools['IndCards']) return 0
+  try {
+    await ensureUsageTable()
+    const [rows] = await pools['IndCards'].query(
+      'SELECT count FROM mycards_usage WHERE owner = ? AND day = CURDATE() AND kind = ?', [owner, kind]
+    )
+    return rows[0]?.count || 0
+  } catch { return 0 }
+}
+async function incrementUsage(owner, kind) {
+  if (!owner || !pools['IndCards']) return
+  try {
+    await ensureUsageTable()
+    await pools['IndCards'].query(
+      `INSERT INTO mycards_usage (owner, day, kind, count) VALUES (?, CURDATE(), ?, 1)
+       ON DUPLICATE KEY UPDATE count = count + 1`, [owner, kind]
+    )
+  } catch { /* ignore */ }
+}
+
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body
   if (!email || !password) return res.status(400).json({ error: 'Email and password required' })
   try {
+    await ensureUserPlanColumn()
     const [[users]] = await Promise.all([
       pools['Auth'].query('SELECT * FROM users WHERE email = ? LIMIT 1', [email])
     ])
@@ -343,12 +1225,20 @@ app.post('/api/auth/login', async (req, res) => {
     if (!user) return res.status(401).json({ error: 'Invalid email or password' })
     const match = await bcrypt.compare(password, user.password_hash)
     if (!match) return res.status(401).json({ error: 'Invalid email or password' })
+    const role = user.role === 'Admin' ? 'admin' : 'user'
+    const owner = user.display_name || user.full_name || ''
+    const plan = normalizePlan(user.plan)
+    // Signed session token — the frontend attaches it as `Authorization:
+    // Bearer <token>` on every API call (see src/config/httpAuth.js).
+    const token = signToken({ uid: user.id, owner, role, plan })
     res.json({
       id: user.id,
       name: user.display_name || user.full_name || user.email,
       email: user.email,
-      role: user.role === 'Admin' ? 'admin' : 'user',
-      owner: user.display_name || user.full_name || '',
+      role,
+      plan,
+      owner,
+      token,
       mustResetPassword: !!user.must_reset_password
     })
   } catch (err) {
@@ -356,14 +1246,16 @@ app.post('/api/auth/login', async (req, res) => {
   }
 })
 
-app.get('/api/auth/users', async (req, res) => {
+app.get('/api/auth/users', requireAdmin, async (req, res) => {
   try {
-    const [users] = await pools['Auth'].query('SELECT id, email, display_name, full_name, role, must_reset_password, created_at FROM users ORDER BY created_at DESC')
+    await ensureUserPlanColumn()
+    const [users] = await pools['Auth'].query('SELECT id, email, display_name, full_name, role, plan, must_reset_password, created_at FROM users ORDER BY created_at DESC')
     res.json(users.map(u => ({
       id: u.id,
       name: u.display_name || u.full_name || u.email,
       email: u.email,
       role: u.role === 'Admin' ? 'admin' : 'user',
+      plan: normalizePlan(u.plan),
       owner: u.display_name || u.full_name || '',
       mustResetPassword: !!u.must_reset_password
     })))
@@ -372,29 +1264,32 @@ app.get('/api/auth/users', async (req, res) => {
   }
 })
 
-app.post('/api/auth/users', async (req, res) => {
-  const { name, email, password, role, owner } = req.body
+app.post('/api/auth/users', requireAdmin, async (req, res) => {
+  const { name, email, password, role, owner, plan } = req.body
   if (!email || !password) return res.status(400).json({ error: 'Email and password required' })
   try {
+    await ensureUserPlanColumn()
     const hash = await bcrypt.hash(password, 10)
     const dbRole = role === 'admin' ? 'Admin' : 'Standard'
-    await pools['Auth'].query('INSERT INTO users (email, password_hash, display_name, full_name, role) VALUES (?, ?, ?, ?, ?)', [email, hash, name || owner || '', owner || name || '', dbRole])
+    await pools['Auth'].query('INSERT INTO users (email, password_hash, display_name, full_name, role, plan) VALUES (?, ?, ?, ?, ?, ?)', [email, hash, name || owner || '', owner || name || '', dbRole, normalizePlan(plan)])
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-app.put('/api/auth/users/:id', async (req, res) => {
+app.put('/api/auth/users/:id', requireAdmin, async (req, res) => {
   const { id } = req.params
-  const { name, email, password, role, owner } = req.body
+  const { name, email, password, role, owner, plan } = req.body
   try {
+    await ensureUserPlanColumn()
     const dbRole = role === 'admin' ? 'Admin' : 'Standard'
+    const p = normalizePlan(plan)
     if (password) {
       const hash = await bcrypt.hash(password, 10)
-      await pools['Auth'].query('UPDATE users SET email=?, display_name=?, full_name=?, role=?, password_hash=? WHERE id=?', [email, name || owner || '', owner || name || '', dbRole, hash, id])
+      await pools['Auth'].query('UPDATE users SET email=?, display_name=?, full_name=?, role=?, plan=?, password_hash=? WHERE id=?', [email, name || owner || '', owner || name || '', dbRole, p, hash, id])
     } else {
-      await pools['Auth'].query('UPDATE users SET email=?, display_name=?, full_name=?, role=? WHERE id=?', [email, name || owner || '', owner || name || '', dbRole, id])
+      await pools['Auth'].query('UPDATE users SET email=?, display_name=?, full_name=?, role=?, plan=? WHERE id=?', [email, name || owner || '', owner || name || '', dbRole, p, id])
     }
     res.json({ ok: true })
   } catch (err) {
@@ -402,7 +1297,7 @@ app.put('/api/auth/users/:id', async (req, res) => {
   }
 })
 
-app.delete('/api/auth/users/:id', async (req, res) => {
+app.delete('/api/auth/users/:id', requireAdmin, async (req, res) => {
   const { id } = req.params
   try {
     await pools['Auth'].query('DELETE FROM users WHERE id = ?', [id])
@@ -412,17 +1307,155 @@ app.delete('/api/auth/users/:id', async (req, res) => {
   }
 })
 
+// ── Plan change requests ─────────────────────────────────────────────────────
+// No payment processor is wired yet, so an upgrade/downgrade records a request
+// that an admin actions from Denick (by setting the user's plan). Honest and
+// functional until billing is integrated.
+let _planReqTableReady = false
+async function ensurePlanRequestTable() {
+  if (_planReqTableReady || !pools['Auth']) return
+  try {
+    await pools['Auth'].query(`CREATE TABLE IF NOT EXISTS plan_requests (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT DEFAULT NULL,
+      email VARCHAR(191) DEFAULT '',
+      owner VARCHAR(191) DEFAULT '',
+      current_plan VARCHAR(20) DEFAULT '',
+      requested_plan VARCHAR(20) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`)
+    _planReqTableReady = true
+  } catch { /* ignore */ }
+}
+
+app.post('/api/auth/plan-request', async (req, res) => {
+  const { userId, email, owner, requestedPlan } = req.body
+  if (!VALID_PLANS.includes(requestedPlan)) return res.status(400).json({ error: 'Invalid plan' })
+  try {
+    await ensurePlanRequestTable()
+    const account = await getAccountByOwner(owner || email)
+    await pools['Auth'].query(
+      'INSERT INTO plan_requests (user_id, email, owner, current_plan, requested_plan) VALUES (?, ?, ?, ?, ?)',
+      [userId || null, email || '', owner || '', account.plan, requestedPlan]
+    )
+    res.json({ ok: true, message: 'Request received — an admin will review it shortly.' })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/auth/plan-requests', async (req, res) => {
+  try {
+    await ensurePlanRequestTable()
+    const [rows] = await pools['Auth'].query('SELECT * FROM plan_requests ORDER BY created_at DESC LIMIT 200')
+    res.json(rows)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Coerce a form value into a tinyint(1) bit. NOTE: the string "0" is TRUTHY in
+// JS, so `value ? 1 : 0` incorrectly stored "No" (value "0") as 1. Normalize
+// against known truthy representations instead.
+function toBit(v) {
+  if (v === 1 || v === true) return 1
+  const s = String(v).trim().toLowerCase()
+  return (s === '1' || s === 'true' || s === 'yes' || s === 'y') ? 1 : 0
+}
+
+// PriceCharting/SportsCardsPro return all prices as integer pennies. Convert the
+// full set of price tiers (raw + all graded tiers + retail buy/sell) to dollar
+// strings so the frontend can display graded values, not just loose/new/cib.
+const PRICE_TIER_KEYS = [
+  'loose-price', 'new-price', 'cib-price', 'graded-price', 'box-only-price',
+  'manual-only-price', 'bgs-10-price', 'condition-17-price', 'condition-18-price',
+  'retail-loose-buy', 'retail-loose-sell', 'retail-new-buy', 'retail-new-sell',
+  'retail-cib-buy', 'retail-cib-sell',
+]
+function centsToDollars(data) {
+  const out = { ...data }
+  for (const k of PRICE_TIER_KEYS) {
+    if (!(k in out)) continue
+    const v = out[k]
+    out[k] = (v === null || v === '' || v === undefined || isNaN(Number(v)))
+      ? null
+      : (Number(v) / 100).toFixed(2)
+  }
+  return out
+}
+
 // ── My Cards - Add Card ─────────────────────────────────────────────────────
 app.post('/api/mycards/add', async (req, res) => {
-  const { owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName } = req.body
+  const { owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, sportscardspro_id, pricecharting_id } = req.body
+  console.log('Add Card Request:', { owner, Sport, Year, Card, Name, sportscardspro_id, pricecharting_id })
   if (!owner || !Sport || !Year || !Card || !Name) return res.status(400).json({ error: 'Sport, Year, Card, and Name are required' })
   try {
+    // Enforce per-plan card storage cap
+    const account = await getAccountByOwner(owner)
+    const { maxCards } = limitsFor(account)
+    if (maxCards != null) {
+      const [[cnt]] = await pools['IndCards'].query('SELECT COUNT(*) AS c FROM CardValue WHERE LOWER(Owner) = LOWER(?)', [owner])
+      if ((cnt?.c || 0) >= maxCards) {
+        return res.status(403).json({
+          error: `You've reached your ${account.plan} plan limit of ${maxCards.toLocaleString()} cards. Upgrade to store more.`,
+          code: 'LIMIT_CARDS', limit: maxCards, plan: account.plan
+        })
+      }
+    }
     const [result] = await pools['IndCards'].query(
-      'INSERT INTO CardValue (Owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [owner, Sport, Year, Card, Name, Number || '', Type || '', RookieCard ? 1 : 0, SerielNumbered || 0, Qty || 1, UngradedPrice || 0, Cost || 0, SerialNumber || 0, ProductType || '', PurchaseName || '']
+      'INSERT INTO CardValue (Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, Grade1, Grade2, Grade3, Grade4, Grade5, Grade6, Grade7, Grade8, Grade9, Grade9_5, Graded, SGC10, PSA10, BGS10, BGS10Black, CGC10Pristine, UpdatedBy, PotentialProfit, Sold, Profit, Owner, sportscardspro_id, pricecharting_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [Sport, Year, Card, Name, Number || '', Type || '', toBit(RookieCard), parseInt(SerielNumbered) || 0, parseInt(Qty) || 1, parseFloat(UngradedPrice) || 0, parseFloat(Cost) || 0, parseInt(SerialNumber) || 0, ProductType || '', PurchaseName || '', ImageUrl || '', GradingCompany || '', Grade || '', 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, '', 0.00, 0.00, 0.00, 0.00, 0.00, owner, 0.00, 0, 0.00, owner, sportscardspro_id || '', pricecharting_id || '']
     )
+    console.log('Card added with ID:', result.insertId, { sportscardspro_id, pricecharting_id })
     res.json({ ok: true, id: result.insertId })
   } catch (err) {
+    console.error('Add card error:', err.message)
+    console.error('Error details:', err)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Update full card (edit) ──────────────────────────────────────
+app.put('/api/mycards/card/:id', async (req, res) => {
+  const { id } = req.params
+  const { owner } = req.body
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    const b = req.body
+    const fields = {
+      Sport: b.Sport ?? '',
+      Year: b.Year ?? '',
+      Card: b.Card ?? '',
+      Name: b.Name ?? '',
+      Number: b.Number ?? '',
+      Type: b.Type ?? '',
+      RookieCard: toBit(b.RookieCard),
+      SerielNumbered: parseInt(b.SerielNumbered) || 0,
+      Qty: parseInt(b.Qty) || 1,
+      UngradedPrice: parseFloat(b.UngradedPrice) || 0,
+      Cost: parseFloat(b.Cost) || 0,
+      SerialNumber: parseInt(b.SerialNumber) || 0,
+      ProductType: b.ProductType ?? '',
+      PurchaseName: b.PurchaseName ?? '',
+      ImageUrl: b.ImageUrl ?? '',
+      GradingCompany: b.GradingCompany ?? '',
+      Grade: b.Grade ?? '',
+      sportscardspro_id: b.sportscardspro_id ?? '',
+      pricecharting_id: b.pricecharting_id ?? '',
+    }
+    const cols = Object.keys(fields)
+    const setSql = cols.map(c => `\`${c}\` = ?`).join(', ')
+    const params = [...cols.map(c => fields[c]), id, owner]
+    const [result] = await pools['IndCards'].query(
+      `UPDATE CardValue SET ${setSql} WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`,
+      params
+    )
+    if (result.affectedRows === 0) return res.status(404).json({ error: 'Card not found for this owner' })
+    res.json({ ok: true, id: parseInt(id) })
+  } catch (err) {
+    console.error('Update card error:', err.message)
     res.status(500).json({ error: err.message })
   }
 })
@@ -432,7 +1465,7 @@ app.delete('/api/mycards/card/:id', async (req, res) => {
   const { owner } = req.query
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   try {
-    await pools['IndCards'].query('DELETE FROM CardValue WHERE ID = ? AND LOWER(Owner) LIKE CONCAT(LOWER(?), \'%\') LIMIT 1', [id, owner])
+    await pools['IndCards'].query('DELETE FROM CardValue WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1', [id, owner])
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -444,7 +1477,7 @@ app.get('/api/mycards/numbersuggest', async (req, res) => {
   if (!owner || !sport || !card) return res.json([])
   try {
     const [rows] = await pools['IndCards'].query(
-      'SELECT DISTINCT Number FROM CardValue WHERE LOWER(Owner) LIKE CONCAT(LOWER(?), \'%\') AND LOWER(Sport) = LOWER(?) AND LOWER(Card) = LOWER(?) AND Number IS NOT NULL ORDER BY Number LIMIT 20',
+      'SELECT DISTINCT Number FROM CardValue WHERE LOWER(Owner) = LOWER(?) AND LOWER(Sport) = LOWER(?) AND LOWER(Card) = LOWER(?) AND Number IS NOT NULL ORDER BY Number LIMIT 20',
       [owner, sport, card]
     )
     res.json(rows.map(r => r.Number))
@@ -458,7 +1491,7 @@ app.get('/api/mycards/recent', async (req, res) => {
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   try {
     const [rows] = await pools['IndCards'].query(
-      'SELECT ID, Sport, Year, Card, Name, Type, UngradedPrice, Cost FROM CardValue WHERE LOWER(Owner) LIKE CONCAT(LOWER(?), \'%\') ORDER BY ID DESC LIMIT ?',
+      'SELECT ID, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, SerialNumber, Qty, UngradedPrice, Cost, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, sportscardspro_id, pricecharting_id FROM CardValue WHERE LOWER(Owner) = LOWER(?) ORDER BY ID DESC LIMIT ?',
       [owner, parseInt(limit)]
     )
     res.json(rows)
@@ -471,7 +1504,7 @@ app.get('/api/mycards/suggest', async (req, res) => {
   const { owner, q = '', sport = '' } = req.query
   if (!owner || !q) return res.json([])
   try {
-    const where = ['LOWER(Owner) LIKE CONCAT(LOWER(?), \'%\')', 'LOWER(Name) LIKE CONCAT(\'%\', LOWER(?), \'%\')']
+    const where = ['LOWER(Owner) = LOWER(?)', 'LOWER(Name) LIKE CONCAT(\'%\', LOWER(?), \'%\')']
     const params = [owner, q]
     if (sport) { where.push('LOWER(Sport) = LOWER(?)'); params.push(sport) }
     const [rows] = await pools['IndCards'].query(
@@ -485,27 +1518,109 @@ app.get('/api/mycards/suggest', async (req, res) => {
 })
 
 // ── My Cards - Individual Cards ───────────────────────────────────────────
+// ── My Cards KPI history (daily snapshots powering the dashboard sparklines) ──
+let _kpiSnapTableReady = false
+async function ensureKpiSnapTable() {
+  if (_kpiSnapTableReady || !pools['IndCards']) return
+  await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS mycards_kpi_snapshots (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner VARCHAR(191) NOT NULL,
+    sport VARCHAR(64) NOT NULL DEFAULT '',
+    snap_date DATE NOT NULL,
+    total INT DEFAULT 0,
+    value_sum DECIMAL(14,2) DEFAULT 0,
+    cost_sum DECIMAL(14,2) DEFAULT 0,
+    UNIQUE KEY uniq_owner_sport_date (owner, sport, snap_date)
+  )`)
+  _kpiSnapTableReady = true
+}
+
+// Upserts today's snapshot for owner+sport and returns the last 14 days of
+// history as parallel arrays for the frontend sparklines. Best-effort: any
+// failure returns null so the main KPI response is never blocked.
+async function recordKpiSnapshot(owner, sport, stats) {
+  if (!pools['IndCards'] || !stats) return null
+  const s = (sport && sport !== 'All') ? sport : ''
+  try {
+    await ensureKpiSnapTable()
+    await pools['IndCards'].query(
+      `INSERT INTO mycards_kpi_snapshots (owner, sport, snap_date, total, value_sum, cost_sum)
+       VALUES (?, ?, CURDATE(), ?, ?, ?)
+       ON DUPLICATE KEY UPDATE total=VALUES(total), value_sum=VALUES(value_sum), cost_sum=VALUES(cost_sum)`,
+      [owner, s, Number(stats.total || 0), Number(stats.value_sum || 0), Number(stats.cost_sum || 0)]
+    )
+    const [hist] = await pools['IndCards'].query(
+      `SELECT total, value_sum, cost_sum FROM mycards_kpi_snapshots
+       WHERE owner = ? AND sport = ? ORDER BY snap_date DESC LIMIT 14`,
+      [owner, s]
+    )
+    const ordered = hist.reverse()
+    return {
+      total:  ordered.map(r => Number(r.total)),
+      value:  ordered.map(r => Number(r.value_sum)),
+      cost:   ordered.map(r => Number(r.cost_sum)),
+      profit: ordered.map(r => Number(r.value_sum) - Number(r.cost_sum)),
+    }
+  } catch (e) {
+    return null
+  }
+}
+
 app.get('/api/mycards/individual', async (req, res) => {
-  const { owner, sport = '', name = '', page = 1, perpage = 50, sort = 'Card', dir = 'desc' } = req.query
+  const { owner, sport = '', name = '', page = 1, perpage = 50, sort = 'Card', dir = 'desc', mapped } = req.query
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
-  const allowedSorts = { Year: 'Year', Card: 'Card', Name: 'Name', Number: 'Number', Qty: 'Qty', Value: 'UngradedPrice', Cost: 'Cost' }
-  const sortCol = allowedSorts[sort] ?? 'Card'
+  const allowedSorts = { Year: 'Year', Card: 'Card', Name: 'Name', Number: 'Number', Qty: 'Qty', Value: 'UngradedPrice', Cost: 'Cost', Graded: 'Graded', EbayAvg: 'ebay_avg_price', EbayMed: 'ebay_median_price', EbayCount: 'ebay_active_count' }
+  const sortColRaw = allowedSorts[sort] ?? 'Card'
+  // Year/Number are stored as strings; sort them numerically to avoid "10" < "2"
+  const sortCol = (sortColRaw === 'Year' || sortColRaw === 'Number') ? `CAST(${sortColRaw} AS SIGNED)` : sortColRaw
   const sortDir = dir === 'asc' ? 'ASC' : 'DESC'
   const limit = Math.min(parseInt(perpage), 200)
   const offset = (parseInt(page) - 1) * limit
-  const where = [`LOWER(Owner) LIKE CONCAT(LOWER(?), '%')`]
-  const params = [owner]
-  if (sport && sport !== 'All') { where.push('LOWER(Sport) = LOWER(?)'); params.push(sport) }
-  if (name) { where.push(`LOWER(Name) LIKE CONCAT('%', LOWER(?), '%')`); params.push(name) }
-  const whereSql = 'WHERE ' + where.join(' AND ')
+
+  // Base filters (for KPIs/stats - always show full picture).
+  // `Owner` uses a case-insensitive collation, so a plain `Owner = ?` is
+  // equivalent to the old LOWER(Owner)=LOWER(?) but remains sargable (can use
+  // the idx_owner index instead of scanning + evaluating LOWER() per row).
+  const baseWhere = ['Owner = ?']
+  const baseParams = [owner]
+  if (sport && sport !== 'All') { baseWhere.push('LOWER(Sport) = LOWER(?)'); baseParams.push(sport) }
+  if (name) { baseWhere.push(`LOWER(Name) LIKE CONCAT('%', LOWER(?), '%')`); baseParams.push(name) }
+  const baseWhereSql = 'WHERE ' + baseWhere.join(' AND ')
+
+  // Table filters (includes mapped filter for row results)
+  const tableWhere = [...baseWhere]
+  const tableParams = [...baseParams]
+  if (mapped === 'true') { tableWhere.push("(sportscardspro_id IS NOT NULL AND sportscardspro_id != '' OR pricecharting_id IS NOT NULL AND pricecharting_id != '')") }
+  if (mapped === 'false') { tableWhere.push("(sportscardspro_id IS NULL OR sportscardspro_id = '') AND (pricecharting_id IS NULL OR pricecharting_id = '')") }
+  if (req.query.rookie === 'true') { tableWhere.push('RookieCard = 1') }
+  if (req.query.serial === 'true') { tableWhere.push('SerielNumbered > 0') }
+  const tableWhereSql = 'WHERE ' + tableWhere.join(' AND ')
+
   try {
-    const [[rows], [countResult], [stats]] = await Promise.all([
-      pools['IndCards'].query(`SELECT ID, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, Sport FROM CardValue ${whereSql} ORDER BY ${sortCol} ${sortDir}, Number LIMIT ? OFFSET ?`, [...params, limit, offset]),
-      pools['IndCards'].query(`SELECT COUNT(*) AS total FROM CardValue ${whereSql}`, params),
-      pools['IndCards'].query(`SELECT COUNT(*) AS total, SUM(CASE WHEN RookieCard=1 THEN 1 ELSE 0 END) AS rookies, SUM(CASE WHEN SerielNumbered>0 THEN 1 ELSE 0 END) AS serial, SUM(UngradedPrice) AS value_sum, SUM(Cost) AS cost_sum FROM CardValue ${whereSql}`, params),
+    const [[rows], [countResult], [stats], [mappingStats]] = await Promise.all([
+      pools['IndCards'].query(`SELECT ID, Year, Card, Name, Number, Type, Graded, RookieCard, SerielNumbered, SerialNumber, Qty, UngradedPrice, Cost, Sport, ImageUrl, GradingCompany, Grade, pricecharting_id, sportscardspro_id, price_checked_at, ebay_avg_price, ebay_median_price, ebay_active_count, ebay_checked_at FROM CardValue ${tableWhereSql} ORDER BY ${sortCol} ${sortDir}, CAST(Number AS SIGNED), Number LIMIT ? OFFSET ?`, [...tableParams, limit, offset]),
+      pools['IndCards'].query(`SELECT COUNT(*) AS total FROM CardValue ${tableWhereSql}`, tableParams),
+      pools['IndCards'].query(`SELECT COUNT(*) AS total, SUM(CASE WHEN RookieCard=1 THEN 1 ELSE 0 END) AS rookies, SUM(CASE WHEN SerielNumbered>0 THEN 1 ELSE 0 END) AS serial, SUM(UngradedPrice) AS value_sum, SUM(Cost) AS cost_sum FROM CardValue ${baseWhereSql}`, baseParams),
+      pools['IndCards'].query(`SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue ${baseWhereSql}`, baseParams),
     ])
-    res.json({ rows, total: countResult[0].total, stats: stats[0], page: parseInt(page), perpage: limit })
+    const mappedCount = mappingStats[0]?.mapped_cards || 0
+    const totalCount = mappingStats[0]?.total_cards || 0
+    const mappingPercentage = totalCount > 0 ? Math.round((mappedCount / totalCount) * 100) : 0
+    // Record a daily KPI snapshot and pull recent history for sparklines (best-effort)
+    const history = await recordKpiSnapshot(owner, sport, stats[0])
+    // Never cache the card list - it changes as prices/stats are edited, and a
+    // stale cached response is exactly what caused "row didn't refresh" bugs.
+    res.set('Cache-Control', 'no-store')
+    res.json({ 
+      rows, 
+      total: countResult[0].total, 
+      stats: stats[0], 
+      mapping: { mapped_cards: mappedCount, total_cards: totalCount, percentage: mappingPercentage },
+      history,
+      page: parseInt(page), 
+      perpage: limit 
+    })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -515,15 +1630,310 @@ app.post('/api/mycards/individual/:id', async (req, res) => {
   const { id } = req.params
   const { column, value, owner } = req.body
   if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
-  const allowed = { Year: 'int', Card: 'string', Name: 'string', Number: 'string', Type: 'string', RookieCard: 'int', SerielNumbered: 'int', Qty: 'int', UngradedPrice: 'float', Cost: 'float' }
+  const allowed = { Year: 'int', Card: 'string', Name: 'string', Number: 'string', Type: 'string', Graded: 'string', Sport: 'string', RookieCard: 'int', SerielNumbered: 'int', SerialNumber: 'int', Qty: 'int', UngradedPrice: 'float', Cost: 'float', ImageUrl: 'string', GradingCompany: 'string', Grade: 'string', PurchaseName: 'string', ProductType: 'string', sportscardspro_id: 'string', pricecharting_id: 'string' }
   if (!allowed[column]) return res.status(400).json({ error: 'Invalid column' })
   try {
     let val = value
     if (allowed[column] === 'int') val = parseInt(value) || 0
     else if (allowed[column] === 'float') val = parseFloat(value) || 0
     else val = String(value).trim().slice(0, 255)
-    await pools['IndCards'].query(`UPDATE CardValue SET \`${column}\` = ? WHERE ID = ? AND LOWER(Owner) LIKE CONCAT(LOWER(?), '%') LIMIT 1`, [val, id, owner])
+    // When a market value is applied, stamp when it was last refreshed so the
+    // UI can show value freshness (mirrors ebay_checked_at for eBay stats).
+    const stampPrice = column === 'UngradedPrice' ? ', price_checked_at = NOW()' : ''
+    const [result] = await pools['IndCards'].query(`UPDATE CardValue SET \`${column}\` = ?${stampPrice} WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`, [val, id, owner])
+    if (column === 'UngradedPrice' && result.affectedRows > 0) recordPriceHistory(parseInt(id), owner, val) // price-history point (#2064)
+    if (result.affectedRows > 0) recordCardAudit(parseInt(id), owner, column, val) // edit audit (#2077)
+    // affectedRows is 0 when the WHERE clause (ID + Owner) didn't match any
+    // row — e.g. an owner casing/whitespace mismatch or a stale card id.
+    // Without this check, the query silently no-ops but still reports
+    // success, so the UI shows "saved" for a change that never hit the DB
+    // (surfaces on the next refresh, which re-reads the untouched row).
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Card not found for this owner — nothing was saved' })
+    }
     res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - CSV import / upsert (#2075) ──────────────────────────────────
+// Owner-scoped bulk upsert for a user's own collection, mirroring the research
+// /upsert flow. A row with a numeric `id` UPDATEs that card (only if it belongs
+// to the caller); a row without an id INSERTs a new card. Column names/types are
+// read from CardValue at runtime so it adapts to the schema and never writes
+// unknown columns. `owner` is taken from the (middleware-forced) body owner, so
+// a user can only ever write to their own cards.
+app.post('/api/mycards/upsert', async (req, res) => {
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  const owner = req.body.owner
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  const { rows } = req.body
+  if (!Array.isArray(rows) || rows.length === 0) return res.status(400).json({ error: 'rows array required' })
+  if (rows.length > 2000) return res.status(400).json({ error: 'Maximum 2000 rows per request (the importer chunks larger files automatically)' })
+
+  const connection = await pools['IndCards'].getConnection()
+  try {
+    const [colDefs] = await connection.query('SHOW COLUMNS FROM CardValue')
+    const typeByCol = {}
+    colDefs.forEach(c => { typeByCol[c.Field] = String(c.Type).toLowerCase() })
+    const valid = new Set(Object.keys(typeByCol))
+    // Columns the importer must never set from a row: identity, owner (forced),
+    // and server-managed timestamps/derived stats.
+    const NEVER = new Set(['ID', 'Owner', 'price_checked_at', 'ebay_checked_at', 'ebay_avg_price', 'ebay_median_price', 'ebay_active_count'])
+
+    const sanitize = (col, v) => {
+      const t = typeByCol[col] || ''
+      if (v == null) return null
+      const s = String(v).trim()
+      if (t.startsWith('tinyint')) return s === '' ? 0 : (parseInt(s) || 0)
+      if (t.startsWith('int') || t.startsWith('decimal') || t.startsWith('float') || t.startsWith('double')) return s === '' ? 0 : (Number(s) || 0)
+      if (t.startsWith('date')) { const m = s.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : null }
+      return s.slice(0, 255)
+    }
+
+    await connection.beginTransaction()
+    let inserted = 0, updated = 0, skipped = 0
+    for (const row of rows) {
+      const idRaw = row.id ?? row.ID ?? row.Id
+      const id = (idRaw != null && String(idRaw).trim() !== '') ? parseInt(idRaw) : null
+      const writeCols = Object.keys(row).filter(k => valid.has(k) && !NEVER.has(k))
+
+      if (id) {
+        if (!writeCols.length) { skipped++; continue }
+        const setSql = writeCols.map(c => `\`${c}\` = ?`).join(', ')
+        const vals = writeCols.map(c => sanitize(c, row[c]))
+        // Owner-scoped: only updates a card the caller actually owns.
+        const [r] = await connection.query(
+          `UPDATE CardValue SET ${setSql} WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`,
+          [...vals, id, owner]
+        )
+        if (r.affectedRows > 0) updated++; else skipped++
+      } else {
+        const obj = {}
+        for (const c of writeCols) obj[c] = sanitize(c, row[c])
+        // A new card needs at least a Name or Card (set) to be meaningful.
+        if (!(obj.Name || obj.Card)) { skipped++; continue }
+        obj.Owner = owner
+        const icols = Object.keys(obj)
+        await connection.query(
+          `INSERT INTO CardValue (${icols.map(c => `\`${c}\``).join(', ')}) VALUES (${icols.map(() => '?').join(', ')})`,
+          icols.map(c => obj[c])
+        )
+        inserted++
+      }
+    }
+    await connection.commit()
+    res.json({ ok: true, inserted, updated, skipped, total: rows.length })
+  } catch (err) {
+    await connection.rollback()
+    res.status(500).json({ error: err.message })
+  } finally {
+    connection.release()
+  }
+})
+
+// ── My Cards - eBay Search (Task 1601) ──────────────────────────────────────
+app.post('/api/mycards/ebay-search', async (req, res) => {
+  const { cardId, cardName, cardNumber, year, sport, owner } = req.body
+  if (!(await requireTier(owner, 'elite', res))) return
+
+  if (!cardId || !owner) {
+    return res.status(400).json({ error: 'cardId and owner are required' })
+  }
+
+  try {
+    // Search REAL active eBay listings via the Browse API using the app-level
+    // (client-credentials) token - this is public marketplace data, not tied
+    // to the user's own eBay account, so it works whether or not they've
+    // connected. NOTE: Browse returns ACTIVE listings (asking prices) only,
+    // not sold prices. True sold-comp history requires the Marketplace
+    // Insights API (separate eBay approval); swap the data source here once
+    // that access is granted.
+    const query = [year, cardName, cardNumber ? `#${cardNumber}` : '', sport, 'card']
+      .filter(Boolean).join(' ').trim()
+
+    const { default: EbayBrowseService } = await import('./src/services/ebayBrowse.js')
+    const oauth = await getEbayOAuth()
+    const browse = new EbayBrowseService(oauth) // no userId -> app-level token
+    const result = await browse.searchItems(query, { limit: 50 })
+
+    // Map Browse API item summaries to the shape the frontend expects.
+    const listings = (result.items || []).map(it => ({
+      id: it.itemId,
+      title: it.title,
+      price: parseFloat(it.price?.value || 0),
+      currency: it.price?.currency || 'USD',
+      condition: it.condition || 'Unspecified',
+      seller: it.seller?.username || 'eBay seller',
+      sellerRating: it.seller?.feedbackPercentage != null ? Number(it.seller.feedbackPercentage) : null,
+      imageUrl: it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || null,
+      itemWebUrl: it.itemWebUrl || null,
+      listingType: 'ACTIVE',
+    })).filter(l => l.price > 0)
+
+    const prices = listings.map(l => l.price).sort((a, b) => a - b)
+    const averagePrice = prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : 0
+    const medianPrice = prices.length ? prices[Math.floor(prices.length / 2)] : 0
+
+    res.json({
+      ok: true,
+      cardId,
+      query,
+      listings,
+      averagePrice,
+      medianPrice,
+      minPrice: prices[0] || 0,
+      maxPrice: prices[prices.length - 1] || 0,
+      count: listings.length,
+      dataType: 'ACTIVE_LISTINGS',
+      note: 'Active eBay listings (current asking prices), not sold prices. Sold-comp history requires eBay Marketplace Insights API access.',
+    })
+  } catch (err) {
+    console.error('[eBay Search Error]', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Save eBay active-listing stats onto the card ─────────────────
+// Persists the current eBay market snapshot (avg/median asking price + active
+// listing count) to the card record, timestamped. Powered by the "Save to
+// card" action in the eBay Listings tab.
+app.post('/api/mycards/save-ebay-stats/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  const { owner, avg, median, count } = req.body
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!(await requireTier(owner, 'elite', res))) return
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  // Guard: never persist an empty eBay snapshot (no listings found). Writing
+  // 0/0/0 would populate the card's eBay pills with misleading zeros.
+  if (count == null || parseInt(count) <= 0) {
+    return res.status(400).json({ error: 'No eBay listings to save for this card' })
+  }
+
+  try {
+    const [result] = await pools['IndCards'].query(
+      `UPDATE CardValue
+       SET ebay_avg_price = ?, ebay_median_price = ?, ebay_active_count = ?, ebay_checked_at = NOW()
+       WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`,
+      [
+        avg != null ? parseFloat(avg) : null,
+        median != null ? parseFloat(median) : null,
+        count != null ? parseInt(count) : null,
+        cardId, owner,
+      ]
+    )
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Card not found for this owner — nothing was saved' })
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - eBay SOLD Search (Marketplace Insights) ──────────────────────
+// Returns recent SOLD/completed listings (real sold comps) via the
+// Marketplace Insights API. This requires eBay to have approved the
+// application's Marketplace Insights access; until then it returns a clean
+// "pending approval" response (409 / EBAY_INSIGHTS_NOT_APPROVED) so the UI
+// can show an informative message instead of an error.
+app.post('/api/mycards/ebay-sold-search', async (req, res) => {
+  const { cardId, cardName, cardNumber, year, sport, owner } = req.body
+  if (!(await requireTier(owner, 'elite', res))) return
+  if (!cardId || !owner) {
+    return res.status(400).json({ error: 'cardId and owner are required' })
+  }
+
+  try {
+    const query = [year, cardName, cardNumber ? `#${cardNumber}` : '', sport, 'card']
+      .filter(Boolean).join(' ').trim()
+
+    const { default: EbayInsightsService } = await import('./src/services/ebayInsights.js')
+    const oauth = await getEbayOAuth()
+    const insights = new EbayInsightsService(oauth)
+    const result = await insights.searchSoldItems(query, { limit: 50 })
+
+    res.json({
+      ok: true,
+      cardId,
+      query,
+      listings: result.listings,
+      averagePrice: result.averagePrice,
+      medianPrice: result.medianPrice,
+      minPrice: result.minPrice,
+      maxPrice: result.maxPrice,
+      count: result.count,
+      dataType: 'SOLD_LISTINGS',
+      note: 'Recent sold prices from eBay Marketplace Insights (approx. last 90 days).',
+    })
+  } catch (err) {
+    if (err.code === 'EBAY_INSIGHTS_NOT_APPROVED') {
+      return res.status(409).json({ error: err.message, code: err.code })
+    }
+    console.error('[eBay Sold Search Error]', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Market Value (PriceCharting / SportsCardsPro graded values) ──
+// Returns a card's linked product's full grade-tier market values. Powers the
+// "Market value" tab of the card eBay panel - real sales-derived card pricing
+// (loose through PSA/BGS/CGC/SGC 10) that we already subscribe to, used in
+// place of eBay Marketplace Insights (which eBay declined). Provider is chosen
+// by which id column is populated (both providers share one API contract).
+app.get('/api/mycards/market-value/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  const { owner } = req.query
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+
+  try {
+    const [[card]] = await pools['IndCards'].query(
+      'SELECT sportscardspro_id, pricecharting_id FROM CardValue WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1',
+      [cardId, owner]
+    )
+    if (!card) return res.status(404).json({ error: 'Card not found' })
+
+    const useScp = !!card.sportscardspro_id
+    const productId = card.sportscardspro_id || card.pricecharting_id
+    if (!productId) {
+      return res.json({ linked: false })
+    }
+
+    const apiKey = useScp ? process.env.SPORTSCARDSPRO_API_KEY : process.env.PRICECHARTING_API_KEY
+    const apiUrl = (useScp ? process.env.SPORTSCARDSPRO_API_URL : process.env.PRICECHARTING_API_URL)
+      || (useScp ? 'https://www.sportscardspro.com' : 'https://www.pricecharting.com')
+    if (!apiKey) return res.status(500).json({ error: 'Price API key not configured' })
+
+    const response = await fetch(`${apiUrl}/api/product?t=${apiKey}&id=${encodeURIComponent(productId)}`)
+    const data = await response.json()
+    if (!response.ok || data.status === 'error') {
+      return res.status(response.status || 400).json({ error: data['error-message'] || 'Price API error' })
+    }
+
+    const priced = centsToDollars(data)
+    res.json({
+      linked: true,
+      source: useScp ? 'sportscardspro' : 'pricecharting',
+      productId,
+      productName: data['product-name'] || null,
+      consoleName: data['console-name'] || null,
+      releaseDate: data['release-date'] || null,
+      salesVolume: data['sales-volume'] ?? null,
+      // Grade-tier mapping per src/constants/cardFields.js CARD_PRICE_TIERS.
+      tiers: {
+        ungraded: priced['loose-price'],
+        grade7: priced['cib-price'],
+        grade8: priced['new-price'],
+        grade9: priced['graded-price'],
+        grade95: priced['box-only-price'],
+        psa10: priced['manual-only-price'],
+        bgs10: priced['bgs-10-price'],
+        cgc10: priced['condition-17-price'],
+        sgc10: priced['condition-18-price'],
+      },
+    })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -535,12 +1945,278 @@ app.get('/api/mycards/summary', async (req, res) => {
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
   try {
-    const [[rows], [totals]] = await Promise.all([
-      pools['IndCards'].query(`SELECT Sport, COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost FROM CardValue WHERE Owner = ? GROUP BY Sport ORDER BY Sport`, [owner]),
+    const [[rows], [totals], [overallMapping]] = await Promise.all([
+      pools['IndCards'].query(`SELECT Sport, COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS MappedCards FROM CardValue WHERE Owner = ? GROUP BY Sport ORDER BY Sport`, [owner]),
       pools['IndCards'].query(`SELECT COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost FROM CardValue WHERE Owner = ?`, [owner]),
+      pools['IndCards'].query(`SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue WHERE Owner = ?`, [owner]),
     ])
-    res.json({ rows, totals: totals[0] })
+    
+    // Calculate completion percentage for each sport
+    const enrichedRows = rows.map(row => ({
+      ...row,
+      CompletionPercentage: row.TotalCards > 0 ? Math.round((row.MappedCards / row.TotalCards) * 100) : 0
+    }))
+    
+    const overallMappedCount = overallMapping[0]?.mapped_cards || 0
+    const overallTotalCount = overallMapping[0]?.total_cards || 0
+    const overallMappingPercentage = overallTotalCount > 0 ? Math.round((overallMappedCount / overallTotalCount) * 100) : 0
+    
+    res.json({ 
+      rows: enrichedRows, 
+      totals: totals[0],
+      mapping: { mapped_cards: overallMappedCount, total_cards: overallTotalCount, percentage: overallMappingPercentage }
+    })
   } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Collection Insights (health score, coverage, top movers) ─────
+app.get('/api/mycards/insights', async (req, res) => {
+  const { owner } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
+  try {
+    const ownerWhere = `LOWER(Owner) = LOWER(?)`
+    const [[agg], [topMovers]] = await Promise.all([
+      pools['IndCards'].query(
+        `SELECT
+           COUNT(*) AS total,
+           SUM(UngradedPrice) AS value_sum,
+           SUM(Cost) AS cost_sum,
+           SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped,
+           SUM(CASE WHEN UngradedPrice > 0 THEN 1 ELSE 0 END) AS priced,
+           SUM(CASE WHEN Cost > 0 THEN 1 ELSE 0 END) AS costed,
+           SUM(CASE WHEN UngradedPrice IS NULL OR UngradedPrice = 0 THEN 1 ELSE 0 END) AS needs_price
+         FROM CardValue WHERE ${ownerWhere}`,
+        [owner]
+      ),
+      pools['IndCards'].query(
+        `SELECT ID, Sport, Year, Card, Name, Number, UngradedPrice, Cost
+         FROM CardValue WHERE ${ownerWhere} ORDER BY UngradedPrice DESC LIMIT 10`,
+        [owner]
+      ),
+    ])
+    const a = agg[0] || {}
+    const total = Number(a.total || 0)
+    const mappedPct = total ? Math.round((a.mapped / total) * 100) : 0
+    const pricedPct = total ? Math.round((a.priced / total) * 100) : 0
+    const costedPct = total ? Math.round((a.costed / total) * 100) : 0
+    // Health score: weighted blend of mapping, price coverage, and cost coverage
+    const healthScore = Math.round(mappedPct * 0.4 + pricedPct * 0.4 + costedPct * 0.2)
+    res.json({
+      totals: {
+        total,
+        value: Number(a.value_sum || 0),
+        cost: Number(a.cost_sum || 0),
+        profitLoss: Number(a.value_sum || 0) - Number(a.cost_sum || 0),
+      },
+      coverage: { mappedPct, pricedPct, costedPct, needsPrice: Number(a.needs_price || 0) },
+      healthScore,
+      // Renamed from the misleading "topMovers" (#2048): this is simply the
+      // highest-value cards (ORDER BY UngradedPrice), not price-movement data.
+      topValue: topMovers,
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Learn Hub - content analytics ────────────────────────────────────────
+async function ensureLearnEvents() {
+  await pools['IndCards'].query(
+    `CREATE TABLE IF NOT EXISTS learn_events (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      section VARCHAR(64),
+      event VARCHAR(32),
+      owner VARCHAR(64),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`
+  ).catch(() => {})
+}
+
+app.post('/api/learn/track', async (req, res) => {
+  const { section, event = 'view', owner = '' } = req.body || {}
+  if (!section) return res.status(400).json({ error: 'section required' })
+  if (!pools['IndCards']) return res.json({ ok: false })
+  try {
+    await ensureLearnEvents()
+    await pools['IndCards'].query(
+      'INSERT INTO learn_events (section, event, owner) VALUES (?, ?, ?)',
+      [String(section).slice(0, 64), String(event).slice(0, 32), String(owner).slice(0, 64)]
+    )
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/learn/popular', async (req, res) => {
+  if (!pools['IndCards']) return res.json({ rows: [] })
+  try {
+    await ensureLearnEvents()
+    const [rows] = await pools['IndCards'].query(
+      `SELECT section, COUNT(*) AS views FROM learn_events WHERE event = 'view' GROUP BY section ORDER BY views DESC LIMIT 8`
+    )
+    res.json({ rows })
+  } catch (err) {
+    res.json({ rows: [] })
+  }
+})
+
+// ── My Cards - Purchase Name Summary ────────────────────────────────────────
+app.get('/api/mycards/purchase-summary', async (req, res) => {
+  const { owner, search = '' } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
+  // Optional server-side filter on purchase name (#2062) — only narrows the
+  // per-purchase rows; the overall totals/mapping stay whole-collection.
+  const nameLike = search ? " AND IFNULL(PurchaseName, '') LIKE ?" : ''
+  const rowsParams = search ? [owner, `%${search}%`] : [owner]
+  try {
+    const [[rows], [totals], [overallMapping]] = await Promise.all([
+      pools['IndCards'].query(
+        `SELECT IFNULL(PurchaseName, '') AS PurchaseName, COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS MappedCards FROM CardValue WHERE LOWER(Owner) = LOWER(?)${nameLike} GROUP BY IFNULL(PurchaseName, '') ORDER BY PurchaseName`,
+        rowsParams
+      ),
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost FROM CardValue WHERE LOWER(Owner) = LOWER(?)`,
+        [owner]
+      ),
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue WHERE LOWER(Owner) = LOWER(?)`,
+        [owner]
+      ),
+    ])
+    const enrichedRows = rows.map(row => ({
+      ...row,
+      CompletionPercentage: row.TotalCards > 0 ? Math.round((row.MappedCards / row.TotalCards) * 100) : 0
+    }))
+    const overallMappedCount = overallMapping[0]?.mapped_cards || 0
+    const overallTotalCount = overallMapping[0]?.total_cards || 0
+    const overallMappingPercentage = overallTotalCount > 0 ? Math.round((overallMappedCount / overallTotalCount) * 100) : 0
+    res.json({ rows: enrichedRows, totals: totals[0], mapping: { mapped_cards: overallMappedCount, total_cards: overallTotalCount, percentage: overallMappingPercentage } })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Player Summary ───────────────────────────────────────────────
+app.get('/api/mycards/player-summary', async (req, res) => {
+  const { owner, sport, name } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
+  try {
+    const where = [`LOWER(Owner) = LOWER(?)`]
+    const params = [owner]
+    // sport is optional: omitted or "All" aggregates players across all sports
+    if (sport && sport !== 'All') { where.push(`LOWER(Sport) = LOWER(?)`); params.push(sport) }
+    if (name) { where.push(`LOWER(Name) LIKE CONCAT('%', LOWER(?), '%')`); params.push(name) }
+    const whereSql = 'WHERE ' + where.join(' AND ')
+
+    const [[rows], [totals], [overallMapping]] = await Promise.all([
+      pools['IndCards'].query(
+        `SELECT IFNULL(Name, '') AS Name, COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS MappedCards FROM CardValue ${whereSql} GROUP BY IFNULL(Name, '') ORDER BY Name`,
+        params
+      ),
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost FROM CardValue ${whereSql}`,
+        params
+      ),
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue ${whereSql}`,
+        params
+      ),
+    ])
+    const enrichedRows = rows.map(row => ({
+      ...row,
+      CompletionPercentage: row.TotalCards > 0 ? Math.round((row.MappedCards / row.TotalCards) * 100) : 0
+    }))
+    const overallMappedCount = overallMapping[0]?.mapped_cards || 0
+    const overallTotalCount = overallMapping[0]?.total_cards || 0
+    const overallMappingPercentage = overallTotalCount > 0 ? Math.round((overallMappedCount / overallTotalCount) * 100) : 0
+    res.json({ rows: enrichedRows, totals: totals[0], mapping: { mapped_cards: overallMappedCount, total_cards: overallTotalCount, percentage: overallMappingPercentage } })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Mass eBay Update (Task 1603) ─────────────────────────────────
+app.post('/api/mycards/mass-ebay-update', async (req, res) => {
+  const { owner } = req.body
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!(await requireTier(owner, 'elite', res))) return
+  
+  try {
+    // Import the job
+    const EbayUpdateJob = (await import('./src/jobs/updateEbayPrices.js')).default
+    const { createPriceHistoryTable, addEbayValueColumn } = await import('./src/jobs/updateEbayPrices.js')
+    
+    // Ensure tables exist
+    await createPriceHistoryTable(pools['IndCards'])
+    await addEbayValueColumn(pools['IndCards'])
+    
+    // Run the job
+    const job = new EbayUpdateJob(pools['IndCards'])
+    const summary = await job.run()
+    
+    res.json({
+      ok: true,
+      message: 'Mass eBay update completed',
+      ...summary
+    })
+  } catch (err) {
+    console.error('[Mass eBay Update Error]', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Get Alerts (Task 1604) ───────────────────────────────────────
+app.get('/api/mycards/alerts', async (req, res) => {
+  const { owner } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  
+  try {
+    const { getCardAlerts, getAlertStats, createAlertsTable } = await import('./src/services/alertService.js')
+    
+    // Ensure alerts table exists
+    await createAlertsTable(pools['IndCards'])
+    
+    // Get alerts and stats
+    const [alerts, stats] = await Promise.all([
+      getCardAlerts(pools['IndCards'], owner, 50),
+      getAlertStats(pools['IndCards'], owner)
+    ])
+    
+    res.json({
+      ok: true,
+      alerts,
+      stats
+    })
+  } catch (err) {
+    console.error('[Get Alerts Error]', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── My Cards - Dismiss Alert (Task 1604) ────────────────────────────────────
+app.post('/api/mycards/alerts/:id/dismiss', async (req, res) => {
+  const { id } = req.params
+  const { owner } = req.body
+  
+  if (!id || !owner) return res.status(400).json({ error: 'Alert ID and owner required' })
+  
+  try {
+    const { dismissAlert } = await import('./src/services/alertService.js')
+    
+    const success = await dismissAlert(pools['IndCards'], id)
+    
+    res.json({
+      ok: success,
+      message: success ? 'Alert dismissed' : 'Failed to dismiss alert'
+    })
+  } catch (err) {
+    console.error('[Dismiss Alert Error]', err.message)
     res.status(500).json({ error: err.message })
   }
 })
@@ -745,6 +2421,353 @@ app.delete('/api/affiliate/cards/:id', async (req, res) => {
   try {
     await pools['Auth'].query('DELETE FROM affiliate_cards WHERE id = ?', [id])
     res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Price History (Task 80) ──────────────────────────────────────────────────
+app.post('/api/analysis/record-price-snapshot/:sport', async (req, res) => {
+  const { sport } = req.params
+  const sportMap = {
+    'baseball': { db: 'Baseball', table: 'BaseballSets' },
+    'basketball': { db: 'Basketball', table: 'BKSets' },
+    'football': { db: 'Football', table: 'FootballSets' },
+    'soccer': { db: 'Soccer', table: 'Sets' },
+    'hockey': { db: 'Hockey', table: 'HockeySets' },
+    'mma': { db: 'MMA', table: 'MMASets' },
+    'wrestling': { db: 'Wrestling', table: 'WrestlingSets' },
+    'racing': { db: 'Racing', table: 'RCSets' },
+    'miscSports': { db: 'MiscSports', table: 'MiscSportsSets' },
+    'multiSport': { db: 'MultiSport', table: 'MultiSportSets' },
+    'boxing': { db: 'Boxing', table: 'BXSets' },
+    'cricket': { db: 'Cricket', table: 'CricketSets' },
+    'formula1': { db: 'Formula1', table: 'F1Sets' },
+    'golf': { db: 'Golf', table: 'GolfSets' },
+    'rugby': { db: 'Rugby', table: 'RugbySets' },
+    'softball': { db: 'Softball', table: 'SoftballSets' },
+    'tennis': { db: 'Tennis', table: 'TennisSets' },
+    'gaming': { db: 'Gaming', table: 'GamingSets' },
+    'magic': { db: 'Magic', table: 'MagicSets' },
+    'pokemon': { db: 'Pokemon', table: 'PokemonSets' },
+    'nonsports': { db: 'NonSports', table: 'NonSportsSets' },
+    'yugioh': { db: 'Yugioh', table: 'YugiohSets' },
+    'funko': { db: 'Funko', table: 'FunkoSets' }
+  }
+  
+  const mapping = sportMap[sport]
+  if (!mapping || !pools[mapping.db]) {
+    return res.status(400).json({ error: `Sport '${sport}' not configured` })
+  }
+  
+  try {
+    const pool = pools[mapping.db]
+    // Get all sets with their current TotalValue
+    const [sets] = await pool.query(`SELECT id, TotalValue FROM \`${mapping.table}\``)
+    
+    // Record snapshots for each set
+    let recorded = 0
+    for (const set of sets) {
+      await pool.query(
+        'INSERT INTO price_history (set_id, total_value) VALUES (?, ?)',
+        [set.id, set.TotalValue]
+      )
+      recorded++
+    }
+    
+    res.json({ ok: true, recorded, sport })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/analysis/price-history/:sport/:setId', async (req, res) => {
+  const { sport, setId } = req.params
+  const sportMap = {
+    'baseball': { db: 'Baseball', table: 'BaseballSets' },
+    'basketball': { db: 'Basketball', table: 'BKSets' },
+    'football': { db: 'Football', table: 'FootballSets' },
+    'soccer': { db: 'Soccer', table: 'Sets' },
+    'hockey': { db: 'Hockey', table: 'HockeySets' },
+    'mma': { db: 'MMA', table: 'MMASets' },
+    'wrestling': { db: 'Wrestling', table: 'WrestlingSets' },
+    'racing': { db: 'Racing', table: 'RCSets' },
+    'miscSports': { db: 'MiscSports', table: 'MiscSportsSets' },
+    'multiSport': { db: 'MultiSport', table: 'MultiSportSets' },
+    'boxing': { db: 'Boxing', table: 'BXSets' },
+    'cricket': { db: 'Cricket', table: 'CricketSets' },
+    'formula1': { db: 'Formula1', table: 'F1Sets' },
+    'golf': { db: 'Golf', table: 'GolfSets' },
+    'rugby': { db: 'Rugby', table: 'RugbySets' },
+    'softball': { db: 'Softball', table: 'SoftballSets' },
+    'tennis': { db: 'Tennis', table: 'TennisSets' },
+    'gaming': { db: 'Gaming', table: 'GamingSets' },
+    'magic': { db: 'Magic', table: 'MagicSets' },
+    'pokemon': { db: 'Pokemon', table: 'PokemonSets' },
+    'nonsports': { db: 'NonSports', table: 'NonSportsSets' },
+    'yugioh': { db: 'Yugioh', table: 'YugiohSets' },
+    'funko': { db: 'Funko', table: 'FunkoSets' }
+  }
+  
+  const mapping = sportMap[sport]
+  if (!mapping || !pools[mapping.db]) {
+    return res.status(400).json({ error: `Sport '${sport}' not configured` })
+  }
+  
+  try {
+    const pool = pools[mapping.db]
+    const [history] = await pool.query(
+      'SELECT id, set_id, total_value, recorded_at FROM price_history WHERE set_id = ? ORDER BY recorded_at ASC LIMIT 100',
+      [setId]
+    )
+    res.json(history)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Card price history (#2046/#2064) ────────────────────────────────────────
+// A single lightweight series table in IndCards (where CardValue lives). The
+// old per-sport card_price_history tables were never populated and the
+// endpoints disagreed on column names (ungraded_price/recorded_at vs
+// loose_price/snap_date), so the sparkline always errored. We standardize on
+// IndCards.card_price_history(card_id, owner, ungraded_price, recorded_at) and
+// append a point whenever a card's value changes (inline edit or bulk refresh).
+let _cardPriceHistoryReady = false
+async function ensureCardPriceHistory() {
+  if (_cardPriceHistoryReady || !pools['IndCards']) return
+  try {
+    await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS card_price_history (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      card_id INT NOT NULL,
+      owner VARCHAR(191) NULL,
+      ungraded_price DECIMAL(12,2) NULL,
+      recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_card_recorded (card_id, recorded_at)
+    )`)
+    _cardPriceHistoryReady = true
+  } catch { /* ignore - history is best-effort */ }
+}
+// Best-effort: never let a history write break the price save it follows.
+async function recordPriceHistory(cardId, owner, price) {
+  if (!pools['IndCards'] || cardId == null) return
+  const val = Number(price)
+  if (!Number.isFinite(val) || val <= 0) return
+  try {
+    await ensureCardPriceHistory()
+    await pools['IndCards'].query(
+      'INSERT INTO card_price_history (card_id, owner, ungraded_price) VALUES (?, ?, ?)',
+      [cardId, owner || null, val]
+    )
+  } catch { /* ignore */ }
+}
+
+// ── Card edit audit log (#2077) ─────────────────────────────────────────────
+// Records who changed what and when on a card (lightweight: new value only).
+let _cardAuditReady = false
+async function ensureCardAudit() {
+  if (_cardAuditReady || !pools['IndCards']) return
+  try {
+    await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS card_audit_log (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      card_id INT NOT NULL,
+      owner VARCHAR(191) NULL,
+      column_name VARCHAR(64) NOT NULL,
+      new_value VARCHAR(255) NULL,
+      changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_card_changed (card_id, changed_at)
+    )`)
+    _cardAuditReady = true
+  } catch { /* ignore - audit is best-effort */ }
+}
+async function recordCardAudit(cardId, owner, column, value) {
+  if (!pools['IndCards'] || cardId == null || !column) return
+  try {
+    await ensureCardAudit()
+    await pools['IndCards'].query(
+      'INSERT INTO card_audit_log (card_id, owner, column_name, new_value) VALUES (?, ?, ?, ?)',
+      [cardId, owner || null, String(column).slice(0, 64), value == null ? null : String(value).slice(0, 255)]
+    )
+  } catch { /* ignore */ }
+}
+
+// Recent edit history for one card (owner-scoped).
+app.get('/api/mycards/card-audit/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureCardAudit()
+    const [rows] = await pools['IndCards'].query(
+      'SELECT id, card_id, owner, column_name, new_value, changed_at FROM card_audit_log WHERE card_id = ? AND (owner = ? OR ? = "") ORDER BY changed_at DESC LIMIT 50',
+      [cardId, req.query.owner || '', req.query.owner || '']
+    )
+    res.json(rows)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Card Price History (Task 87) ──────────────────────────────────────────────
+app.post('/api/mycards/record-card-price/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  const { sport, price } = req.body
+  
+  if (!sport || price === undefined) {
+    return res.status(400).json({ error: 'Sport and price required' })
+  }
+  
+  const sportMap = {
+    'baseball': 'Baseball',
+    'basketball': 'Basketball',
+    'football': 'Football',
+    'soccer': 'Soccer',
+    'hockey': 'Hockey',
+    'mma': 'MMA',
+    'wrestling': 'Wrestling',
+    'racing': 'Racing',
+    'miscSports': 'MiscSports',
+    'multiSport': 'MultiSport',
+    'boxing': 'Boxing',
+    'cricket': 'Cricket',
+    'formula1': 'Formula1',
+    'golf': 'Golf',
+    'rugby': 'Rugby',
+    'softball': 'Softball',
+    'tennis': 'Tennis',
+    'gaming': 'Gaming',
+    'magic': 'Magic',
+    'pokemon': 'Pokemon',
+    'nonsports': 'NonSports',
+    'yugioh': 'Yugioh',
+    'funko': 'Funko'
+  }
+  
+  const db = sportMap[sport]
+  if (!db || !pools[db]) {
+    return res.status(400).json({ error: `Sport '${sport}' not configured` })
+  }
+  
+  try {
+    await ensureCardPriceHistory()
+    await pools['IndCards'].query(
+      'INSERT INTO card_price_history (card_id, owner, ungraded_price) VALUES (?, ?, ?)',
+      [cardId, req.body.owner || null, price]
+    )
+    res.json({ ok: true, recorded: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/mycards/card-price-history/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  const { sport } = req.query
+  
+  if (!sport) {
+    return res.status(400).json({ error: 'Sport query parameter required' })
+  }
+  
+  const sportMap = {
+    'baseball': 'Baseball',
+    'basketball': 'Basketball',
+    'football': 'Football',
+    'soccer': 'Soccer',
+    'hockey': 'Hockey',
+    'mma': 'MMA',
+    'wrestling': 'Wrestling',
+    'racing': 'Racing',
+    'miscSports': 'MiscSports',
+    'multiSport': 'MultiSport',
+    'boxing': 'Boxing',
+    'cricket': 'Cricket',
+    'formula1': 'Formula1',
+    'golf': 'Golf',
+    'rugby': 'Rugby',
+    'softball': 'Softball',
+    'tennis': 'Tennis',
+    'gaming': 'Gaming',
+    'magic': 'Magic',
+    'pokemon': 'Pokemon',
+    'nonsports': 'NonSports',
+    'yugioh': 'Yugioh',
+    'funko': 'Funko'
+  }
+  
+  const db = sportMap[sport]
+  if (!db || !pools[db]) {
+    return res.status(400).json({ error: `Sport '${sport}' not configured` })
+  }
+  
+  try {
+    await ensureCardPriceHistory()
+    const [history] = await pools['IndCards'].query(
+      'SELECT id, card_id, ungraded_price, recorded_at FROM card_price_history WHERE card_id = ? ORDER BY recorded_at ASC LIMIT 100',
+      [cardId]
+    )
+    res.json(history)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/mycards/price-sparkline/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  const { sport } = req.query
+  
+  if (!sport) {
+    return res.status(400).json({ error: 'Sport query parameter required' })
+  }
+  
+  const sportMap = {
+    'baseball': 'Baseball',
+    'basketball': 'Basketball',
+    'football': 'Football',
+    'soccer': 'Soccer',
+    'hockey': 'Hockey',
+    'mma': 'MMA',
+    'wrestling': 'Wrestling',
+    'racing': 'Racing',
+    'miscSports': 'MiscSports',
+    'multiSport': 'MultiSport',
+    'boxing': 'Boxing',
+    'cricket': 'Cricket',
+    'formula1': 'Formula1',
+    'golf': 'Golf',
+    'rugby': 'Rugby',
+    'softball': 'Softball',
+    'tennis': 'Tennis',
+    'gaming': 'Gaming',
+    'magic': 'Magic',
+    'pokemon': 'Pokemon',
+    'nonsports': 'NonSports',
+    'yugioh': 'Yugioh',
+    'funko': 'Funko'
+  }
+  
+  const db = sportMap[sport]
+  if (!db || !pools[db]) {
+    return res.status(400).json({ error: `Sport '${sport}' not configured` })
+  }
+  
+  try {
+    await ensureCardPriceHistory()
+    const [history] = await pools['IndCards'].query(
+      'SELECT ungraded_price FROM card_price_history WHERE card_id = ? ORDER BY recorded_at ASC LIMIT 30',
+      [cardId]
+    )
+    
+    if (history.length === 0) {
+      return res.json({ data: [], min: 0, max: 0, current: 0, trend: 'flat' })
+    }
+    
+    const prices = history.map(h => Number(h.ungraded_price))
+    const min = Math.min(...prices)
+    const max = Math.max(...prices)
+    const current = prices[prices.length - 1]
+    const previous = prices.length > 1 ? prices[prices.length - 2] : current
+    const trend = current > previous ? 'up' : current < previous ? 'down' : 'flat'
+    
+    res.json({ data: prices, min, max, current, trend })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -955,18 +2978,1155 @@ app.get('/api/pt/analysis', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
 
-// ── Generic Query ─────────────────────────────────────────────────────────────
+// ── PriceCharting API ────────────────────────────────────────────────────────
+// Proxy to PriceCharting API to keep token secure on server
+
+app.get('/api/pricecharting/price/:id', async (req, res) => {
+  const { id } = req.params
+  const { owner } = req.query
+  const apiKey = process.env.PRICECHARTING_API_KEY
+  const apiUrl = process.env.PRICECHARTING_API_URL || 'https://www.pricecharting.com'
+  
+  if (!apiKey) return res.status(500).json({ error: 'PriceCharting API key not configured' })
+  if (!id) return res.status(400).json({ error: 'Product ID required' })
+  
+  try {
+    // Enforce per-plan daily lookup limit
+    const account = await getAccountByOwner(owner)
+    const { lookupsPerDay } = limitsFor(account)
+    if (lookupsPerDay != null && owner) {
+      const used = await getUsageToday(owner, 'lookup')
+      if (used >= lookupsPerDay) {
+        return res.status(429).json({ error: `Daily lookup limit reached (${lookupsPerDay}/day on ${account.plan}). Upgrade for more.`, code: 'LIMIT_LOOKUPS', limit: lookupsPerDay, plan: account.plan })
+      }
+    }
+
+    const response = await fetch(`${apiUrl}/api/product?t=${apiKey}&id=${encodeURIComponent(id)}`)
+    const data = await response.json()
+    
+    if (!response.ok || data.status === 'error') {
+      return res.status(response.status || 400).json({ error: data['error-message'] || 'PriceCharting API error' })
+    }
+    
+    if (owner) incrementUsage(owner, 'lookup')
+    // Convert all price tiers from pennies to dollars for the frontend
+    res.json(centsToDollars(data))
+  } catch (err) {
+    res.status(500).json({ error: `Failed to fetch from PriceCharting: ${err.message}` })
+  }
+})
+
+app.get('/api/pricecharting/search', async (req, res) => {
+  const { q } = req.query
+  const apiKey = process.env.PRICECHARTING_API_KEY
+  const apiUrl = process.env.PRICECHARTING_API_URL || 'https://www.pricecharting.com'
+  
+  if (!apiKey) return res.status(500).json({ error: 'PriceCharting API key not configured' })
+  if (!q) return res.status(400).json({ error: 'Search query required' })
+  
+  try {
+    const response = await fetch(`${apiUrl}/api/products?t=${apiKey}&q=${encodeURIComponent(q)}`)
+    const data = await response.json()
+    
+    if (!response.ok || data.status === 'error') {
+      return res.status(response.status || 400).json({ error: data['error-message'] || 'PriceCharting API error' })
+    }
+    
+    res.json(data.products || [])
+  } catch (err) {
+    res.status(500).json({ error: `Failed to fetch from PriceCharting: ${err.message}` })
+  }
+})
+
+// Link a card to a PriceCharting product
+app.post('/api/mycards/link-pricecharting', async (req, res) => {
+  const { cardId, pricechartingId, owner } = req.body
+  if (!cardId || !pricechartingId || !owner) {
+    return res.status(400).json({ error: 'cardId, pricechartingId, and owner required' })
+  }
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  
+  try {
+    const [result] = await pools['IndCards'].query(
+      'UPDATE CardValue SET pricecharting_id = ? WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1',
+      [pricechartingId, cardId, owner]
+    )
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Card not found for this owner — link not saved' })
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Get price for a card using its linked PriceCharting ID
+app.get('/api/mycards/card-price/:cardId', async (req, res) => {
+  const { cardId } = req.params
+  const { owner } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  
+  try {
+    const [[card]] = await pools['IndCards'].query(
+      'SELECT pricecharting_id FROM CardValue WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1',
+      [cardId, owner]
+    )
+    
+    if (!card || !card.pricecharting_id) {
+      return res.status(404).json({ error: 'Card not found or not linked to PriceCharting' })
+    }
+    
+    // Fetch price from PriceCharting
+    const apiKey = process.env.PRICECHARTING_API_KEY
+    const apiUrl = process.env.PRICECHARTING_API_URL || 'https://www.pricecharting.com'
+    
+    if (!apiKey) return res.status(500).json({ error: 'PriceCharting API key not configured' })
+    
+    const response = await fetch(`${apiUrl}/api/product?t=${apiKey}&id=${encodeURIComponent(card.pricecharting_id)}`)
+    const data = await response.json()
+    
+    if (!response.ok || data.status === 'error') {
+      return res.status(response.status || 400).json({ error: data['error-message'] || 'PriceCharting API error' })
+    }
+    
+    // Transform prices from pennies to dollars
+    const transformed = {
+      ...data,
+      'loose-price': data['loose-price'] ? (data['loose-price'] / 100).toFixed(2) : null,
+      'new-price': data['new-price'] ? (data['new-price'] / 100).toFixed(2) : null,
+      'cib-price': data['cib-price'] ? (data['cib-price'] / 100).toFixed(2) : null,
+    }
+    
+    res.json(transformed)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Bulk refresh prices for all mapped cards
+// In-memory bulk-refresh jobs (single pm2 fork process). jobId -> progress.
+// Bulk refresh runs in the background so a large collection (sequential calls
+// with a rate-limit delay) can't hit a proxy/gateway timeout on one request.
+const bulkRefreshJobs = new Map()
+setInterval(() => {
+  const cutoff = Date.now() - 10 * 60 * 1000
+  for (const [id, j] of bulkRefreshJobs) {
+    if (j.done && j.finishedAt && j.finishedAt < cutoff) bulkRefreshJobs.delete(id)
+  }
+}, 60 * 1000).unref?.()
+
+app.post('/api/mycards/bulk-refresh-prices', async (req, res) => {
+  const { owner, cardIds } = req.body
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!(await requireTier(owner, 'elite', res))) return
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+
+  const pcKey = process.env.PRICECHARTING_API_KEY
+  const pcUrl = process.env.PRICECHARTING_API_URL || 'https://www.pricecharting.com'
+  const scpKey = process.env.SPORTSCARDSPRO_API_KEY
+  const scpUrl = process.env.SPORTSCARDSPRO_API_URL || 'https://www.sportscardspro.com'
+  if (!pcKey && !scpKey) return res.status(500).json({ error: 'Price API key not configured' })
+
+  try {
+    // Optionally restrict to a specific set of card ids ("refresh selected").
+    // Sanitize to integers to keep the IN (...) list injection-safe.
+    let idFilterSql = ''
+    let idParams = []
+    if (Array.isArray(cardIds) && cardIds.length) {
+      const ints = cardIds.map(n => parseInt(n)).filter(Number.isFinite).slice(0, 500)
+      if (ints.length) { idFilterSql = ` AND ID IN (${ints.map(() => '?').join(',')})`; idParams = ints }
+    }
+    // Include cards linked to EITHER provider. Previously this only selected
+    // pricecharting_id cards, silently skipping every SportsCardsPro-linked
+    // sports card (which is most of them).
+    const [mappedCards] = await pools['IndCards'].query(
+      `SELECT ID, pricecharting_id, sportscardspro_id FROM CardValue
+       WHERE ((pricecharting_id IS NOT NULL AND pricecharting_id != '')
+              OR (sportscardspro_id IS NOT NULL AND sportscardspro_id != ''))
+         AND LOWER(Owner) = LOWER(?)${idFilterSql} LIMIT 500`,
+      [owner, ...idParams]
+    )
+    if (!mappedCards || mappedCards.length === 0) {
+      return res.json({ jobId: null, total: 0, updated: 0, done: true, message: 'No mapped cards found' })
+    }
+
+    const jobId = crypto.randomBytes(8).toString('hex')
+    const job = { owner, total: mappedCards.length, updated: 0, processed: 0, errors: [], done: false, startedAt: Date.now(), finishedAt: null }
+    bulkRefreshJobs.set(jobId, job)
+
+    // Process in the background; the request returns immediately with a jobId
+    // the client polls via /bulk-refresh-status/:jobId.
+    ;(async () => {
+      for (const card of mappedCards) {
+        try {
+          await new Promise(r => setTimeout(r, 1100)) // respect API rate limits
+          const useScp = !!card.sportscardspro_id
+          const pid = card.sportscardspro_id || card.pricecharting_id
+          const key = useScp ? scpKey : pcKey
+          const url = useScp ? scpUrl : pcUrl
+          if (!key) { job.errors.push({ cardId: card.ID, error: 'Provider API key missing' }); continue }
+          const response = await fetch(`${url}/api/product?t=${key}&id=${encodeURIComponent(pid)}`)
+          const data = await response.json()
+          if (response.ok && data.status === 'success') {
+            const loosePrice = data['loose-price'] ? (data['loose-price'] / 100).toFixed(2) : 0
+            await pools['IndCards'].query('UPDATE CardValue SET UngradedPrice = ?, price_checked_at = NOW() WHERE ID = ? LIMIT 1', [loosePrice, card.ID])
+            recordPriceHistory(card.ID, card.Owner, loosePrice) // price-history point (#2064)
+            job.updated++
+          } else {
+            job.errors.push({ cardId: card.ID, error: data['error-message'] || 'Failed to fetch price' })
+          }
+        } catch (err) {
+          job.errors.push({ cardId: card.ID, error: err.message })
+        } finally {
+          job.processed++
+        }
+      }
+      job.done = true
+      job.finishedAt = Date.now()
+    })()
+
+    res.json({ jobId, total: job.total, updated: 0, done: false })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Poll bulk-refresh progress.
+app.get('/api/mycards/bulk-refresh-status/:jobId', (req, res) => {
+  const job = bulkRefreshJobs.get(req.params.jobId)
+  if (!job) return res.status(404).json({ error: 'Job not found (it may have expired)' })
+  res.json({ total: job.total, updated: job.updated, processed: job.processed, done: job.done, errorCount: job.errors.length })
+})
+
+// ── SportsCardsPro API Endpoints ──────────────────────────────────────────────
+app.get('/api/sportscardspro/search', async (req, res) => {
+  const { q } = req.query
+  const apiKey = process.env.SPORTSCARDSPRO_API_KEY
+  const apiUrl = process.env.SPORTSCARDSPRO_API_URL || 'https://www.sportscardspro.com'
+  
+  if (!apiKey) return res.status(500).json({ error: 'SportsCardsPro API key not configured' })
+  if (!q) return res.status(400).json({ error: 'Search query required' })
+  
+  try {
+    const response = await fetch(`${apiUrl}/api/products?t=${apiKey}&q=${encodeURIComponent(q)}`)
+    const data = await response.json()
+    
+    if (!response.ok || data.status === 'error') {
+      return res.status(response.status || 400).json({ error: data['error-message'] || 'SportsCardsPro API error' })
+    }
+    
+    res.json(data.products || [])
+  } catch (err) {
+    res.status(500).json({ error: `Failed to fetch from SportsCardsPro: ${err.message}` })
+  }
+})
+
+app.get('/api/sportscardspro/price/:id', async (req, res) => {
+  const { id } = req.params
+  const { owner } = req.query
+  const apiKey = process.env.SPORTSCARDSPRO_API_KEY
+  const apiUrl = process.env.SPORTSCARDSPRO_API_URL || 'https://www.sportscardspro.com'
+  
+  if (!apiKey) return res.status(500).json({ error: 'SportsCardsPro API key not configured' })
+  if (!id) return res.status(400).json({ error: 'Product ID required' })
+  
+  try {
+    // Enforce per-plan daily lookup limit
+    const account = await getAccountByOwner(owner)
+    const { lookupsPerDay } = limitsFor(account)
+    if (lookupsPerDay != null && owner) {
+      const used = await getUsageToday(owner, 'lookup')
+      if (used >= lookupsPerDay) {
+        return res.status(429).json({ error: `Daily lookup limit reached (${lookupsPerDay}/day on ${account.plan}). Upgrade for more.`, code: 'LIMIT_LOOKUPS', limit: lookupsPerDay, plan: account.plan })
+      }
+    }
+
+    const response = await fetch(`${apiUrl}/api/product?t=${apiKey}&id=${encodeURIComponent(id)}`)
+    const data = await response.json()
+    
+    if (!response.ok || data.status === 'error') {
+      return res.status(response.status || 400).json({ error: data['error-message'] || 'SportsCardsPro API error' })
+    }
+    
+    if (owner) incrementUsage(owner, 'lookup')
+    // Convert all price tiers from pennies to dollars for the frontend
+    res.json(centsToDollars(data))
+  } catch (err) {
+    res.status(500).json({ error: `Failed to fetch from SportsCardsPro: ${err.message}` })
+  }
+})
+
+// Link a card to a SportsCardsPro product
+app.post('/api/mycards/link-sportscardspro', async (req, res) => {
+  const { cardId, sportscardsproProdId, owner } = req.body
+  if (!cardId || !sportscardsproProdId || !owner) {
+    return res.status(400).json({ error: 'cardId, sportscardsproProdId, and owner required' })
+  }
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  
+  try {
+    const [result] = await pools['IndCards'].query(
+      'UPDATE CardValue SET sportscardspro_id = ? WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1',
+      [sportscardsproProdId, cardId, owner]
+    )
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Card not found for this owner — link not saved' })
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── eBay Integration ──────────────────────────────────────────────────────────
+// Each CardSparky user connects their OWN eBay seller account (3-legged
+// OAuth) to push their own cards under their own eBay identity. Tokens are
+// encrypted and persisted per-user (ebay_user_tokens), keyed by the stable
+// Auth.users.id - NOT the spoofable `owner` display-name string used
+// elsewhere in this file - to limit the blast radius of a spoofed owner.
+//
+// NOTE ON AUTH: like the rest of this app, there is no session/JWT
+// verification here - the caller's identity is resolved by looking up
+// `owner` (display name) in Auth.users, consistent with getAccountByOwner()
+// above. This is a known gap (see comment on getAccountByOwner) that matters
+// more here than elsewhere, since it's now guarding access to a live,
+// encrypted eBay OAuth connection rather than just a card collection.
+async function getUserIdByOwner(owner) {
+  if (!owner || !pools['Auth']) return null
+  const [rows] = await pools['Auth'].query(
+    'SELECT id FROM users WHERE display_name = ? OR full_name = ? LIMIT 1',
+    [owner, owner]
+  )
+  return rows[0]?.id || null
+}
+
+let _ebayOAuthService = null
+async function getEbayOAuth() {
+  if (_ebayOAuthService) return _ebayOAuthService
+  const { default: EbayOAuthService } = await import('./src/services/ebayOAuth.js')
+  _ebayOAuthService = new EbayOAuthService(pools['Auth'])
+  return _ebayOAuthService
+}
+
+// Start the "Connect eBay account" flow. Redirects the browser to eBay's own
+// login/consent page - CardSparky never sees the user's eBay password.
+app.get('/api/ebay/oauth/login', async (req, res) => {
+  const { owner } = req.query
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!(await requireTier(owner, 'elite', res))) return
+
+  try {
+    const userId = await getUserIdByOwner(owner)
+    if (!userId) return res.status(404).json({ error: 'User not found' })
+
+    const oauth = await getEbayOAuth()
+    const url = await oauth.getAuthorizationUrl(userId)
+    res.redirect(url)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// eBay redirects back here after the user grants (or denies) consent.
+app.get('/api/ebay/oauth/callback', async (req, res) => {
+  const { code, state, error, error_description } = req.query
+  const frontendBase = process.env.VITE_API_URL || ''
+
+  if (error) {
+    return res.redirect(`${frontendBase}/?ebayConnect=denied&reason=${encodeURIComponent(error_description || error)}`)
+  }
+  if (!code || !state) {
+    return res.status(400).json({ error: 'Missing code or state from eBay callback' })
+  }
+
+  try {
+    const oauth = await getEbayOAuth()
+    const userId = await oauth.consumeState(state)
+    await oauth.exchangeCodeForToken(code, userId)
+    res.redirect(`${frontendBase}/?ebayConnect=success`)
+  } catch (err) {
+    console.error('[eBay OAuth] Callback error:', err.message)
+    res.redirect(`${frontendBase}/?ebayConnect=error&reason=${encodeURIComponent(err.message)}`)
+  }
+})
+
+// Check whether the caller's account has an active eBay connection.
+app.get('/api/ebay/oauth/status', async (req, res) => {
+  const { owner } = req.query
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+
+  try {
+    const userId = await getUserIdByOwner(owner)
+    if (!userId) return res.json({ connected: false })
+
+    const oauth = await getEbayOAuth()
+    const connection = await oauth.isConnected(userId)
+    res.json({
+      connected: !!connection,
+      ebayUsername: connection?.ebayUsername || null,
+      connectedAt: connection?.connectedAt || null,
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Disconnect the caller's eBay account (revokes the token with eBay too).
+app.post('/api/ebay/oauth/disconnect', async (req, res) => {
+  const { owner } = req.body
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+
+  try {
+    const userId = await getUserIdByOwner(owner)
+    if (!userId) return res.status(404).json({ error: 'User not found' })
+
+    const oauth = await getEbayOAuth()
+    await oauth.disconnect(userId)
+    res.json({
+      ok: true,
+      note: 'CardSparky will no longer use your eBay connection. To fully revoke access on eBay\'s side, visit eBay Account Settings > Third party access.',
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Push a card to eBay: creates a real inventory item + offer + publishes it
+// under the caller's own connected eBay seller account.
+app.post('/api/mycards/push-to-ebay', async (req, res) => {
+  const { cardId, listingPrice, condition, quantity, description, owner } = req.body
+
+  if (!cardId || !owner) {
+    return res.status(400).json({ error: 'cardId and owner required' })
+  }
+  if (!listingPrice || isNaN(parseFloat(listingPrice))) {
+    return res.status(400).json({ error: 'listingPrice is required' })
+  }
+  if (!(await requireTier(owner, 'elite', res))) return
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+
+  try {
+    const userId = await getUserIdByOwner(owner)
+    if (!userId) return res.status(404).json({ error: 'User not found' })
+
+    // Widen the SELECT beyond the old stub's ID/Name/Number - we need the
+    // full record to build a listing (image, sport/year/set for the title
+    // and category resolution, grade for condition/description).
+    const [[card]] = await pools['IndCards'].query(
+      `SELECT ID, Sport, Year, Card, Name, Number, Type, GradingCompany, Grade,
+              ImageUrl, UngradedPrice
+       FROM CardValue WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`,
+      [cardId, owner]
+    )
+    if (!card) return res.status(404).json({ error: 'Card not found' })
+
+    // eBay's Inventory API requires a publicly fetchable HTTPS image URL.
+    // ImageUrl here is free-text entered by the user (no upload pipeline
+    // exists in this app), so we can't assume it's valid or reachable.
+    const imageUrls = []
+    if (card.ImageUrl && /^https?:\/\//i.test(card.ImageUrl)) {
+      imageUrls.push(card.ImageUrl)
+    }
+    if (imageUrls.length === 0) {
+      return res.status(400).json({
+        error: 'This card has no valid image URL. eBay requires at least one publicly accessible image to list an item. Add an image URL to the card first.',
+        code: 'EBAY_IMAGE_REQUIRED',
+      })
+    }
+
+    const title = [card.Year, card.Card, card.Name, card.Number ? `#${card.Number}` : '']
+      .filter(Boolean).join(' ').slice(0, 80) // eBay title limit is 80 chars
+    const conditionDesc = card.GradingCompany && card.Grade
+      ? `Graded ${card.GradingCompany} ${card.Grade}.`
+      : (condition || 'Ungraded.')
+    const fullDescription = description || `${title}. ${conditionDesc} Sport: ${card.Sport || 'N/A'}.`
+    const sku = `CS-${card.ID}`
+
+    const { default: EbayListingService } = await import('./src/services/ebayListing.js')
+    const oauth = await getEbayOAuth()
+    const listingService = new EbayListingService(oauth, userId)
+
+    const result = await listingService.publishCardListing({
+      sku,
+      title: title || `${card.Sport || ''} Card`.trim(),
+      description: fullDescription,
+      imageUrls,
+      condition: card.GradingCompany ? 'USED' : (condition === 'New' ? 'NEW' : 'USED'),
+      aspects: {
+        Sport: card.Sport ? [card.Sport] : undefined,
+        Year: card.Year ? [String(card.Year)] : undefined,
+        Player: card.Name ? [card.Name] : undefined,
+      },
+      price: parseFloat(listingPrice),
+      quantity: parseInt(quantity) || 1,
+      categoryQuery: `${card.Sport || ''} trading card ${card.Card || ''}`.trim(),
+    })
+
+    res.json({
+      ok: true,
+      message: 'Listing published to eBay',
+      card: { id: card.ID, name: card.Name, number: card.Number },
+      ebay: result,
+    })
+  } catch (err) {
+    if (err.code === 'EBAY_NOT_CONNECTED') {
+      return res.status(409).json({ error: err.message, code: err.code, connectUrl: '/api/ebay/oauth/login' })
+    }
+    if (err.code === 'EBAY_SELLER_NOT_READY') {
+      return res.status(409).json({ error: err.message, code: err.code, missing: err.missing })
+    }
+    if (err.code === 'EBAY_CATEGORY_NOT_FOUND') {
+      return res.status(422).json({ error: err.message, code: err.code })
+    }
+    console.error('[Push to eBay] Error:', err)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Generic Query (read-only, sport catalogs only) ─────────────────────────────
+// Powers Custom Reports. Hardened: SELECT-only, single statement, no dangerous
+// keywords, and blocked from sensitive databases (auth/collection/etc.). This
+// endpoint previously ran ARBITRARY SQL from the query string.
+const QUERY_DENIED_DBS = new Set([
+  'Auth', 'IndCards', 'tex7275_Auth', 'tex7275_IndCards', 'tex7275_Affiliates',
+  'tex7275_ProjectTracker', 'tex7275_true_crime_db', 'tex7275_PitchPassport',
+])
 app.get('/api/:db/query', async (req, res) => {
   const { db } = req.params
   const { sql } = req.query
   if (!pools[db]) return res.status(400).json({ error: 'Unknown database' })
+  if (QUERY_DENIED_DBS.has(db)) return res.status(403).json({ error: 'Queries not allowed on this database' })
+  const q = String(sql || '').trim()
+  const lc = q.toLowerCase()
+  if (!lc.startsWith('select')) return res.status(400).json({ error: 'Only SELECT queries are allowed' })
+  // Reject stacked statements and any write/DDL/file keywords (defense in depth)
+  if (/;\s*\S/.test(q) || /\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|replace|call|set)\b/i.test(lc) || /into\s+(outfile|dumpfile)/i.test(lc)) {
+    return res.status(400).json({ error: 'Query not allowed' })
+  }
   try {
-    const [rows] = await pools[db].query(sql)
+    const [rows] = await pools[db].query(q)
+    res.json(rows)
+  } catch (err) {
+    res.status(500).json({ error: 'Query failed' })
+  }
+})
+
+// ── Affiliate Cards (from tex7275_Affiliates database) ──────────────────────────
+app.get('/api/affiliates', async (req, res) => {
+  const { site_id, page } = req.query
+  if (!pools['tex7275_Affiliates']) return res.status(400).json({ error: 'Affiliates database not configured' })
+  
+  try {
+    const where = []
+    const params = []
+    if (site_id) { where.push('site_id = ?'); params.push(site_id) }
+    if (page) { where.push('page = ?'); params.push(page) }
+    
+    const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+    const [rows] = await pools['tex7275_Affiliates'].query(
+      `SELECT * FROM affiliate_cards ${whereSql} ORDER BY sort_order ASC, id ASC`,
+      params
+    )
     res.json(rows)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
+
+app.post('/api/affiliates', async (req, res) => {
+  const { site_id, page, icon, title, description, cta, href, tag, sort_order } = req.body
+  if (!title || !href) return res.status(400).json({ error: 'Title and href are required' })
+  if (!pools['tex7275_Affiliates']) return res.status(400).json({ error: 'Affiliates database not configured' })
+  
+  try {
+    const [result] = await pools['tex7275_Affiliates'].query(
+      `INSERT INTO affiliate_cards (site_id, page, icon, title, description, cta, href, tag, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [site_id || null, page || 'grading', icon || '', title, description || '', cta || '', href, tag || '', sort_order || 0]
+    )
+    res.json({ ok: true, id: result.insertId })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.put('/api/affiliates/:id', async (req, res) => {
+  const { site_id, page, icon, title, description, cta, href, tag, sort_order } = req.body
+  if (!pools['tex7275_Affiliates']) return res.status(400).json({ error: 'Affiliates database not configured' })
+  
+  try {
+    const updates = []
+    const params = []
+    if (site_id !== undefined) { updates.push('site_id = ?'); params.push(site_id) }
+    if (page !== undefined) { updates.push('page = ?'); params.push(page) }
+    if (icon !== undefined) { updates.push('icon = ?'); params.push(icon) }
+    if (title !== undefined) { updates.push('title = ?'); params.push(title) }
+    if (description !== undefined) { updates.push('description = ?'); params.push(description) }
+    if (cta !== undefined) { updates.push('cta = ?'); params.push(cta) }
+    if (href !== undefined) { updates.push('href = ?'); params.push(href) }
+    if (tag !== undefined) { updates.push('tag = ?'); params.push(tag) }
+    if (sort_order !== undefined) { updates.push('sort_order = ?'); params.push(sort_order) }
+    
+    if (updates.length === 0) return res.status(400).json({ error: 'Nothing to update' })
+    
+    params.push(req.params.id)
+    await pools['tex7275_Affiliates'].query(
+      `UPDATE affiliate_cards SET ${updates.join(', ')} WHERE id = ?`,
+      params
+    )
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.delete('/api/affiliates/:id', async (req, res) => {
+  if (!pools['tex7275_Affiliates']) return res.status(400).json({ error: 'Affiliates database not configured' })
+  
+  try {
+    await pools['tex7275_Affiliates'].query('DELETE FROM affiliate_cards WHERE id = ?', [req.params.id])
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── eBay Phase 2: Inventory Management ─────────────────────────────────────────
+import EbayInventoryService from './src/services/ebayInventory.js'
+
+// These routes manage a connected eBay seller's inventory/listings/orders
+// directly (distinct from the higher-level "push a card to eBay" flow
+// above). They require the caller's own eBay connection, resolved the same
+// way as push-to-eBay: an `owner` (query param for GET, body field for
+// POST/PUT/PATCH/DELETE) resolved to a stable Auth.users.id.
+async function resolveEbayUser(req, res) {
+  const owner = req.query.owner || req.body?.owner
+  if (!owner) {
+    res.status(400).json({ error: 'owner is required' })
+    return null
+  }
+  const userId = await getUserIdByOwner(owner)
+  if (!userId) {
+    res.status(404).json({ error: 'User not found' })
+    return null
+  }
+  return userId
+}
+
+app.get('/api/ebay/inventory', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+    if (!userId) return
+    const oauth = await getEbayOAuth()
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.getInventoryItems(req.query)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/inventory/:sku', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+    if (!userId) return
+    const oauth = await getEbayOAuth()
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.getInventoryItem(req.params.sku)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/inventory', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.createInventoryItem(req.body.sku, req.body)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.put('/api/ebay/inventory/:sku', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.updateInventoryItem(req.params.sku, req.body)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.patch('/api/ebay/inventory/:sku/quantity', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.updateInventoryQuantity(req.params.sku, req.body.quantity)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.delete('/api/ebay/inventory/:sku', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.deleteInventoryItem(req.params.sku)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/inventory/bulk/create', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.bulkCreateInventoryItems(req.body.items)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/inventory/bulk/update-quantities', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.bulkUpdateInventoryQuantities(req.body.updates)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/inventory/sync', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.syncInventoryToEbay(req.body.inventory)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/inventory/stats', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.getInventoryStats()
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── eBay Phase 2: Listing Management ───────────────────────────────────────────
+// NOTE: the old template/draft-based routes that used to live here
+// (POST /api/ebay/listings/templates, /drafts, /from-template,
+// /with-variations, /bulk/create, /bulk/publish) have been removed. They
+// called a fabricated `/sell/listing/v1/item_draft` endpoint that does not
+// exist in eBay's real API - eBay has no "listing draft" resource. The real
+// flow (inventory item -> offer -> publish) is implemented in
+// EbayListingService.publishCardListing() and exposed via
+// POST /api/mycards/push-to-ebay above. See EbayListingService for the
+// individual createInventoryItem/createOffer/publishOffer/withdrawOffer
+// steps if a lower-level API is needed later.
+import EbayListingService from './src/services/ebayListing.js'
+
+// ── eBay Phase 2: Order Management ─────────────────────────────────────────────
+import EbayOrderService from './src/services/ebayOrder.js'
+
+app.get('/api/ebay/orders', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrders(req.query)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/:orderId', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrder(req.params.orderId)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/:orderId/status', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrderStatus(req.params.orderId)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/orders/:orderId/fulfillment', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.createShippingFulfillment(req.params.orderId, req.body)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/:orderId/fulfillments', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getShippingFulfillments(req.params.orderId)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/by-status/:status', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrdersByStatus(req.params.status, req.query)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/date-range', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrdersByDateRange(req.query.startDate, req.query.endDate, req.query)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/:orderId/summary', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrderSummary(req.params.orderId)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/orders/bulk/fulfillment', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.bulkCreateFulfillments(req.body.fulfillments)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/orders/stats/:days', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+
+    if (!userId) return
+
+    const oauth = await getEbayOAuth()
+
+    const service = new EbayOrderService(oauth, userId)
+    const result = await service.getOrderStats(parseInt(req.params.days))
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── eBay Phase 2: Pricing & Promotion Management ────────────────────────────────
+import EbayPricingService from './src/services/ebayPricing.js'
+
+app.post('/api/ebay/pricing/rules', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const result = service.createPriceRule(req.body.name, req.body)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/pricing/rules', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const rules = service.listPriceRules()
+    res.json({ success: true, rules })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/pricing/rules/:name', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const rule = service.getPriceRule(req.params.name)
+    res.json({ success: true, rule })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.delete('/api/ebay/pricing/rules/:name', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const result = service.deletePriceRule(req.params.name)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/pricing/apply-rule', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const newPrice = service.applyPriceRule(req.body.basePrice, req.body.ruleName)
+    res.json({ success: true, basePrice: req.body.basePrice, newPrice })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/pricing/promotions', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const result = service.createPromotionTemplate(req.body.name, req.body)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/pricing/promotions', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const promotions = service.listPromotionTemplates()
+    res.json({ success: true, promotions })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/pricing/promotions/:name', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const promotion = service.getPromotionTemplate(req.params.name)
+    res.json({ success: true, promotion })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.delete('/api/ebay/pricing/promotions/:name', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const result = service.deletePromotionTemplate(req.params.name)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/pricing/calculate-promotional-price', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const price = service.calculatePromotionalPrice(
+      req.body.basePrice,
+      req.body.templateName,
+      req.body.quantity
+    )
+    res.json({ success: true, basePrice: req.body.basePrice, promotionalPrice: price })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/pricing/bulk-update', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const result = service.bulkUpdatePrices(req.body.updates)
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/pricing/history/:sku', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const history = service.getPriceHistory(req.params.sku, req.query.limit)
+    res.json({ success: true, sku: req.params.sku, history })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/ebay/pricing/stats/:sku', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const stats = service.getPriceStatistics(req.params.sku)
+    res.json(stats)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/ebay/pricing/track-promotion', async (req, res) => {
+  try {
+    const service = new EbayPricingService()
+    const performance = service.trackPromotionPerformance(req.body.templateName, req.body.metrics)
+    res.json(performance)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Admin eBay Market Data (app-level, 2-legged OAuth) ─────────────────────────
+// Not tied to any individual user's eBay account - uses CardSparky's own app
+// credentials to query the public marketplace (Browse API: active listings
+// only). Restricted to admins since it's platform-wide market research, not
+// a per-user feature, and matches how eBay actually grants Marketplace
+// Insights (sold-comp) access at the app/developer level, not per user.
+app.get('/api/admin/ebay/market-search', async (req, res) => {
+  const { owner, q, limit } = req.query
+  const account = await getAccountByOwner(owner)
+  if (account.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access required' })
+  }
+  if (!q) return res.status(400).json({ error: 'q (search query) is required' })
+
+  try {
+    const { default: EbayBrowseService } = await import('./src/services/ebayBrowse.js')
+    const oauth = await getEbayOAuth()
+    const browse = new EbayBrowseService(oauth) // no userId -> app-level token
+    const result = await browse.searchItems(q, { limit: parseInt(limit) || 50 })
+    res.json({
+      ...result,
+      note: 'Active-listing data only (asking prices, not sold prices). Sold-comp history requires eBay Marketplace Insights API approval - not yet available.',
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── eBay Advanced Routes (Tasks 884-887) ──────────────────────────────────────
+app.use('/api/ebay', ebayAdvancedRoutes)
+
+// ── eBay Tasks 888-895 Routes ─────────────────────────────────────────────────
+app.use('/api/ebay', ebayTasks888_895Routes)
+
+// ── Mobile Routes (Task 1317) ──────────────────────────────────────────────────
+app.use('/api/mobile', mobileRoutes)
 
 // ── Health Check ──────────────────────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

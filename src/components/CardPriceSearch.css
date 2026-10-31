@@ -1,0 +1,131 @@
+.cps { display: flex; flex-direction: column; gap: 0.75rem; }
+
+.cps-context {
+  padding: 0.75rem; background: rgba(2,113,235,0.08);
+  border: 1px solid rgba(2,113,235,0.2); border-radius: var(--radius);
+}
+.cps-context-title { font-weight: 700; color: var(--text); font-size: 0.95rem; }
+.cps-context-meta {
+  display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
+  margin-top: 0.3rem; font-size: 0.78rem; color: var(--text-muted);
+}
+
+.cps-search-row { display: grid; grid-template-columns: 1fr 48px; gap: 0.5rem; }
+.cps-input {
+  width: 100%; padding: 0.7rem; box-sizing: border-box;
+  border: 2px solid var(--blue); border-radius: var(--radius);
+  font-size: 0.9rem; background: var(--card); color: var(--text);
+}
+.cps-search-btn {
+  border: none; border-radius: var(--radius); background: var(--blue);
+  color: #fff; font-size: 1rem; cursor: pointer;
+}
+.cps-search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.cps-error {
+  padding: 0.5rem 0.75rem; background: rgba(229,62,62,0.1);
+  border: 1px solid rgba(229,62,62,0.3); border-radius: var(--radius);
+  font-size: 0.8rem; color: var(--red);
+}
+.cps-success {
+  padding: 0.5rem 0.75rem; background: rgba(3,194,82,0.1);
+  border: 1px solid rgba(3,194,82,0.3); border-radius: var(--radius);
+  font-size: 0.8rem; color: var(--green);
+}
+
+/* Base / Parallel toggle */
+.cps-toggle {
+  display: flex; border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; align-self: flex-start;
+}
+.cps-toggle button {
+  padding: 0.35rem 0.7rem; font-size: 0.75rem; font-weight: 600;
+  border: none; cursor: pointer; background: var(--card); color: var(--text-muted);
+  border-right: 1px solid var(--border);
+}
+.cps-toggle button:last-child { border-right: none; }
+.cps-toggle button.active { background: var(--blue); color: #fff; }
+
+/* Results */
+.cps-results { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.cps-result {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+  padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); cursor: pointer;
+  transition: background 0.15s;
+}
+.cps-result:last-child { border-bottom: none; }
+.cps-result:hover, .cps-result.sel { background: rgba(2,113,235,0.08); }
+.cps-result-main { min-width: 0; }
+.cps-result-name {
+  font-size: 0.85rem; font-weight: 500; color: var(--text);
+  display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+}
+.cps-result-meta { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.15rem; }
+.cps-result-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; flex-shrink: 0; }
+.cps-result-price { font-size: 0.85rem; font-weight: 700; color: var(--green); }
+
+.cps-tag {
+  font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  padding: 0.05rem 0.35rem; border-radius: 999px; white-space: nowrap;
+}
+.cps-tag.base { background: rgba(2,113,235,0.12); color: var(--blue); }
+.cps-tag.variant { background: rgba(155,81,224,0.14); color: var(--purple); }
+
+.cps-conf { font-size: 0.65rem; font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 999px; white-space: nowrap; }
+.cps-conf.high { background: rgba(3,194,82,0.15); color: var(--green); }
+.cps-conf.med  { background: rgba(255,152,0,0.15); color: var(--orange); }
+.cps-conf.low  { background: rgba(120,120,120,0.15); color: var(--text-muted); }
+
+.cps-empty { padding: 0.9rem; text-align: center; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Price panel */
+.cps-price-panel {
+  padding: 0.85rem; background: rgba(2,113,235,0.06);
+  border: 1px solid rgba(2,113,235,0.2); border-radius: var(--radius);
+}
+.cps-loading { text-align: center; color: var(--text-muted); font-size: 0.85rem; }
+.cps-price-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.75rem; }
+.cps-price-name { font-weight: 700; color: var(--text); font-size: 0.9rem; }
+.cps-back { background: none; border: none; color: var(--blue); font-size: 0.75rem; cursor: pointer; white-space: nowrap; }
+
+.cps-tiers {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-bottom: 0.5rem;
+}
+.cps-tier {
+  display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); text-align: center;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.cps-tier:hover:not(:disabled) { border-color: var(--blue); background: rgba(2,113,235,0.06); }
+.cps-tier:disabled { cursor: not-allowed; opacity: 0.55; }
+.cps-tier.primary { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
+.cps-tier.selected { border-color: var(--blue); background: rgba(2,113,235,0.12); box-shadow: 0 0 0 2px var(--blue) inset; }
+.cps-tier-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.cps-tier-value { font-size: 0.75rem; font-weight: 700; color: var(--text); }
+.cps-na { font-size: 0.7rem; color: var(--text-muted); font-weight: 500; }
+.cps-tier-hint { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.6rem; }
+.cps-tier-hint strong { color: var(--text); }
+
+/* Dealer retail buy/sell */
+.cps-retail { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 0.6rem; }
+.cps-retail-col { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.cps-retail-head { font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding: 0.3rem 0.5rem; background: var(--gray-50); border-bottom: 1px solid var(--border); }
+.cps-retail-row { display: flex; justify-content: space-between; padding: 0.25rem 0.5rem; font-size: 0.75rem; }
+.cps-retail-row + .cps-retail-row { border-top: 1px solid rgba(0,0,0,0.04); }
+.cps-retail-row strong { color: var(--text); }
+
+.cps-signals { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.6rem; }
+.cps-note {
+  font-size: 0.72rem; color: var(--orange); background: rgba(255,152,0,0.1);
+  border: 1px solid rgba(255,152,0,0.3); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin-bottom: 0.6rem;
+}
+.cps-actions { display: flex; gap: 0.5rem; }
+.cps-apply {
+  flex: 1; padding: 0.5rem; background: var(--green); color: #fff; border: none;
+  border-radius: var(--radius); font-size: 0.8rem; font-weight: 700; cursor: pointer;
+}
+.cps-apply:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 520px) {
+  .cps-tiers { grid-template-columns: repeat(2, 1fr); }
+}

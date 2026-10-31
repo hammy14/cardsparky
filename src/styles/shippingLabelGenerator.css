@@ -1,0 +1,471 @@
+/**
+ * Shipping Label Generator Styles
+ * Task 1197: Styling for shipping label generation interface
+ */
+
+.shipping-label-generator {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.generator-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.generator-header h2 {
+  margin: 0;
+  color: #333;
+  font-size: 24px;
+}
+
+.mode-toggle {
+  display: flex;
+  gap: 10px;
+}
+
+.mode-btn {
+  padding: 8px 16px;
+  border: 2px solid #ddd;
+  background: white;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.mode-btn.active {
+  background: #007bff;
+  color: white;
+  border-color: #007bff;
+}
+
+.mode-btn:hover {
+  border-color: #007bff;
+}
+
+/* Error Message */
+.error-message {
+  background: #f8d7da;
+  color: #721c24;
+  padding: 12px 16px;
+  border-radius: 4px;
+  margin-bottom: 20px;
+  border-left: 4px solid #f5c6cb;
+}
+
+/* Form Sections */
+.form-section {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.form-section h3 {
+  margin: 0 0 15px 0;
+  color: #333;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Carrier Grid */
+.carrier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 15px;
+}
+
+.carrier-card {
+  padding: 15px;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: white;
+}
+
+.carrier-card:hover {
+  border-color: #007bff;
+  box-shadow: 0 4px 8px rgba(0, 123, 255, 0.1);
+}
+
+.carrier-card.selected {
+  border-color: #007bff;
+  background: #e7f3ff;
+}
+
+.carrier-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.carrier-name {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.carrier-code {
+  font-size: 12px;
+  color: #666;
+}
+
+/* Form Row */
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 15px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-group label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 6px;
+}
+
+.form-group input,
+.form-group select {
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: border-color 0.3s ease;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+}
+
+/* Rates List */
+.rates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rate-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  border: 2px solid #ddd;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: white;
+}
+
+.rate-item:hover {
+  border-color: #007bff;
+  background: #f8f9fa;
+}
+
+.rate-item.selected {
+  border-color: #007bff;
+  background: #e7f3ff;
+}
+
+.rate-info {
+  flex: 1;
+}
+
+.rate-service {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.rate-delivery {
+  font-size: 13px;
+  color: #666;
+}
+
+.rate-price {
+  font-size: 18px;
+  font-weight: 700;
+  color: #007bff;
+  min-width: 80px;
+  text-align: right;
+}
+
+/* Form Actions */
+.form-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.btn-generate,
+.btn-download,
+.btn-track,
+.btn-void,
+.btn-new,
+.btn-create-batch {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-generate,
+.btn-create-batch {
+  background: #007bff;
+  color: white;
+}
+
+.btn-generate:hover:not(:disabled),
+.btn-create-batch:hover:not(:disabled) {
+  background: #0056b3;
+  box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3);
+}
+
+.btn-generate:disabled,
+.btn-create-batch:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+.btn-download {
+  background: #28a745;
+  color: white;
+}
+
+.btn-download:hover {
+  background: #218838;
+}
+
+.btn-track {
+  background: #17a2b8;
+  color: white;
+}
+
+.btn-track:hover:not(:disabled) {
+  background: #138496;
+}
+
+.btn-track:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+.btn-void {
+  background: #dc3545;
+  color: white;
+}
+
+.btn-void:hover:not(:disabled) {
+  background: #c82333;
+}
+
+.btn-void:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+.btn-new {
+  background: #6c757d;
+  color: white;
+}
+
+.btn-new:hover {
+  background: #5a6268;
+}
+
+/* Label Success */
+.label-success {
+  background: white;
+  padding: 30px;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.success-icon {
+  font-size: 48px;
+  margin-bottom: 15px;
+  animation: scaleIn 0.3s ease;
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.label-success h3 {
+  margin: 0 0 20px 0;
+  color: #28a745;
+  font-size: 20px;
+}
+
+/* Label Details */
+.label-details {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.detail-row:last-child {
+  border-bottom: none;
+}
+
+.detail-row span:first-child {
+  font-weight: 600;
+  color: #666;
+}
+
+.detail-value {
+  color: #333;
+  font-weight: 500;
+  word-break: break-all;
+}
+
+/* Tracking Info */
+.tracking-info {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.tracking-info h4 {
+  margin: 0 0 15px 0;
+  color: #333;
+}
+
+.tracking-events {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tracking-event {
+  padding: 10px;
+  background: white;
+  border-left: 4px solid #007bff;
+  border-radius: 4px;
+}
+
+.event-status {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.event-location {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.event-time {
+  font-size: 12px;
+  color: #999;
+}
+
+/* Label Actions */
+.label-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Batch Section */
+.batch-section {
+  background: white;
+  padding: 30px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.batch-section h3 {
+  margin: 0 0 10px 0;
+  color: #333;
+}
+
+.batch-section p {
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.batch-actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .generator-header {
+    flex-direction: column;
+    gap: 15px;
+    align-items: flex-start;
+  }
+
+  .carrier-grid {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .rate-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rate-price {
+    align-self: flex-end;
+    margin-top: 10px;
+  }
+
+  .label-actions {
+    flex-direction: column;
+  }
+
+  .btn-generate,
+  .btn-download,
+  .btn-track,
+  .btn-void,
+  .btn-new,
+  .btn-create-batch {
+    width: 100%;
+  }
+}

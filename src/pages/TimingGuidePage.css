@@ -1,0 +1,401 @@
+.timing-guide {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.guide-header {
+  text-align: center;
+  margin-bottom: var(--sp-8);
+}
+
+.guide-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.guide-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+.tabs-navigation {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-6);
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.tab-btn {
+  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+.tab-content {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.content-section h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.content-section > p {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-4);
+}
+
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0;
+}
+
+.event-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.event-card h3 {
+  font-size: 1.2rem;
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.event-detail {
+  margin-bottom: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.event-detail strong {
+  color: var(--text-primary);
+}
+
+.event-detail.strategy {
+  border-left: 3px solid var(--green);
+}
+
+.event-detail.risk {
+  border-left: 3px solid var(--orange);
+}
+
+.hype-lifecycle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0;
+}
+
+.hype-phase {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.phase-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--blue);
+  color: white;
+  border-radius: 50%;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.phase-content h3 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.phase-content p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-bottom: var(--sp-3);
+}
+
+.phase-metrics {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+}
+
+.metric {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.metric .label {
+  color: var(--text-secondary);
+}
+
+.metric .value {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.metric .action {
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.action.buy {
+  background: rgba(76, 175, 80, 0.2);
+  color: var(--green);
+}
+
+.action.sell {
+  background: rgba(244, 67, 54, 0.2);
+  color: #f44336;
+}
+
+.action.hold {
+  background: rgba(255, 193, 7, 0.2);
+  color: #ffc107;
+}
+
+.hype-tips {
+  background: var(--bg-primary);
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  margin: var(--sp-6) 0;
+}
+
+.hype-tips h3 {
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.hype-tips ul {
+  list-style-position: inside;
+  color: var(--text-secondary);
+}
+
+.hype-tips li {
+  margin-bottom: var(--sp-2);
+}
+
+.seasonal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0;
+}
+
+.seasonal-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.seasonal-card h3 {
+  font-size: 1.2rem;
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.seasonal-card .pattern {
+  color: var(--text-muted);
+  margin-bottom: var(--sp-3);
+  font-size: 0.9rem;
+}
+
+.seasonal-card .strategy {
+  color: var(--green);
+  font-weight: 500;
+}
+
+.seasonal-tips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0;
+}
+
+.strategy-box {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.strategy-box h4 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.strategy-box p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.warnings-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-3);
+  margin: var(--sp-6) 0;
+}
+
+.warning-item {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--bg-primary);
+  border-left: 3px solid var(--orange);
+  border-radius: var(--radius-md);
+}
+
+.warning-icon {
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.warning-text {
+  color: var(--text-secondary);
+}
+
+.crash-prevention {
+  margin: var(--sp-6) 0;
+}
+
+.crash-prevention h3 {
+  font-size: 1.3rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.prevention-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.prevention-item {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.prevention-item strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-2);
+}
+
+.prevention-item p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.real-example {
+  background: rgba(255, 152, 0, 0.1);
+  border: 1px solid rgba(255, 152, 0, 0.3);
+  border-left: 4px solid var(--orange);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  margin: var(--sp-6) 0;
+}
+
+.real-example h3 {
+  color: var(--orange);
+  margin-bottom: var(--sp-2);
+}
+
+.real-example p {
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+  .timing-guide {
+    padding: var(--sp-4);
+  }
+
+  .guide-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .tabs-navigation {
+    flex-direction: column;
+  }
+
+  .tab-btn {
+    border-bottom: none;
+    border-left: 3px solid transparent;
+  }
+
+  .tab-btn.active {
+    border-bottom: none;
+    border-left-color: var(--blue);
+  }
+
+  .events-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hype-lifecycle {
+    grid-template-columns: 1fr;
+  }
+
+  .hype-phase {
+    flex-direction: column;
+  }
+
+  .seasonal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .seasonal-tips {
+    grid-template-columns: 1fr;
+  }
+
+  .warnings-list {
+    grid-template-columns: 1fr;
+  }
+
+  .prevention-grid {
+    grid-template-columns: 1fr;
+  }
+}

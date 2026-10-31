@@ -1,0 +1,564 @@
+.card-database-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-6);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.database-header {
+  text-align: center;
+  margin-bottom: var(--sp-4);
+}
+
+.database-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.database-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+.database-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  background: var(--bg-secondary);
+  padding: var(--sp-4);
+  border-radius: var(--radius-md);
+}
+
+.search-section {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+.search-input {
+  flex: 1;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(27, 42, 107, 0.1);
+}
+
+.filters-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-3);
+  align-items: flex-end;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.filter-group label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.filter-group select {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.btn-clear {
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-clear:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.view-controls {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+
+.view-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.view-btn:hover {
+  border-color: var(--blue);
+}
+
+.view-btn.active {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+
+.results-info {
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.results-info strong {
+  color: var(--text-primary);
+}
+
+.empty-state {
+  padding: var(--sp-8);
+  text-align: center;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+
+.empty-state .btn-secondary {
+  margin-top: var(--sp-4);
+}
+
+.cards-display {
+  display: flex;
+  flex-direction: column;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--sp-4);
+}
+
+.card-item {
+  padding: var(--sp-3);
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.card-item:hover {
+  border-color: var(--blue);
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.15);
+  transform: translateY(-2px);
+}
+
+.card-item.selected {
+  border-color: var(--blue);
+  background: rgba(27, 42, 107, 0.05);
+}
+
+.card-image {
+  font-size: 3rem;
+  text-align: center;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.card-info h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.card-info .set {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.card-info .year {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.card-meta {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.grade {
+  background: var(--blue);
+  color: white;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.parallel {
+  background: rgba(27, 42, 107, 0.1);
+  color: var(--blue);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.card-info .price {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--blue);
+  margin: var(--sp-1) 0 0 0;
+}
+
+.cards-list {
+  overflow-x: auto;
+}
+
+.cards-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.cards-table thead {
+  background: var(--bg-primary);
+}
+
+.cards-table th {
+  padding: var(--sp-3);
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.cards-table td {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.cards-table tbody tr {
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.cards-table tbody tr:hover {
+  background: rgba(27, 42, 107, 0.05);
+}
+
+.cards-table tbody tr.selected {
+  background: rgba(27, 42, 107, 0.1);
+}
+
+.player-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+
+.emoji {
+  font-size: 1.5rem;
+}
+
+.grade-badge {
+  background: var(--blue);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: inline-block;
+}
+
+.price-cell {
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.action-cell {
+  text-align: center;
+}
+
+.btn-small {
+  padding: 4px 12px;
+  background: var(--blue);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-small:hover {
+  background: #1a2a6b;
+}
+
+.card-detail-panel {
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.detail-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-primary);
+}
+
+.btn-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+
+.btn-close:hover {
+  color: var(--text-primary);
+}
+
+.detail-content {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: var(--sp-6);
+}
+
+.detail-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.image-placeholder {
+  width: 180px;
+  height: 240px;
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4rem;
+}
+
+.detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.detail-info h3 {
+  margin: 0;
+  font-size: 1.8rem;
+  color: var(--text-primary);
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-3);
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.info-item .label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.info-item .value {
+  font-size: 1rem;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.price-section {
+  padding: var(--sp-3);
+  background: rgba(27, 42, 107, 0.05);
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius-sm);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.price-section .label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.price-section .price {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.action-buttons {
+  display: flex;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: var(--sp-3) var(--sp-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #1a2a6b;
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.3);
+}
+
+.btn-secondary {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover {
+  background: var(--bg-secondary);
+  border-color: var(--blue);
+}
+
+.database-tips {
+  padding: var(--sp-4);
+  background: rgba(27, 42, 107, 0.05);
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius-md);
+}
+
+.database-tips h3 {
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-primary);
+}
+
+.database-tips ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.database-tips li {
+  margin-bottom: var(--sp-2);
+  line-height: 1.6;
+}
+
+.database-tips strong {
+  color: var(--blue);
+}
+
+@media (max-width: 1024px) {
+  .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .detail-content {
+    grid-template-columns: 1fr;
+  }
+
+  .image-placeholder {
+    width: 100%;
+    max-width: 200px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .database-controls {
+    gap: var(--sp-3);
+  }
+
+  .filters-section {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+
+  .database-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .cards-table {
+    font-size: 0.85rem;
+  }
+
+  .cards-table th,
+  .cards-table td {
+    padding: var(--sp-2);
+  }
+}

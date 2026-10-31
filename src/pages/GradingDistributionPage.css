@@ -1,0 +1,451 @@
+.grading-distribution-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-6);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  text-align: center;
+  margin-bottom: var(--sp-4);
+}
+
+.page-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.page-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+.cards-selector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.cards-selector h3 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--sp-3);
+}
+
+.card-option {
+  padding: var(--sp-3);
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.card-option:hover {
+  border-color: var(--blue);
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.15);
+}
+
+.card-option.selected {
+  border-color: var(--blue);
+  background: rgba(27, 42, 107, 0.05);
+}
+
+.card-option h4 {
+  margin: 0 0 var(--sp-1) 0;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.card-option .set {
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.card-option .stats {
+  margin: 0;
+  display: flex;
+  gap: var(--sp-2);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.distribution-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+.analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.analysis-header h2 {
+  margin: 0;
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 200px;
+}
+
+.header-stats {
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.header-stats .stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.header-stats .label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.header-stats .value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.grader-selector {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.grader-selector label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.grader-buttons {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.grader-btn {
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.grader-btn:hover {
+  border-color: var(--blue);
+}
+
+.grader-btn.active {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+
+.distribution-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: var(--sp-6);
+}
+
+.chart-section {
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.chart-section h3 {
+  margin: 0 0 var(--sp-4) 0;
+  color: var(--text-primary);
+}
+
+.grade-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.grade-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.grade-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.grade-bar-container {
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.grade-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #1B2A6B, #4A7FDB);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+  transition: width 0.3s ease;
+}
+
+.bar-value {
+  color: white;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.grade-percent {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 50px;
+}
+
+.grader-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.grader-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.grader-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.grader-bar-container {
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.grader-bar {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+  transition: width 0.3s ease;
+}
+
+.grader-percent {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 50px;
+}
+
+.insights-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.insights-section h3 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.insight-card {
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.insight-card h4 {
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-primary);
+}
+
+.insight-card ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.insight-card li {
+  margin-bottom: var(--sp-2);
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.insight-card strong {
+  color: var(--blue);
+}
+
+.grade-guide {
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.grade-guide h3 {
+  margin: 0 0 var(--sp-3) 0;
+  color: var(--text-primary);
+}
+
+.grade-descriptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-3);
+}
+
+.grade-item {
+  padding: var(--sp-3);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.grade-number {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.grade-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.grade-desc {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.action-buttons {
+  display: flex;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: var(--sp-3) var(--sp-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #1a2a6b;
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.3);
+}
+
+.btn-secondary {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.empty-state {
+  padding: var(--sp-8);
+  text-align: center;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+
+@media (max-width: 1024px) {
+  .distribution-charts {
+    grid-template-columns: 1fr;
+  }
+
+  .insights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .page-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analysis-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .header-stats {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .grade-descriptions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

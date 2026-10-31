@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Set Explorer — Mockup</title>
+<style>
+  :root {
+    --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-6:24px;--sp-8:32px;
+    --blue:#1b2a6b; --blue-hover:#141f52; --green:#10b981; --purple:#0d9488;
+    --yellow:#f59e0b; --orange:#e05c4b; --red:#ef4444;
+    --gray-50:#f8fafc; --gray-100:#f1f5f9; --gray-200:#e2e8f0; --gray-400:#94a3b8; --gray-600:#475569;
+    --radius:10px; --radius-lg:16px;
+    --shadow:0 4px 16px rgba(27,42,107,0.08), 0 1px 4px rgba(0,0,0,0.06);
+    --bg:var(--gray-50); --card:#ffffff; --text:#18181b; --text-muted:var(--gray-400); --border:var(--gray-100);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+  }
+  .app { display:flex; min-height:100vh; }
+  .sidebar {
+    width: 220px; background:var(--card); border-right:1px solid var(--border);
+    padding: var(--sp-4) 0; flex-shrink:0;
+  }
+  .brand { font-weight:800; font-size:1.1rem; color:var(--blue); padding:0 var(--sp-4); margin-bottom:var(--sp-6); }
+  .nav-group { margin-bottom: var(--sp-4); }
+  .nav-group-label { font-size:0.65rem; text-transform:uppercase; letter-spacing:0.06em; font-weight:700; color:var(--text-muted); padding: 0 var(--sp-4); margin-bottom: var(--sp-1); }
+  .nav-item { display:flex; align-items:center; gap:8px; padding: 7px var(--sp-4); font-size:0.85rem; color:var(--text); cursor:pointer; border-left:3px solid transparent; }
+  .nav-item.active { background: rgba(27,42,107,0.08); border-left-color: var(--blue); font-weight:700; color:var(--blue); }
+  .nav-item .lock { margin-left:auto; font-size:0.7rem; color:var(--text-muted); }
+  .main { flex:1; padding: var(--sp-6); max-width: 1180px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  .subtitle { color:var(--text-muted); font-size:0.85rem; margin-bottom: var(--sp-4); }
+
+  .badge { display:inline-block; font-size:0.65rem; font-weight:700; padding:2px 8px; border-radius:20px; }
+  .badge-tier-explorer { background: rgba(148,163,184,0.15); color: var(--gray-600); }
+  .badge-tier-collector { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-tier-premier { background: rgba(245,158,11,0.18); color: #b45309; }
+
+  .card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); }
+  .section { margin-bottom: var(--sp-6); }
+
+  /* --- sport chip strip --- */
+  .sport-strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom: var(--sp-4); }
+  .sport-chip { flex-shrink:0; display:flex; align-items:center; gap:6px; padding:8px 14px; border-radius:20px; border:1px solid var(--border); background:var(--card); font-size:0.82rem; font-weight:600; cursor:pointer; }
+  .sport-chip.active { background: var(--blue); color:#fff; border-color:var(--blue); }
+
+  /* --- search bar --- */
+  .search-row { display:flex; gap:10px; margin-bottom: var(--sp-4); flex-wrap:wrap; }
+  .search-input { flex:1; min-width:220px; padding:10px 14px; border:1px solid var(--border); border-radius:var(--radius); font-size:0.85rem; background:var(--card); }
+  .filter-select { padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); font-size:0.85rem; background:var(--card); }
+
+  /* --- set grid --- */
+  .set-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--sp-3); }
+  .set-card { padding: var(--sp-3) var(--sp-4); position:relative; overflow:hidden; }
+  .set-card .yr { font-size:0.68rem; color:var(--text-muted); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
+  .set-card .name { font-weight:700; font-size:0.95rem; margin:2px 0 8px; }
+  .set-card .stats { display:flex; gap:14px; font-size:0.78rem; color:var(--text-muted); }
+  .set-card .stats b { color:var(--text); font-weight:700; }
+  .set-card .open-btn { margin-top:10px; width:100%; padding:6px; border-radius:8px; border:1px solid var(--border); background:var(--gray-50); font-size:0.78rem; font-weight:600; cursor:pointer; }
+
+  /* --- KPI row --- */
+  .kpi-row { display:grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+  .kpi { padding: var(--sp-3); border-left:3px solid var(--blue); }
+  .kpi .lbl { font-size:0.62rem; text-transform:uppercase; letter-spacing:0.05em; font-weight:700; color:var(--text-muted); margin-bottom:4px; }
+  .kpi .val { font-size:1.15rem; font-weight:800; }
+  .kpi.locked { border-left-color: var(--gray-200); position:relative; }
+  .kpi.locked .val { color: var(--text-muted); filter: blur(3px); user-select:none; }
+  .kpi.locked .unlock { position:absolute; top:6px; right:8px; font-size:0.6rem; color:var(--orange); font-weight:800; }
+
+  /* --- table --- */
+  table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+  thead th { text-align:left; font-size:0.65rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); font-weight:700; padding:10px 12px; border-bottom:1px solid var(--border); background:var(--gray-50); position:sticky; top:0; }
+  tbody td { padding:9px 12px; border-bottom:1px solid var(--border); }
+  tbody tr:hover { background: rgba(27,42,107,0.03); }
+  .rc-star { color: var(--yellow); }
+  .locked-cell { color: var(--text-muted); filter: blur(3px); user-select:none; }
+  .locked-cell-wrap { position:relative; display:inline-block; }
+
+  .upsell-banner {
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    background: linear-gradient(135deg, rgba(27,42,107,0.06), rgba(245,158,11,0.08));
+    border:1px solid rgba(245,158,11,0.25); border-radius:var(--radius); padding: 14px 18px; margin-bottom: var(--sp-4);
+  }
+  .upsell-banner .txt { font-size:0.85rem; }
+  .upsell-banner .txt b { color:var(--blue); }
+  .upsell-btn { background: var(--orange); color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer; white-space:nowrap; }
+
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom: var(--sp-4); }
+  .tab { padding:8px 14px; font-size:0.82rem; font-weight:600; color:var(--text-muted); cursor:pointer; border-bottom:2px solid transparent; }
+  .tab.active { color:var(--blue); border-bottom-color:var(--blue); }
+
+  .note {
+    margin-top: 24px; padding: 14px 16px; background: rgba(27,42,107,0.04);
+    border: 1px dashed var(--border); border-radius: var(--radius); font-size: 0.8rem; color: var(--gray-600);
+  }
+  .mock-flag { position:fixed; top:10px; right:10px; background:var(--red); color:#fff; font-weight:800; font-size:0.7rem; padding:5px 10px; border-radius:6px; z-index:99; }
+</style>
+</head>
+<body>
+<div class="mock-flag">STATIC MOCKUP — NOT WIRED TO LIVE DATA</div>
+<div class="app">
+
+  <!-- ───────────────────────── SIDEBAR ───────────────────────── -->
+  <div class="sidebar">
+    <div class="brand">🃏 CardSparky</div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Collect</div>
+      <div class="nav-item">🏠 Home</div>
+      <div class="nav-item">📚 Learn Hub</div>
+      <div class="nav-item">🗂️ My Cards</div>
+      <div class="nav-item">❤️ Wishlist</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Discover <span style="font-weight:400;">(new)</span></div>
+      <div class="nav-item active">🔎 Set Explorer</div>
+      <div class="nav-item">🧭 Advanced Search <span class="lock">🔒 Premier</span></div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Sell</div>
+      <div class="nav-item">🛍️ eBay Manager <span class="lock">🔒 Elite</span></div>
+      <div class="nav-item">🤝 Buy/Sell P2P <span class="lock">🔒 Premier</span></div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Admin</div>
+      <div class="nav-item" style="opacity:0.55;">🛠️ Research <span class="lock">admin only</span></div>
+    </div>
+  </div>
+
+  <!-- ───────────────────────── MAIN ───────────────────────── -->
+  <div class="main">
+
+    <h1>🔎 Set Explorer</h1>
+    <div class="subtitle">Browse every set catalog across all sports — checklists, prices, and trends.</div>
+
+    <!-- current plan context -->
+    <div class="upsell-banner">
+      <div class="txt">You're on <b>Explorer (Free)</b>. Card checklists are open to everyone —
+        <b>current prices</b> unlock on Collector, <b>grades &amp; trends</b> unlock on Premier.</div>
+      <button class="upsell-btn">See Plans →</button>
+    </div>
+
+    <!-- sport chips -->
+    <div class="sport-strip">
+      <div class="sport-chip active">⚾ Baseball</div>
+      <div class="sport-chip">🏀 Basketball</div>
+      <div class="sport-chip">🏈 Football</div>
+      <div class="sport-chip">⚽ Soccer</div>
+      <div class="sport-chip">🏒 Hockey</div>
+      <div class="sport-chip">🥊 UFC</div>
+      <div class="sport-chip">⚡ Pokemon</div>
+      <div class="sport-chip">🧙 Magic</div>
+    </div>
+
+    <!-- search + filters -->
+    <div class="search-row">
+      <input class="search-input" placeholder="Search sets or players, e.g. &quot;2019 Topps&quot; or &quot;Ronald Acuna&quot;">
+      <select class="filter-select"><option>All Years</option><option>2019</option><option>2020</option></select>
+      <select class="filter-select"><option>All Brands</option><option>Topps</option><option>Panini</option></select>
+    </div>
+
+    <!-- ============ SET DIRECTORY VIEW ============ -->
+    <div class="section">
+      <div class="set-grid">
+        <div class="card set-card">
+          <div class="yr">2019 · Baseball</div>
+          <div class="name">2019 Topps</div>
+          <div class="stats"><span><b>700</b> cards</span><span><b>91</b> rookies</span></div>
+          <button class="open-btn">Open Set →</button>
+        </div>
+        <div class="card set-card" style="opacity:0.6;">
+          <div class="yr">2020 · Baseball</div>
+          <div class="name">2020 Topps Update</div>
+          <div class="stats"><span><b>—</b> cards</span></div>
+          <button class="open-btn" disabled>Not catalogued yet</button>
+        </div>
+        <div class="card set-card" style="opacity:0.6;">
+          <div class="yr">2018 · Baseball</div>
+          <div class="name">2018 Bowman Chrome</div>
+          <div class="stats"><span><b>—</b> cards</span></div>
+          <button class="open-btn" disabled>Not catalogued yet</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ SET DETAIL VIEW (mock of "opened" state) ============ -->
+    <div class="section">
+      <div style="display:flex; align-items:baseline; gap:10px; margin-bottom:10px;">
+        <h1 style="font-size:1.1rem; margin:0;">2019 Topps</h1>
+        <span class="badge badge-tier-explorer">Explorer view</span>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active">Checklist</div>
+        <div class="tab">Prices <span class="lock" style="font-size:0.65rem;">🔒 Collector</span></div>
+        <div class="tab">Trends &amp; Movers <span class="lock" style="font-size:0.65rem;">🔒 Premier</span></div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">🃏 Cards</div><div class="val">700</div></div>
+        <div class="kpi"><div class="lbl">⭐ Rookies</div><div class="val">91</div></div>
+        <div class="kpi locked"><div class="unlock">Collector</div><div class="lbl">💲 With Price</div><div class="val">700</div></div>
+        <div class="kpi locked"><div class="unlock">Collector</div><div class="lbl">⌀ Avg Loose</div><div class="val">$1.47</div></div>
+        <div class="kpi locked"><div class="unlock">Premier</div><div class="lbl">📈 Movers (7d)</div><div class="val">12</div></div>
+      </div>
+
+      <div class="card" style="overflow:hidden;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:50px;">#</th>
+              <th>Player</th>
+              <th style="width:50px;">RC</th>
+              <th style="width:100px;">Ungraded</th>
+              <th style="width:100px;">PSA&nbsp;10</th>
+              <th style="width:110px;">7-Day Trend</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td><td>Ronald Acuna Jr.</td><td></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">$1.85</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">$24.99</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">▲ 4.2%</span></span></td>
+            </tr>
+            <tr>
+              <td>2</td><td>Tyler Anderson</td><td></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">$1.11</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">—</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">▼ 1.1%</span></span></td>
+            </tr>
+            <tr>
+              <td>3</td><td>Eduardo Nunez</td><td></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">$1.79</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">—</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">▲ 0.4%</span></span></td>
+            </tr>
+            <tr>
+              <td>700</td><td>Alex Bregman</td><td></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">$2.49</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">$60.00</span></span></td>
+              <td><span class="locked-cell-wrap"><span class="locked-cell">▲ 9.8%</span></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>What's real vs mock here:</b> the sidebar grouping, sport chips, set directory, checklist columns,
+      and locked-price/upsell treatment are all new UI proposals — nothing built yet.
+      The <b>data underneath</b> (2019 Topps, 700 cards, real prices) is your actual pilot data already
+      loaded in <code>tex7275_Baseball.Cards</code>. Trend/movers columns are illustrative — the
+      price-history trend calculation itself hasn't been built yet either.
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,423 @@
+.negotiation-guide-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.page-header {
+  margin-bottom: var(--sp-8);
+  text-align: center;
+}
+
+.page-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.subtitle {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.guide-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--sp-6);
+  overflow: hidden;
+}
+
+.section-header {
+  padding: var(--sp-4);
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: background-color 0.2s;
+}
+
+.section-header:hover {
+  background: var(--bg-hover);
+}
+
+.section-header h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--text-primary);
+}
+
+.toggle-icon {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  transition: transform 0.2s;
+}
+
+.section-content {
+  padding: var(--sp-4);
+}
+
+.section-content p {
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: var(--sp-4);
+}
+
+/* Overview Grid */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.overview-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+  text-align: center;
+}
+
+.overview-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.overview-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Principles Grid */
+.principles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--sp-4);
+}
+
+.principle-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.principle-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.principle-desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-2);
+}
+
+.tips-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tips-list li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-left: var(--sp-2);
+  position: relative;
+}
+
+.tips-list li:before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--blue);
+  font-weight: bold;
+}
+
+.tips-list li:last-child {
+  border-bottom: none;
+}
+
+/* Tactics Grid */
+.tactics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--sp-4);
+}
+
+.tactic-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.tactic-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.tactic-desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-2);
+}
+
+.tactic-example {
+  background: var(--bg-tertiary);
+  padding: var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-2);
+  font-style: italic;
+}
+
+.tactic-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.effectiveness {
+  color: var(--blue);
+  font-weight: 500;
+}
+
+.caution {
+  color: var(--orange);
+}
+
+/* Scenarios Grid */
+.scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.scenario-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.scenario-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.approach-list {
+  list-style: decimal;
+  padding-left: var(--sp-4);
+  margin: 0;
+}
+
+.approach-list li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Red Flags */
+.red-flags-list {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.red-flag-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--bg-primary);
+  border-left: 3px solid var(--orange);
+  border-radius: var(--radius-sm);
+}
+
+.flag-icon {
+  font-size: 1.2rem;
+}
+
+.flag-text {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Tips Grid */
+.tips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.tip-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.tip-card h4 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.tip-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Etiquette Grid */
+.etiquette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.etiquette-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.etiquette-card h3 {
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.etiquette-card h3:first-child {
+  color: var(--green, #27ae60);
+}
+
+.etiquette-card:nth-child(2) h3 {
+  color: var(--orange);
+}
+
+.etiquette-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.etiquette-card li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-left: var(--sp-2);
+  position: relative;
+}
+
+.etiquette-card li:before {
+  position: absolute;
+  left: 0;
+  font-weight: bold;
+}
+
+.etiquette-card:first-child li:before {
+  content: '✓';
+  color: var(--green, #27ae60);
+}
+
+.etiquette-card:nth-child(2) li:before {
+  content: '✗';
+  color: var(--orange);
+}
+
+.etiquette-card li:last-child {
+  border-bottom: none;
+}
+
+/* Stories Grid */
+.stories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.story-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.story-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.story-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Checklist */
+.checklist {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+}
+
+.checklist-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.checklist-item label {
+  margin: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex: 1;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .page-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .overview-grid,
+  .principles-grid,
+  .tactics-grid,
+  .scenarios-grid,
+  .tips-grid,
+  .etiquette-grid,
+  .stories-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .section-header {
+    padding: var(--sp-3);
+  }
+
+  .section-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .tactic-meta {
+    flex-direction: column;
+    gap: var(--sp-1);
+  }
+}

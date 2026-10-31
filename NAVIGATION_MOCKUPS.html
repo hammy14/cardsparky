@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learn Hub Navigation Mockups</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f8fafc;
+      padding: 40px 20px;
+      color: #18181b;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .mockup {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(27,42,107,0.08);
+      margin-bottom: 60px;
+      overflow: hidden;
+    }
+    .mockup-title {
+      padding: 24px;
+      background: #1b2a6b;
+      color: white;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+    .mockup-content { padding: 24px; }
+    
+    /* ===== OPTION 1: Horizontal Tabs + Search ===== */
+    .option1-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    .category-btn {
+      padding: 8px 16px;
+      border: none;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #52566b;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .category-btn:hover {
+      border-color: #1b2a6b;
+      color: #1b2a6b;
+      background: #f1f5f9;
+    }
+    .category-btn.active {
+      background: #1b2a6b;
+      color: white;
+      border-color: #1b2a6b;
+    }
+    .search-box {
+      margin-left: auto;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      width: 200px;
+      min-width: 150px;
+    }
+    .option1-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px;
+      background: white;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border: none;
+      background: #f1f5f9;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #52566b;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover {
+      background: #e2e8f0;
+      color: #1b2a6b;
+    }
+    .tab-btn.active {
+      background: #1b2a6b;
+      color: white;
+    }
+    
+    /* ===== OPTION 2: Segmented Control / Pills ===== */
+    .option2-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    .pill-group {
+      display: flex;
+      gap: 0;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .pill-btn {
+      padding: 8px 16px;
+      border: none;
+      background: white;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #52566b;
+      transition: all 0.2s;
+      border-right: 1px solid #e2e8f0;
+    }
+    .pill-btn:last-child {
+      border-right: none;
+    }
+    .pill-btn:hover {
+      background: #f1f5f9;
+      color: #1b2a6b;
+    }
+    .pill-btn.active {
+      background: #1b2a6b;
+      color: white;
+    }
+    .option2-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px;
+      background: white;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    
+    /* ===== OPTION 5: Breadcrumb + Tabs ===== */
+    .option5-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.9rem;
+    }
+    .breadcrumb-item {
+      color: #52566b;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .breadcrumb-item:hover {
+      color: #1b2a6b;
+      text-decoration: underline;
+    }
+    .breadcrumb-sep {
+      color: #94a3b8;
+      margin: 0 4px;
+    }
+    .breadcrumb-current {
+      color: #1b2a6b;
+      font-weight: 600;
+    }
+    .option5-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px;
+      background: white;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    
+    /* Content area */
+    .content-area {
+      padding: 24px;
+      background: white;
+      min-height: 200px;
+      color: #52566b;
+    }
+    .content-area h3 {
+      color: #1b2a6b;
+      margin-bottom: 12px;
+    }
+    
+    /* Comparison table */
+    .comparison {
+      margin-top: 60px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(27,42,107,0.08);
+      overflow: hidden;
+    }
+    .comparison-title {
+      padding: 24px;
+      background: #1b2a6b;
+      color: white;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .comparison-table th {
+      background: #f8fafc;
+      padding: 16px;
+      text-align: left;
+      font-weight: 600;
+      color: #1b2a6b;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .comparison-table td {
+      padding: 16px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #52566b;
+    }
+    .comparison-table tr:last-child td {
+      border-bottom: none;
+    }
+    .check { color: #10b981; font-weight: 700; }
+    .cross { color: #ef4444; font-weight: 700; }
+    .neutral { color: #f59e0b; font-weight: 700; }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+      .search-box { width: 100%; margin-left: 0; margin-top: 8px; }
+      .option1-nav { flex-direction: column; align-items: flex-start; }
+      .pill-group { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 style="margin-bottom: 40px; color: #1b2a6b;">Learn Hub Navigation Mockups</h1>
+
+    <!-- OPTION 1 -->
+    <div class="mockup">
+      <div class="mockup-title">Option 1: Horizontal Tabs + Search</div>
+      <div class="mockup-content">
+        <div class="option1-nav">
+          <button class="category-btn active">📚 Foundation</button>
+          <button class="category-btn">🛒 Buying</button>
+          <button class="category-btn">💰 Flipping</button>
+          <button class="category-btn">📊 Data</button>
+          <button class="category-btn">🤝 Community</button>
+          <button class="category-btn">⚡ Advanced</button>
+          <button class="category-btn">🔧 Technical</button>
+          <button class="category-btn">🎓 Original</button>
+          <input type="text" class="search-box" placeholder="Search tabs...">
+        </div>
+        <div class="option1-tabs">
+          <button class="tab-btn active">Beginner Roadmap</button>
+          <button class="tab-btn">Sports Card Basics</button>
+          <button class="tab-btn">Buy/Sell Glossary</button>
+          <button class="tab-btn">Product Guide</button>
+          <button class="tab-btn">Storage & Protection</button>
+          <button class="tab-btn">Grading 101</button>
+        </div>
+        <div class="content-area">
+          <h3>Beginner Roadmap</h3>
+          <p>Your complete guide to starting your trading card collection. Learn the fundamentals, set your budget, and discover your collecting niche...</p>
+        </div>
+        <div style="padding: 24px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+          <strong>Pros:</strong> ✅ Minimal space | ✅ All categories visible | ✅ Search functionality | ✅ Modern look<br>
+          <strong>Cons:</strong> ⚠️ Wraps on small screens | ⚠️ Many buttons
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION 2 -->
+    <div class="mockup">
+      <div class="mockup-title">Option 2: Segmented Control / Pills</div>
+      <div class="mockup-content">
+        <div class="option2-nav">
+          <div class="pill-group">
+            <button class="pill-btn active">📚 Foundation</button>
+            <button class="pill-btn">🛒 Buying</button>
+            <button class="pill-btn">💰 Flipping</button>
+            <button class="pill-btn">📊 Data</button>
+            <button class="pill-btn">🤝 Community</button>
+            <button class="pill-btn">⚡ Advanced</button>
+            <button class="pill-btn">🔧 Technical</button>
+            <button class="pill-btn">🎓 Original</button>
+          </div>
+        </div>
+        <div class="option2-tabs">
+          <button class="tab-btn active">Beginner Roadmap</button>
+          <button class="tab-btn">Sports Card Basics</button>
+          <button class="tab-btn">Buy/Sell Glossary</button>
+          <button class="tab-btn">Product Guide</button>
+          <button class="tab-btn">Storage & Protection</button>
+          <button class="tab-btn">Grading 101</button>
+        </div>
+        <div class="content-area">
+          <h3>Beginner Roadmap</h3>
+          <p>Your complete guide to starting your trading card collection. Learn the fundamentals, set your budget, and discover your collecting niche...</p>
+        </div>
+        <div style="padding: 24px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+          <strong>Pros:</strong> ✅ Very compact | ✅ Clean design | ✅ Professional look | ✅ All categories visible<br>
+          <strong>Cons:</strong> ⚠️ Wraps on mobile | ⚠️ No search
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION 5 -->
+    <div class="mockup">
+      <div class="mockup-title">Option 5: Breadcrumb + Tabs</div>
+      <div class="mockup-content">
+        <div class="option5-breadcrumb">
+          <span class="breadcrumb-item">🏠 Home</span>
+          <span class="breadcrumb-sep">›</span>
+          <span class="breadcrumb-item">Learn Hub</span>
+          <span class="breadcrumb-sep">›</span>
+          <span class="breadcrumb-current">📚 Foundation</span>
+        </div>
+        <div class="option5-tabs">
+          <button class="tab-btn active">Beginner Roadmap</button>
+          <button class="tab-btn">Sports Card Basics</button>
+          <button class="tab-btn">Buy/Sell Glossary</button>
+          <button class="tab-btn">Product Guide</button>
+          <button class="tab-btn">Storage & Protection</button>
+          <button class="tab-btn">Grading 101</button>
+        </div>
+        <div class="content-area">
+          <h3>Beginner Roadmap</h3>
+          <p>Your complete guide to starting your trading card collection. Learn the fundamentals, set your budget, and discover your collecting niche...</p>
+        </div>
+        <div style="padding: 24px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+          <strong>Pros:</strong> ✅ Super compact | ✅ Clear navigation path | ✅ Minimal space | ✅ Mobile-friendly<br>
+          <strong>Cons:</strong> ⚠️ Need to click to see categories | ⚠️ Less discoverable
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARISON TABLE -->
+    <div class="comparison">
+      <div class="comparison-title">Comparison</div>
+      <table class="comparison-table">
+        <thead>
+          <tr>
+            <th>Criteria</th>
+            <th>Option 1: Tabs + Search</th>
+            <th>Option 2: Pills</th>
+            <th>Option 5: Breadcrumb</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Space Used</strong></td>
+            <td><span class="neutral">Medium</span></td>
+            <td><span class="check">Compact</span></td>
+            <td><span class="check">Very Compact</span></td>
+          </tr>
+          <tr>
+            <td><strong>Discoverability</strong></td>
+            <td><span class="check">Excellent</span> (all visible + search)</td>
+            <td><span class="check">Excellent</span> (all visible)</td>
+            <td><span class="cross">Poor</span> (hidden until click)</td>
+          </tr>
+          <tr>
+            <td><strong>Mobile Friendly</strong></td>
+            <td><span class="neutral">Good</span> (wraps)</td>
+            <td><span class="neutral">Good</span> (wraps)</td>
+            <td><span class="check">Excellent</span> (minimal)</td>
+          </tr>
+          <tr>
+            <td><strong>Visual Appeal</strong></td>
+            <td><span class="check">Modern</span></td>
+            <td><span class="check">Professional</span></td>
+            <td><span class="neutral">Functional</span></td>
+          </tr>
+          <tr>
+            <td><strong>Search Capability</strong></td>
+            <td><span class="check">Yes</span></td>
+            <td><span class="cross">No</span></td>
+            <td><span class="cross">No</span></td>
+          </tr>
+          <tr>
+            <td><strong>Category Visibility</strong></td>
+            <td><span class="check">All visible</span></td>
+            <td><span class="check">All visible</span></td>
+            <td><span class="cross">Hidden</span></td>
+          </tr>
+          <tr>
+            <td><strong>Clicks to Find Tab</strong></td>
+            <td><span class="check">1-2</span> (or search)</td>
+            <td><span class="check">1-2</span></td>
+            <td><span class="cross">2-3</span></td>
+          </tr>
+          <tr>
+            <td><strong>Best For</strong></td>
+            <td>Power users, discovery</td>
+            <td>Clean, professional look</td>
+            <td>Mobile, minimal space</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- RECOMMENDATION -->
+    <div style="margin-top: 40px; padding: 24px; background: #f0fdf4; border: 2px solid #10b981; border-radius: 12px;">
+      <h2 style="color: #10b981; margin-bottom: 12px;">🎯 My Recommendation: Option 1 (Tabs + Search)</h2>
+      <p style="color: #52566b; line-height: 1.6;">
+        <strong>Why:</strong> Best balance of discoverability, space efficiency, and user experience. Users can see all categories at a glance, search for specific tabs, and the design is modern and clean. Works well on desktop and mobile (tabs wrap gracefully).
+      </p>
+      <p style="color: #52566b; line-height: 1.6; margin-top: 12px;">
+        <strong>Alternative:</strong> If you prefer a more compact look, Option 2 (Pills) is excellent for a professional, polished appearance.
+      </p>
+    </div>
+  </div>
+</body>
+</html>

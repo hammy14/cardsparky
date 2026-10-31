@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { FixedSizeList as VirtualList } from 'react-window'
 import EmptyState from '../../components/EmptyState'
 import { SkeletonTable } from '../../components/Skeleton'
 import DensityToggle from '../../components/DensityToggle'
+import ResearchPanel from '../../components/ResearchPanel'
+import AdvancedSearch from '../../components/AdvancedSearch'
 import useDensity from '../../hooks/useDensity'
 import useColResize from '../../hooks/useColResize.jsx'
 import { API } from '../../config/api'
@@ -9,9 +12,23 @@ import { API } from '../../config/api'
 const PASSFAIL_OPTS = ['Pass', 'Fail', 'PassPrice', 'PassPrice0', 'Complete', 'Duplicate', 'Error']
 
 const ROW_STYLES = {
-  'PassPrice':  { background: 'rgba(3,194,82,0.06)' },
-  'PassPrice0': { background: 'rgba(229,62,62,0.06)' },
-  'Complete':   { background: 'rgba(2,113,235,0.06)' },
+  'Pass':       { background: 'rgba(3,194,82,0.04)', borderLeft: '3px solid var(--green)' },
+  'PassPrice':  { background: 'rgba(3,194,82,0.06)', borderLeft: '3px solid var(--green)' },
+  'PassPrice0': { background: 'rgba(229,62,62,0.06)', borderLeft: '3px solid var(--orange)' },
+  'Complete':   { background: 'rgba(2,113,235,0.06)', borderLeft: '3px solid var(--blue)' },
+  'Fail':       { background: 'rgba(229,62,62,0.04)', borderLeft: '3px solid var(--red, #e53e3e)' },
+  'Error':      { background: 'rgba(229,62,62,0.06)', borderLeft: '3px solid var(--red, #e53e3e)' },
+  'Duplicate':  { background: 'rgba(0,0,0,0.04)', borderLeft: '3px solid var(--text-muted)' },
+}
+
+const PASSFAIL_BADGE = {
+  'Pass':       { bg: 'rgba(3,194,82,0.15)', color: 'var(--green)', icon: '✓' },
+  'PassPrice':  { bg: 'rgba(3,194,82,0.15)', color: 'var(--green)', icon: '✓$' },
+  'PassPrice0': { bg: 'rgba(229,62,62,0.12)', color: 'var(--orange)', icon: '⚠' },
+  'Complete':   { bg: 'rgba(2,113,235,0.12)', color: 'var(--blue)', icon: '★' },
+  'Fail':       { bg: 'rgba(229,62,62,0.12)', color: 'var(--red, #e53e3e)', icon: '✗' },
+  'Error':      { bg: 'rgba(229,62,62,0.15)', color: 'var(--red, #e53e3e)', icon: '!' },
+  'Duplicate':  { bg: 'rgba(0,0,0,0.08)', color: 'var(--text-muted)', icon: '⊘' },
 }
 
 const SELECT_STYLE = {
@@ -76,6 +93,7 @@ function EditableNumber({ rowId, column, initialValue, onSave, onKeyDown, inputR
 export default function NumbersUpdate({ sport }) {
   const [rows, setRows]           = useState([])
   const [total, setTotal]         = useState(0)
+  const [kpi, setKpi]             = useState(null)
   const [page, setPage]           = useState(1)
   const [perpage, setPerpage]     = useState(100)
   const [loading, setLoading]     = useState(true)
@@ -88,10 +106,14 @@ export default function NumbersUpdate({ sport }) {
   const [bulkPF, setBulkPF]       = useState('')
   const [bulkPI, setBulkPI]       = useState('')
   const [confirm, setConfirm]     = useState(null)
+  const [bulkConfirm, setBulkConfirm] = useState(null)
   const [jumpPage, setJumpPage]   = useState('')
   const [unsaved, setUnsaved]     = useState(new Set())
   const [density, setDensity]     = useDensity()
-  const { resizeHandle, colStyle } = useColResize({ SetName: 240, TotalValue: 100, TotalCards: 90, Memorabilia: 70, Rookie: 70, Autograph: 70, Serial: 70 })
+  const [researchSet, setResearchSet] = useState(null)
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [showKpi, setShowKpi]     = useState(true)
+  const { resizeHandle, colStyle } = useColResize({ SetName: 240, TotalCards: 90, Memorabilia: 70, Rookie: 70, Autograph: 70, Serial: 70 })
 
   const totalpages = Math.ceil(total / perpage)
 
@@ -104,6 +126,7 @@ export default function NumbersUpdate({ sport }) {
         if (d.error) throw new Error(d.error)
         setRows(d.rows)
         setTotal(d.total)
+        setKpi(d.kpi ?? null)
         setSelected(new Set())
         setUnsaved(new Set())
         setLoading(false)
@@ -115,13 +138,16 @@ export default function NumbersUpdate({ sport }) {
 
   async function saveField(id, column, value) {
     setUnsaved(s => new Set([...s, id]))
-    const res = await fetch(`${API.BASE}/api/${sport.db}/numbers/${sport.table}/${id}`, {
+    // Consolidated onto the shared batch endpoint (#2080); it also handles the
+    // PassFail='Duplicate' delete and returns { deleted } like the old route.
+    const res = await fetch(`${API.BASE}/api/${sport.db}/research/${sport.table}/batch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ column, value })
+      body: JSON.stringify({ updates: [{ id, column, value }], endpoint: 'numbers' })
     })
-    const data = await res.json()
-    if (!res.ok) throw new Error(data.error)
+    const raw = await res.json()
+    if (!res.ok) throw new Error(raw.error)
+    const data = raw.results?.[0] || {}
     if (data.deleted) {
       setRows(r => r.filter(row => row.id !== id))
     } else {
@@ -160,9 +186,37 @@ export default function NumbersUpdate({ sport }) {
   }
 
   async function applyBulk() {
+    setBulkConfirm(null)
+    // Task 1808: Use batch endpoint for bulk operations
+    const updates = []
     for (const id of selected) {
-      if (bulkPF) await saveField(id, 'PassFail', bulkPF)
-      if (bulkPI !== '') await saveField(id, 'PriceInfo', bulkPI)
+      if (bulkPF) updates.push({ id, column: 'PassFail', value: bulkPF })
+      if (bulkPI !== '') updates.push({ id, column: 'PriceInfo', value: bulkPI })
+    }
+    if (updates.length > 0) {
+      try {
+        const res = await fetch(`${API.BASE}/api/${sport.db}/research/${sport.table}/batch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ updates, endpoint: 'numbers' })
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error)
+        // Update local state
+        const deletedIds = new Set(data.results?.filter(r => r.deleted).map(r => r.id) || [])
+        if (deletedIds.size > 0) {
+          setRows(r => r.filter(row => !deletedIds.has(row.id)))
+        }
+        setRows(r => r.map(row => {
+          if (!selected.has(row.id) || deletedIds.has(row.id)) return row
+          const updated = { ...row }
+          if (bulkPF) updated.PassFail = bulkPF
+          if (bulkPI !== '') updated.PriceInfo = bulkPI
+          return updated
+        }))
+      } catch (err) {
+        console.error('Batch update error:', err)
+      }
     }
     setSelected(new Set())
     setBulkPF('')
@@ -187,11 +241,76 @@ export default function NumbersUpdate({ sport }) {
 
   return (
     <div>
+      {researchSet && <ResearchPanel sport={sport} setName={researchSet} onClose={() => setResearchSet(null)} />}
+
       {confirm && (
         <ConfirmDialog
           message={`Delete "${confirm.setName}"? This cannot be undone.`}
           onConfirm={() => { saveField(confirm.id, 'PassFail', 'Duplicate'); setConfirm(null) }}
           onCancel={() => setConfirm(null)}
+        />
+      )}
+
+      {bulkConfirm && (
+        <ConfirmDialog
+          message={`Apply changes to ${bulkConfirm.count} selected records? This will${bulkConfirm.hasDuplicate ? ' mark some as Duplicate and' : ''} update status across all selected items.`}
+          onConfirm={() => applyBulk()}
+          onCancel={() => setBulkConfirm(null)}
+        />
+      )}
+
+      {/* Task 1809: KPI Cards */}
+      {kpi && (
+        <div style={{ marginBottom: '1.25rem' }}>
+          <button onClick={() => setShowKpi(s => !s)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: showKpi ? '0.5rem' : 0, padding: 0 }}>
+            <span style={{ transition: 'transform 0.2s', transform: showKpi ? 'rotate(90deg)' : 'rotate(0deg)', display: 'inline-block' }}>▶</span>
+            KPI Dashboard
+          </button>
+          {showKpi && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem' }}>
+              {[
+                { label: 'Total Sets', value: Number(kpi.totalSets).toLocaleString(), color: 'var(--blue)', icon: '📊' },
+                { label: 'Price Complete', value: `${Math.round((kpi.priceComplete / kpi.totalSets) * 100)}%`, color: 'var(--green)', icon: '💰' },
+                { label: 'Passed', value: Number(kpi.passed).toLocaleString(), color: 'var(--green)', icon: '✅' },
+                { label: 'Failed', value: Number(kpi.failed).toLocaleString(), color: 'var(--orange)', icon: '❌' },
+                { label: 'Unset', value: Number(kpi.unset).toLocaleString(), color: 'var(--text-muted)', icon: '⬜' },
+                { label: 'Total Cards', value: Number(kpi.totalCards).toLocaleString(), color: 'var(--purple)', icon: '🃏' },
+              ].map(k => (
+                <div key={k.label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.75rem', borderLeft: `3px solid ${k.color}` }}>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.5px', marginBottom: '0.25rem' }}>{k.icon} {k.label}</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: k.color }}>{k.value}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Advanced Search Toggle + Component */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.5rem' }}>
+        <button
+          onClick={() => setShowAdvanced(s => !s)}
+          style={{ background: showAdvanced ? 'var(--blue)' : 'none', color: showAdvanced ? 'white' : 'var(--blue)', border: '1px solid var(--blue)', borderRadius: 'var(--radius)', padding: '0.25rem 0.6rem', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 500 }}
+        >
+          {showAdvanced ? '✕ Close' : '🔎 Advanced Search'}
+        </button>
+      </div>
+
+      {showAdvanced && (
+        <AdvancedSearch
+          fields={[
+            { key: 'fsearch', label: 'Set Name', placeholder: 'Search set name...' },
+            { key: 'fpriceinfo', label: 'Price Info', options: [{ value: '1', label: 'Has Price (1)' }, { value: '0', label: 'No Price (0)' }] },
+            { key: 'fpassfail', label: 'Pass/Fail', options: PASSFAIL_OPTS.map(o => ({ value: o, label: o })) },
+            { key: 'fcards', label: 'Total Cards', options: [{ value: '0', label: '0 Cards' }, { value: 'gt0', label: '> 0 Cards' }] },
+          ]}
+          onApply={advFilters => {
+            const newFilters = { fpriceinfo: '', fcards: '', fpassfail: '', fsearch: '', ...advFilters }
+            setFilters(newFilters)
+            setApplied(newFilters)
+            setPage(1)
+          }}
+          onClose={() => setShowAdvanced(false)}
         />
       )}
 
@@ -258,7 +377,7 @@ export default function NumbersUpdate({ sport }) {
               <option value="0">0</option>
             </select>
           </div>
-          <button className="btn-save" onClick={applyBulk} disabled={!bulkPF && bulkPI === ''}>Apply to Selected</button>
+          <button className="btn-save" onClick={() => setBulkConfirm({ count: selected.size, hasDuplicate: bulkPF === 'Duplicate' })} disabled={!bulkPF && bulkPI === ''}>Apply to Selected</button>
           <button className="btn-cancel" onClick={() => setSelected(new Set())}>Deselect All</button>
         </div>
       )}
@@ -278,14 +397,13 @@ export default function NumbersUpdate({ sport }) {
               <thead className="sticky-header">
                 <tr>
                   <th style={{ width: 32, position: 'sticky', left: 0, background: 'var(--gray-50)', zIndex: 11 }}>
-                    <input type="checkbox" checked={selected.size === rows.length && rows.length > 0} onChange={toggleAll} />
+                    <input type="checkbox" checked={selected.size === rows.length && rows.length > 0} onChange={toggleAll} style={{ transform: 'scale(0.7)', transformOrigin: '0 0' }} />
                   </th>
                   <th data-col="SetName" className="frozen-col sortable" style={{ ...colStyle('SetName'), minWidth: 200, left: 32, background: 'var(--gray-50)', zIndex: 11 }} onClick={() => handleSort('SetName')}>
                     Set Name {sortCol === 'SetName' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
                     {resizeHandle('SetName')}
                   </th>
                   <th data-col="PriceInfo">Price Info{resizeHandle('PriceInfo')}</th>
-                  <th data-col="TotalValue"  className="sortable" style={colStyle('TotalValue')}  onClick={() => handleSort('TotalValue')}>Total Value {sortCol === 'TotalValue' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}{resizeHandle('TotalValue')}</th>
                   <th data-col="TotalCards"  className="sortable" style={colStyle('TotalCards')}  onClick={() => handleSort('TotalCards')}>Total Cards {sortCol === 'TotalCards' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}{resizeHandle('TotalCards')}</th>
                   <th data-col="Memorabilia" style={colStyle('Memorabilia')}>Mem{resizeHandle('Memorabilia')}</th>
                   <th data-col="Rookie"      style={colStyle('Rookie')}>Rookie{resizeHandle('Rookie')}</th>
@@ -299,7 +417,7 @@ export default function NumbersUpdate({ sport }) {
                 {sortedRows.map((row, rowIdx) => (
                   <tr key={row.id} style={{ ...(ROW_STYLES[row.PassFail] ?? {}), outline: unsaved.has(row.id) ? '1px solid var(--blue)' : 'none' }}>
                     <td style={{ position: 'sticky', left: 0, background: 'var(--card)', zIndex: 10 }}>
-                      <input type="checkbox" checked={selected.has(row.id)} onChange={() => toggleSelect(row.id)} />
+                      <input type="checkbox" checked={selected.has(row.id)} onChange={() => toggleSelect(row.id)} style={{ transform: 'scale(0.7)', transformOrigin: '0 0' }} />
                     </td>
                     <td data-col="SetName" className="frozen-col" style={{ left: 32, background: ROW_STYLES[row.PassFail]?.background ?? 'var(--card)', fontWeight: 500, fontSize: '0.85rem' }}>
                       {unsaved.has(row.id) && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--blue)', display: 'inline-block', marginRight: 6 }} />}
@@ -312,27 +430,33 @@ export default function NumbersUpdate({ sport }) {
                       </select>
                     </td>
                     <td>
-                      <EditableNumber rowId={row.id} column="TotalValue" initialValue={row.TotalValue} onSave={saveField}
-                        onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); document.querySelectorAll(`[data-row="${rowIdx}"]`)[1]?.focus() } }} />
-                    </td>
-                    <td>
                       <EditableNumber rowId={row.id} column="TotalCards" initialValue={row.TotalCards} onSave={saveField}
-                        onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); document.querySelectorAll(`[data-row="${rowIdx}"]`)[2]?.focus() } }} />
+                        onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); document.querySelectorAll(`[data-row="${rowIdx}"]`)[1]?.focus() } }} />
                     </td>
                     <td><EditableNumber rowId={row.id} column="Memorabilia" initialValue={row.Memorabilia} onSave={saveField} /></td>
                     <td><EditableNumber rowId={row.id} column="Rookie"      initialValue={row.Rookie}      onSave={saveField} /></td>
                     <td><EditableNumber rowId={row.id} column="Autograph"   initialValue={row.Autograph}   onSave={saveField} /></td>
                     <td><EditableNumber rowId={row.id} column="Serial"      initialValue={row.Serial}      onSave={saveField} /></td>
                     <td>
-                      <select defaultValue={row.PassFail} onChange={e => handlePassFailChange(row.id, e.target.value, row.SetName)} style={SELECT_STYLE}>
-                        {PASSFAIL_OPTS.map(o => <option key={o} value={o}>{o}</option>)}
-                      </select>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        {PASSFAIL_BADGE[row.PassFail] && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 20, height: 20, borderRadius: '50%', background: PASSFAIL_BADGE[row.PassFail].bg, color: PASSFAIL_BADGE[row.PassFail].color, fontSize: '0.65rem', fontWeight: 700, flexShrink: 0 }}>
+                            {PASSFAIL_BADGE[row.PassFail].icon}
+                          </span>
+                        )}
+                        <select defaultValue={row.PassFail} onChange={e => handlePassFailChange(row.id, e.target.value, row.SetName)} style={SELECT_STYLE}>
+                          {PASSFAIL_OPTS.map(o => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      </div>
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      {row.Link
-                        ? <button className="btn-save" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} onClick={() => window.open(row.Link, '_blank', 'width=1200,height=800')}>Open</button>
-                        : <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
-                      }
+                      <div style={{ display: 'flex', gap: '0.3rem', justifyContent: 'center' }}>
+                        <button className="btn-cancel" style={{ padding: '0.15rem 0.45rem', fontSize: '0.65rem' }} onClick={() => setResearchSet(row.SetName)} title="Research this set">🔍</button>
+                        {row.Link
+                          ? <button className="btn-save" style={{ padding: '0.15rem 0.45rem', fontSize: '0.7rem' }} onClick={() => window.open(row.Link, '_blank', 'width=1200,height=800')}>Open</button>
+                          : <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
+                        }
+                      </div>
                     </td>
                   </tr>
                 ))}

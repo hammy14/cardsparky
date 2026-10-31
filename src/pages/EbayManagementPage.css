@@ -1,0 +1,101 @@
+.ebay-management-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding: var(--sp-6);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.ebay-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-4);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.ebay-header h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.ebay-header p {
+  font-size: 1rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.ebay-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: var(--sp-3);
+}
+
+.ebay-tab {
+  padding: var(--sp-2) var(--sp-4);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ebay-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.ebay-tab-active {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+.ebay-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .ebay-management-page {
+    padding: var(--sp-4);
+    gap: var(--sp-4);
+  }
+
+  .ebay-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .ebay-tabs {
+    gap: var(--sp-1);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ebay-tab {
+    padding: var(--sp-2) var(--sp-3);
+    font-size: 0.85rem;
+  }
+}

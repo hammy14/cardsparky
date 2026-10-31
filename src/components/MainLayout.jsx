@@ -1,7 +1,20 @@
 import { useState } from 'react'
 
-export default function MainLayout({ tabs, activeTab, onTabChange, topbarLeft, topbarRight, footer, children }) {
+export default function MainLayout({ tabs, navGroups, activeTab, onTabChange, topbarLeft, topbarRight, footer, children }) {
   const [collapsed, setCollapsed] = useState(false)
+
+  const renderItem = (t) => (
+    <button
+      key={t.key}
+      className={`sidebar-item ${activeTab === t.key ? 'sidebar-item-active' : ''} ${t.locked ? 'sidebar-item-locked' : ''}`}
+      onClick={() => onTabChange(t.locked ? 'premium' : t.key)}
+      title={collapsed ? t.label : (t.locked ? `${t.requiredTier} plan — click to upgrade` : undefined)}
+    >
+      <span className="sidebar-icon">{t.icon}</span>
+      {!collapsed && <span className="sidebar-label">{t.label}</span>}
+      {!collapsed && t.locked && <span className="sidebar-lock">🔒 {t.requiredTier}</span>}
+    </button>
+  )
 
   return (
     <div className="layout">
@@ -18,19 +31,16 @@ export default function MainLayout({ tabs, activeTab, onTabChange, topbarLeft, t
 
       <div className="layout-body">
         {/* Sidebar */}
-        {tabs && (
+        {(navGroups || tabs) && (
           <nav className={`layout-sidebar ${collapsed ? 'layout-sidebar-collapsed' : ''}`}>
-            {tabs.map(t => (
-              <button
-                key={t.key}
-                className={`sidebar-item ${activeTab === t.key ? 'sidebar-item-active' : ''}`}
-                onClick={() => onTabChange(t.key)}
-                title={collapsed ? t.label : undefined}
-              >
-                <span className="sidebar-icon">{t.icon}</span>
-                {!collapsed && <span className="sidebar-label">{t.label}</span>}
-              </button>
-            ))}
+            {navGroups
+              ? navGroups.map(g => (
+                  <div key={g.label} className="sidebar-group">
+                    {!collapsed && <div className="sidebar-group-label">{g.label}</div>}
+                    {g.items.map(renderItem)}
+                  </div>
+                ))
+              : tabs.map(renderItem)}
           </nav>
         )}
 

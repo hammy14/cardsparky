@@ -3,6 +3,39 @@ import { API } from '../../config/api'
 
 function fnum(n) { return Number(n).toLocaleString() }
 function fcur(n) { return '$' + Number(n).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 }) }
+function pct(done, total) { return total > 0 ? Math.round((Number(done) / Number(total)) * 100) : 0 }
+
+// Same status-badge language as Set Finder (CT/ST/MB/CL/Pass), but showing
+// % complete for the year instead of a single set's done/not-done state.
+const PCT_PILLS = [
+  { key: 'cardTypeDone', label: 'CT', title: 'Card Type' },
+  { key: 'setTypeDone',  label: 'ST', title: 'Set Type' },
+  { key: 'mfgBrandDone', label: 'MB', title: 'Mfg/Brand' },
+  { key: 'cardListDone', label: 'CL', title: 'Card List' },
+  { key: 'passDone',     label: 'Pass', title: 'Pass/Fail' },
+]
+function pillColor(p) {
+  if (p >= 100) return { bg: 'rgba(3,194,82,0.15)', color: 'var(--green)' }
+  if (p >= 50)  return { bg: 'rgba(255,152,0,0.15)', color: 'var(--orange)' }
+  return { bg: 'rgba(229,62,62,0.12)', color: 'var(--red, #e53e3e)' }
+}
+function PctPills({ row }) {
+  const setCount = Number(row.SetTypeCount) || 0
+  return (
+    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
+      {PCT_PILLS.map(p => {
+        const percent = pct(row[p.key], setCount)
+        const c = pillColor(percent)
+        return (
+          <span key={p.key} title={`${p.title}: ${percent}% complete`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.55rem', borderRadius: 999, background: c.bg, color: c.color, fontSize: '0.7rem', fontWeight: 700 }}>
+            {p.label} {percent}%
+          </span>
+        )
+      })}
+    </div>
+  )
+}
 
 export default function YearSummary({ sport }) {
   const [rows, setRows]     = useState([])
@@ -134,11 +167,12 @@ export default function YearSummary({ sport }) {
                   <SortTh col="SetTypeCount" label="Set Count"      style={{ textAlign: 'right' }} />
                   <SortTh col="TotalCards"   label="Total Cards"    style={{ textAlign: 'right' }} />
                   <SortTh col="TotalValue"   label="Total Value"    style={{ textAlign: 'right' }} />
+                  <th style={{ minWidth: 340, whiteSpace: 'nowrap' }}>% Complete</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedRows.length === 0 && (
-                  <tr><td colSpan={4} className="opp-empty">No data found.</td></tr>
+                  <tr><td colSpan={5} className="opp-empty">No data found.</td></tr>
                 )}
                 {sortedRows.map((row, i) => (
                   <tr key={row.Year ?? i} style={decadeColor(row.Year)}>
@@ -146,6 +180,7 @@ export default function YearSummary({ sport }) {
                     <td style={{ textAlign: 'right' }}>{fnum(row.SetTypeCount)}</td>
                     <td style={{ textAlign: 'right' }}>{fnum(row.TotalCards)}</td>
                     <td style={{ textAlign: 'right' }}>{fcur(row.TotalValue)}</td>
+                    <td><PctPills row={row} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -157,6 +192,7 @@ export default function YearSummary({ sport }) {
                     <td style={{ textAlign: 'right' }}>{fnum(sortedRows.reduce((a, r) => a + Number(r.SetTypeCount), 0))}</td>
                     <td style={{ textAlign: 'right' }}>{fnum(sortedRows.reduce((a, r) => a + Number(r.TotalCards), 0))}</td>
                     <td style={{ textAlign: 'right' }}>{fcur(sortedRows.reduce((a, r) => a + Number(r.TotalValue), 0))}</td>
+                    <td></td>
                   </tr>
                 </tfoot>
               )}

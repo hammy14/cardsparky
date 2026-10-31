@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { API } from '../../config/api'
+import { useAuth } from '../../context/AuthContext'
 
 const BADGE_STYLES = {
   'New':        { background: 'rgba(2,113,235,0.15)',  color: '#0271eb' },
@@ -111,7 +112,60 @@ function BucketTable({ title, rows }) {
   )
 }
 
+// Consolidated completion tracker for the Set Finder / TCDB checkbox flags.
+function ProgressChart({ progress }) {
+  const [collapsed, setCollapsed] = useState(false)
+  if (!progress) return null
+  const total = Number(progress.total) || 0
+  const rows = [
+    { key: 'mb',          label: 'MFG / Brand (MB✓)',   done: Number(progress.mb) },
+    { key: 'ct',          label: 'Card Type (CT✓)',      done: Number(progress.ct) },
+    { key: 'st',          label: 'Set Type (ST✓)',       done: Number(progress.st) },
+    { key: 'price',       label: 'Price Info',           done: Number(progress.price) },
+    { key: 'passed',      label: 'Pass / Fail (passed)', done: Number(progress.passed) },
+    { key: 'list',        label: 'Card List',            done: Number(progress.list) },
+    { key: 'tcdb',        label: 'TCDB',                 done: Number(progress.tcdb) },
+    { key: 'releasedate', label: 'Release Date',         done: Number(progress.releasedate) },
+  ]
+  return (
+    <div className="opp-section" style={{ marginBottom: '1.5rem' }}>
+      <div className="opp-header" style={{ cursor: 'pointer' }} onClick={() => setCollapsed(c => !c)}>
+        <h3>✅ Checkbox Progress <span style={{ fontSize: '0.8rem', fontWeight: 400, color: 'var(--text-muted)' }}>· {fnum(total)} sets</span></h3>
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{collapsed ? '▶ Show' : '▼ Hide'}</span>
+      </div>
+      {!collapsed && (
+        <div className="opp-table-wrap">
+          <table className="opp-table">
+            <thead className="sticky-header">
+              <tr>
+                <th style={{ textAlign: 'left' }}>Field</th>
+                <th style={{ textAlign: 'right' }}>Done</th>
+                <th style={{ textAlign: 'right' }}>Remaining</th>
+                <th style={{ minWidth: 160 }}>Progress</th>
+                <th style={{ textAlign: 'right' }}>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.key}>
+                  <td style={{ fontWeight: 500 }}>{r.label}</td>
+                  <td style={{ textAlign: 'right' }}>{fnum(r.done)}</td>
+                  <td style={{ textAlign: 'right', color: (total - r.done) > 0 ? 'var(--orange)' : 'var(--text-muted)' }}>{fnum(total - r.done)}</td>
+                  <td><ProgressBar value={r.done} max={total} /></td>
+                  <td style={{ textAlign: 'right', fontWeight: 500 }}>{fnum(total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function CategoryTable({ rows, totals }) {
+  const { currentUser } = useAuth()
+  const isAdmin = currentUser?.role === 'admin'
   const [collapsed, setCollapsed] = useState(false)
   const { sorted, sort, toggle } = useSortable(rows ?? [])
 
@@ -133,7 +187,7 @@ function CategoryTable({ rows, totals }) {
                 <SortTh col="TotalSets"  label="Total Sets"  sort={sort} toggle={toggle} />
                 <SortTh col="CardList"   label="Card List"   sort={sort} toggle={toggle} />
                 <SortTh col="TotalCards" label="Total Cards" sort={sort} toggle={toggle} />
-                <SortTh col="TotalValue" label="Total Value" sort={sort} toggle={toggle} />
+                {isAdmin && <SortTh col="TotalValue" label="Total Value" sort={sort} toggle={toggle} />}
                 <SortTh col="NoValue"    label="No Value"    sort={sort} toggle={toggle} />
               </tr>
             </thead>
@@ -147,7 +201,7 @@ function CategoryTable({ rows, totals }) {
                     <td style={{ textAlign: 'right' }}>{fnum(r.TotalSets)}</td>
                     <td style={{ textAlign: 'right' }}>{fnum(r.CardList)}</td>
                     <td style={{ textAlign: 'right' }}>{fnum(r.TotalCards)}</td>
-                    <td style={{ textAlign: 'right', color: highValue ? 'var(--green)' : 'var(--text)', fontWeight: highValue ? 600 : 400 }}>{fcur(r.TotalValue)}</td>
+                    {isAdmin && <td style={{ textAlign: 'right', color: highValue ? 'var(--green)' : 'var(--text)', fontWeight: highValue ? 600 : 400 }}>{fcur(r.TotalValue)}</td>}
                     <td style={{ textAlign: 'right', color: Number(r.NoValue) > 0 ? 'var(--orange)' : 'var(--text)' }}>{fnum(r.NoValue)}</td>
                   </tr>
                 )
@@ -160,7 +214,7 @@ function CategoryTable({ rows, totals }) {
                 <td style={{ textAlign: 'right' }}>{fnum(totals.TotalSets)}</td>
                 <td style={{ textAlign: 'right' }}>{fnum(totals.CardList)}</td>
                 <td style={{ textAlign: 'right' }}>{fnum(totals.TotalCards)}</td>
-                <td style={{ textAlign: 'right' }}>{fcur(totals.TotalValue)}</td>
+                {isAdmin && <td style={{ textAlign: 'right' }}>{fcur(totals.TotalValue)}</td>}
                 <td style={{ textAlign: 'right' }}>{fnum(totals.NoValue)}</td>
               </tr>
             </tfoot>
@@ -172,6 +226,8 @@ function CategoryTable({ rows, totals }) {
 }
 
 export default function Summary({ sport }) {
+  const { currentUser } = useAuth()
+  const isAdmin = currentUser?.role === 'admin'
   const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState(null)
@@ -208,25 +264,30 @@ export default function Summary({ sport }) {
   const allSets   = data.bySetType.reduce((a, r) => a + Number(r.total), 0)
   const allPI1    = data.bySetType.reduce((a, r) => a + Number(r.pi1), 0)
 
-  const kpis = [
+  // KPI cards - show different data based on role (Task 1650, 1651)
+  const kpis = isAdmin ? [
     { label: 'Total Sets',   value: fnum(catTotals.TotalSets),  accent: 'var(--blue)' },
     { label: 'Total Cards',  value: fnum(catTotals.TotalCards), accent: 'var(--purple)' },
     { label: 'Total Value',  value: fcur(catTotals.TotalValue), accent: 'var(--green)' },
     { label: 'No Value',     value: fnum(catTotals.NoValue),    accent: 'var(--orange)' },
     { label: 'Price Info %', value: pct(allPI1, allSets),       accent: 'var(--yellow)' },
     { label: 'Card List',    value: fnum(catTotals.CardList),   accent: 'var(--blue)' },
+  ] : [
+    { label: 'Total Sets',   value: fnum(catTotals.TotalSets),  accent: 'var(--blue)' },
+    { label: 'Total Cards',  value: fnum(catTotals.TotalCards), accent: 'var(--purple)' },
+    { label: 'Price Info %', value: pct(allPI1, allSets),       accent: 'var(--yellow)' },
+    { label: 'Card List',    value: fnum(catTotals.CardList),   accent: 'var(--blue)' },
   ]
 
   return (
     <div>
-      {/* Header with refresh */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-        {lastUpdated && (
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            Last updated: {lastUpdated.toLocaleTimeString()}
-          </span>
-        )}
-        <button className="icon-btn" onClick={fetchData} title="Refresh">🔄 Refresh</button>
+      {/* Header with refresh - optimized button size (Task 1648) */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          {lastUpdated && <span>Last updated: {lastUpdated.toLocaleTimeString()}</span>}
+          {!isAdmin && <span style={{ marginLeft: '1rem', color: 'var(--blue)', fontWeight: 500 }}>📊 Standard User View</span>}
+        </div>
+        <button className="icon-btn" onClick={fetchData} title="Refresh" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>🔄 Refresh</button>
       </div>
 
       {/* KPI Cards */}
@@ -241,6 +302,9 @@ export default function Summary({ sport }) {
           </div>
         ))}
       </div>
+
+      {/* Checkbox completion progress */}
+      <ProgressChart progress={data.progress} />
 
       {/* Category Aggregates */}
       <CategoryTable rows={data.categories} totals={catTotals} />

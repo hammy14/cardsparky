@@ -1,0 +1,347 @@
+.roi-calculator {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.guide-header {
+  text-align: center;
+  margin-bottom: var(--sp-8);
+}
+
+.guide-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.guide-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+/* Calculator Container */
+.calculator-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-8);
+}
+
+.input-section,
+.results-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.input-section h2,
+.results-section h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+/* Input Group */
+.input-group {
+  margin-bottom: var(--sp-4);
+}
+
+.input-group label {
+  display: block;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.input-group input {
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 1rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.input-group input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(25, 103, 210, 0.1);
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+.preset-btn {
+  padding: var(--sp-2);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+}
+
+.preset-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Results Grid */
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+}
+
+.result-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.result-item.total {
+  grid-column: 1 / -1;
+  border-bottom: 2px solid var(--border-color);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.value {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 1.1rem;
+}
+
+.sell-section {
+  padding: var(--sp-4);
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--sp-4);
+}
+
+.sell-section .result-item {
+  border-bottom: none;
+  justify-content: space-between;
+}
+
+.profit-section {
+  padding: var(--sp-4);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--sp-4);
+}
+
+.profit-section.positive {
+  background: rgba(76, 175, 80, 0.1);
+  border: 1px solid rgba(76, 175, 80, 0.3);
+}
+
+.profit-section.negative {
+  background: rgba(244, 67, 54, 0.1);
+  border: 1px solid rgba(244, 67, 54, 0.3);
+}
+
+.profit-section .result-item {
+  border-bottom: 1px solid var(--border-color);
+  padding: var(--sp-3);
+}
+
+.profit-section .result-item:last-child {
+  border-bottom: none;
+}
+
+.profit-section.positive .value {
+  color: var(--green);
+}
+
+.profit-section.negative .value {
+  color: #f44336;
+}
+
+/* Button */
+.btn-add-scenario {
+  width: 100%;
+  padding: var(--sp-3);
+  background: var(--blue);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-add-scenario:hover {
+  background: #0056b3;
+  transform: translateY(-2px);
+}
+
+/* Scenarios Section */
+.scenarios-section {
+  margin-bottom: var(--sp-8);
+}
+
+.scenarios-section h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.scenario-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.scenario-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--sp-3);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.scenario-header h3 {
+  font-size: 1.1rem;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.btn-remove {
+  background: transparent;
+  border: none;
+  color: #f44336;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-remove:hover {
+  background: rgba(244, 67, 54, 0.1);
+  border-radius: 50%;
+}
+
+.scenario-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.detail-row .positive {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.detail-row .negative {
+  color: #f44336;
+  font-weight: 600;
+}
+
+/* Tips Section */
+.tips-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.tips-section h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.tips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.tip {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.tip strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-2);
+}
+
+.tip p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .roi-calculator {
+    padding: var(--sp-4);
+  }
+
+  .guide-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .calculator-container {
+    grid-template-columns: 1fr;
+    gap: var(--sp-4);
+  }
+
+  .results-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .presets {
+    grid-template-columns: 1fr;
+  }
+
+  .scenarios-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tips-grid {
+    grid-template-columns: 1fr;
+  }
+}

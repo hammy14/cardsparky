@@ -1,0 +1,373 @@
+.niche-selection-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.page-header {
+  margin-bottom: var(--sp-8);
+  text-align: center;
+}
+
+.page-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.subtitle {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.niche-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--sp-6);
+  overflow: hidden;
+}
+
+.section-header {
+  padding: var(--sp-4);
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: background-color 0.2s;
+}
+
+.section-header:hover {
+  background: var(--bg-hover);
+}
+
+.section-header h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--text-primary);
+}
+
+.toggle-icon {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  transition: transform 0.2s;
+}
+
+.section-content {
+  padding: var(--sp-4);
+}
+
+.section-content p {
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: var(--sp-4);
+}
+
+/* Overview Grid */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.overview-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+  text-align: center;
+}
+
+.overview-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.overview-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Niche Examples Grid */
+.niche-examples-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.niche-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.niche-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.niche-description {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-2);
+}
+
+.niche-details {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.detail-item {
+  font-size: 0.85rem;
+}
+
+.detail-item strong {
+  color: var(--text-primary);
+  display: block;
+  margin-bottom: var(--sp-1);
+}
+
+.detail-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.detail-list li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  padding-left: var(--sp-2);
+  position: relative;
+}
+
+.detail-list li:before {
+  content: '→';
+  position: absolute;
+  left: 0;
+  color: var(--blue);
+}
+
+/* Framework Grid */
+.framework-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.framework-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.framework-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.framework-steps {
+  list-style: decimal;
+  padding-left: var(--sp-4);
+  margin: 0;
+}
+
+.framework-steps li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Analysis Grid */
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.analysis-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.analysis-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.analysis-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.analysis-items li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-left: var(--sp-2);
+  position: relative;
+}
+
+.analysis-items li:before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--blue);
+  font-weight: bold;
+}
+
+.analysis-items li:last-child {
+  border-bottom: none;
+}
+
+/* Profitability Grid */
+.profitability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.profitability-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.profitability-card h4 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.profitability-metric {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.profitability-metric:last-child {
+  border-bottom: none;
+}
+
+.metric-label {
+  font-weight: 500;
+}
+
+.metric-value {
+  color: var(--blue);
+}
+
+/* Strategies Grid */
+.strategies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.strategy-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+}
+
+.strategy-card h3 {
+  color: var(--blue);
+  margin: 0 0 var(--sp-2) 0;
+}
+
+.strategy-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.strategy-list li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-left: var(--sp-2);
+  position: relative;
+}
+
+.strategy-list li:before {
+  content: '•';
+  position: absolute;
+  left: 0;
+  color: var(--blue);
+}
+
+.strategy-list li:last-child {
+  border-bottom: none;
+}
+
+/* Checklist */
+.checklist {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+}
+
+.checklist-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.checklist-item label {
+  margin: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex: 1;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .page-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .overview-grid,
+  .niche-examples-grid,
+  .framework-grid,
+  .analysis-grid,
+  .profitability-grid,
+  .strategies-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .section-header {
+    padding: var(--sp-3);
+  }
+
+  .section-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .profitability-metric {
+    flex-direction: column;
+    gap: var(--sp-1);
+  }
+}

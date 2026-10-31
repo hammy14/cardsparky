@@ -1,0 +1,21 @@
+-- DEPRECATED / DO NOT RUN.
+-- This file was never usable: it targeted a non-existent `CardSets` table and
+-- used `CREATE INDEX IF NOT EXISTS`, which MySQL does not support.
+--
+-- Superseded by scripts/add-research-indices.mjs (Task #2089), which:
+--   * derives the real per-sport tables from src/config/sports.js,
+--   * introspects each table and creates only the missing indices (idempotent),
+--   * uses MariaDB/InnoDB online DDL (ALGORITHM=INPLACE, LOCK=NONE).
+--
+-- Run:
+--   node scripts/add-research-indices.mjs           # dry run (prints plan)
+--   node scripts/add-research-indices.mjs --apply   # create the indices
+--
+-- Indices created per sport set table:
+--   idx_year (Year), idx_passfail (PassFail),
+--   idx_cardtypestatus (CardTypeStatus), idx_settypestatus (SetTypeStatus),
+--   idx_mfgbrandstatus (MFGBrandStatus),
+--   idx_ct_status_name (CardTypeStatus, SetName(100)),
+--   idx_st_status_name (SetTypeStatus, SetName(100)),
+--   idx_mb_status_name (MFGBrandStatus, SetName(100))
+-- (SetName/PriceInfo/CardList were already indexed on every table.)

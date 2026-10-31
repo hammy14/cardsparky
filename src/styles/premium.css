@@ -1,0 +1,417 @@
+.premium-page {
+  padding: var(--sp-6);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.premium-header {
+  margin-bottom: var(--sp-8);
+}
+
+.premium-header h1 {
+  font-size: 2rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.premium-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+.premium-nav {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-6);
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border-color);
+  padding-bottom: var(--sp-4);
+}
+
+.premium-nav-btn {
+  padding: var(--sp-2) var(--sp-4);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--text-muted);
+  border-bottom: 3px solid transparent;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.premium-nav-btn:hover {
+  color: var(--text-primary);
+}
+
+.premium-nav-btn.active {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+.premium-content {
+  background: var(--bg-secondary);
+  border-radius: var(--radius);
+  padding: var(--sp-6);
+}
+
+.premium-section h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.subscription-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.info-card {
+  background: var(--bg-primary);
+  padding: var(--sp-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+}
+
+.info-card label {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: var(--sp-2);
+  font-weight: 600;
+}
+
+.info-card p {
+  font-size: 1.1rem;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.plan-name {
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.status-badge {
+  display: inline-block;
+  background: var(--green);
+  color: white;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.features-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.features-list li {
+  padding: var(--sp-1) 0;
+  color: var(--text-primary);
+}
+
+.billing-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.billing-card {
+  background: var(--bg-primary);
+  padding: var(--sp-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+}
+
+.billing-card h3 {
+  margin-top: 0;
+  color: var(--text-primary);
+}
+
+.billing-card p {
+  margin: var(--sp-1) 0;
+  color: var(--text-muted);
+}
+
+.amount {
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.due-date {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+.payment-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.payment-card {
+  background: var(--bg-primary);
+  padding: var(--sp-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  text-align: center;
+}
+
+.payment-card h3 {
+  margin-top: 0;
+  color: var(--text-primary);
+}
+
+.payment-card p {
+  color: var(--text-muted);
+  margin: var(--sp-2) 0;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.plan-card {
+  background: var(--bg-primary);
+  padding: var(--sp-4);
+  border-radius: var(--radius);
+  border: 2px solid var(--border-color);
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.plan-card:hover {
+  border-color: var(--blue);
+  box-shadow: 0 4px 12px rgba(27, 42, 107, 0.1);
+}
+
+.plan-card.featured {
+  border-color: var(--blue);
+  background: rgba(27, 42, 107, 0.05);
+  transform: scale(1.05);
+}
+
+.plan-card h3 {
+  font-size: 1.3rem;
+  margin: 0 0 var(--sp-2) 0;
+  color: var(--text-primary);
+}
+
+.price {
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: var(--blue);
+  margin: var(--sp-2) 0;
+}
+
+.plan-card ul {
+  list-style: none;
+  padding: 0;
+  margin: var(--sp-4) 0;
+  text-align: left;
+}
+
+.plan-card li {
+  padding: var(--sp-2) 0;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.plan-card li:last-child {
+  border-bottom: none;
+}
+
+.invoices-table {
+  overflow-x: auto;
+}
+
+.invoices-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.invoices-table th {
+  background: var(--bg-primary);
+  padding: var(--sp-3);
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.invoices-table td {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.badge-success {
+  display: inline-block;
+  background: var(--green);
+  color: white;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.upgrade-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.option-card {
+  background: var(--bg-primary);
+  padding: var(--sp-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+}
+
+.option-card h3 {
+  margin-top: 0;
+  color: var(--text-primary);
+}
+
+.option-card p {
+  color: var(--text-muted);
+  margin: var(--sp-2) 0;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-link {
+  padding: var(--sp-2) var(--sp-4);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  display: inline-block;
+  margin-top: var(--sp-2);
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: var(--blue-dark);
+  transform: translateY(-2px);
+}
+
+.btn-secondary {
+  background: var(--gray-200);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover {
+  background: var(--gray-300);
+}
+
+.btn-danger {
+  background: var(--red);
+  color: white;
+}
+
+.btn-danger:hover {
+  background: var(--red-dark);
+}
+
+.btn-link {
+  background: none;
+  color: var(--blue);
+  padding: 0;
+  text-decoration: underline;
+}
+
+.btn-link:hover {
+  color: var(--blue-dark);
+}
+
+@media (max-width: 768px) {
+  .premium-page {
+    padding: var(--sp-4);
+  }
+
+  .premium-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .premium-nav {
+    flex-direction: column;
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .premium-nav-btn {
+    border-bottom: none;
+    border-left: 3px solid transparent;
+    padding-left: var(--sp-3);
+  }
+
+  .premium-nav-btn.active {
+    border-left-color: var(--blue);
+    border-bottom: none;
+  }
+
+  .plan-card.featured {
+    transform: scale(1);
+  }
+
+  .subscription-info,
+  .billing-info,
+  .payment-methods,
+  .plans-grid,
+  .upgrade-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Plans & Upgrades (tiered) ─────────────────────────────────────────────── */
+.premium-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+@media (max-width: 1000px) { .premium-plans-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px)  { .premium-plans-grid { grid-template-columns: 1fr; } }
+
+.premium-plan-card {
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 1.25rem; position: relative;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.premium-plan-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.premium-plan-card.featured { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
+.premium-plan-card.current { border-color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; }
+
+.premium-plan-head h3 { margin: 0; font-size: 1.1rem; font-weight: 800; }
+.premium-plan-price { font-size: 1.6rem; font-weight: 800; margin: 0.35rem 0; color: var(--text); }
+.premium-plan-price span { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.premium-plan-blurb { font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.5rem; min-height: 2.4em; }
+
+.premium-plan-features { list-style: none; padding: 0; margin: 0.5rem 0 1rem; flex: 1; display: flex; flex-direction: column; gap: 0.35rem; }
+.premium-plan-features li { font-size: 0.82rem; color: var(--text); }
+
+.premium-plan-action { margin-top: auto; }
+.premium-plan-action button { width: 100%; padding: 0.55rem; border-radius: var(--radius); font-weight: 700; font-size: 0.85rem; cursor: pointer; border: none; }
+.btn-upgrade { background: var(--blue); color: #fff; }
+.btn-downgrade { background: var(--card); color: var(--text-muted); border: 1px solid var(--border) !important; }
+.btn-current { background: rgba(3,194,82,0.12); color: var(--green); cursor: default; }
+.premium-plan-action button:disabled { opacity: 0.7; cursor: default; }
+
+.premium-note { margin-top: 1.25rem; font-size: 0.78rem; color: var(--text-muted); text-align: center; }

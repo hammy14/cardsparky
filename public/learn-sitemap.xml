@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Learn Hub sitemap. Regenerate with scripts/generate-learn-sitemap.mjs when sections change. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.cardsparky.com/?tab=learn</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=learning-paths</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=track-cardsparky</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=collecting-101</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=beginner-roadmap</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=mistakes-risks</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=niche-selection</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=product-guide</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=grading-hub</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=buying-checklist</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=singles-vs-wax</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=marketplace-guide</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=pricing-tutorial</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=card-show-guide</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=negotiation</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=scam-prevention</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=where-to-sell</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=sell-on-ebay</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=monetization-track</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=flipping-hub</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=roi-calculator</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=timing-guide</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=raw-to-graded</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=selling-strategy</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=profit-case-studies</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=investment-goals</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=taxes</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=photo-guide</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=care-storage</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=research-tools</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=glossary</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=knowledge-base</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=expert-content</loc></url>
+  <url><loc>https://www.cardsparky.com/?tab=learn&amp;section=newsletter</loc></url>
+</urlset>

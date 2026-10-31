@@ -30,21 +30,62 @@ export function SkeletonTable({ rows = 8, cols = 4 }) {
   )
 }
 
-// Animated KPI card — counts up when value changes
-export function AnimatedKpiCard({ label, rawValue, prefix = '', suffix = '', accent, isFloat = false, sparkline }) {
+// Animated KPI card — counts up when value changes.
+// Supports an icon chip, subtitle, signed money formatting, a trend line,
+// an optional sparkline, and click-to-filter behaviour.
+export function AnimatedKpiCard({
+  label, rawValue, prefix = '', suffix = '', accent, isFloat = false,
+  sparkline, icon, subtitle, signed = false, trend, hero = false,
+  onClick, active = false,
+}) {
   const counted = useCountUp(isFloat ? Math.round(rawValue) : rawValue)
-  const display = prefix + (isFloat
-    ? '$' + Number(rawValue).toLocaleString(undefined, { maximumFractionDigits: 0 })
-    : suffix ? `${counted}${suffix}` : counted.toLocaleString())
+
+  let display
+  if (isFloat) {
+    const money = '$' + Math.abs(Number(rawValue)).toLocaleString(undefined, { maximumFractionDigits: 0 })
+    display = signed ? (Number(rawValue) >= 0 ? '+' : '−') + money : (Number(rawValue) < 0 ? '−' + money : money)
+  } else {
+    display = suffix ? `${counted}${suffix}` : counted.toLocaleString()
+  }
+  display = prefix + display
+
+  const clickable = typeof onClick === 'function'
+  const cls = ['kpi-card', hero && 'kpi-card--hero', clickable && 'kpi-card--clickable', active && 'kpi-card--active']
+    .filter(Boolean).join(' ')
+
   return (
-    <div className="kpi-card">
+    <div
+      className={cls}
+      onClick={onClick}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={clickable ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }) : undefined}
+      title={clickable ? `Filter by ${label}` : undefined}
+    >
       <div className="kpi-accent" style={{ background: accent }} />
       <div className="kpi-content" style={{ flex: 1 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <span className="kpi-value">{display}</span>
-          {sparkline && <Sparkline values={sparkline} color={accent} />}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+          {icon && (
+            <span
+              className="kpi-icon"
+              aria-hidden="true"
+              style={{ background: `color-mix(in srgb, ${accent} 16%, transparent)`, color: accent }}
+            >{icon}</span>
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem' }}>
+              <span className="kpi-value">{display}</span>
+              {sparkline && <Sparkline values={sparkline} color={accent} />}
+            </div>
+            <span className="kpi-label">{label}</span>
+            {subtitle && <span className="kpi-subtitle">{subtitle}</span>}
+          </div>
         </div>
-        <span className="kpi-label">{label}</span>
+        {trend && (
+          <span className="kpi-trend" style={{ color: trend.positive ? 'var(--green)' : 'var(--red)' }}>
+            {trend.positive ? '▲' : '▼'} {trend.text}
+          </span>
+        )}
       </div>
     </div>
   )

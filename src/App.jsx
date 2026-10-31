@@ -4,25 +4,49 @@ import MainLayout from './components/MainLayout';
 import CardSparkyLogo from './components/CardSparkyLogo';
 import AnalysisPage from './pages/analysis/AnalysisPage';
 import AllCardSummaryPage from './pages/mycards/AllCardSummary';
+import PurchaseNameSummaryPage from './pages/mycards/PurchaseNameSummary';
+import PlayerSummaryPage from './pages/mycards/PlayerSummary';
 import IndividualCardsPage from './pages/mycards/IndividualCards';
 import AddCardsPage from './pages/mycards/AddCards';
 import ResearchPage from './pages/research/ResearchPage';
-import SettingsPage from './pages/settings/SettingsPage';
+import SetExplorerPage from './pages/research/SetExplorerPage';
 import HomePage from './pages/HomePage';
-import CardCollecting101Page from './pages/CardCollecting101Page';
+import EbayManagementPage from './pages/EbayManagementPage';
+import ShoppingCart from './components/ShoppingCart';
+import CheckoutFlow from './components/CheckoutFlow';
+import ShippingLabelGenerator from './components/ShippingLabelGenerator';
+import AdvancedSearch from './components/AdvancedSearch';
+import Wishlist from './components/Wishlist';
 import LoginPage from './pages/LoginPage';
-import { AuthProvider, useAuth, ALL_TABS } from './context/AuthContext';
+import PremiumPage from './pages/PremiumPage';
+import PortfolioPage from './pages/PortfolioPage';
+import ToolsPage from './pages/ToolsPage';
+import Phase8AdvancedPage from './pages/Phase8AdvancedPage';
+import { LearnHubShell } from './components/LearnHub';
+import CommunityForumPage from './pages/CommunityForumPage';
+import { LiveChatWidget } from './components/LiveChat';
+import { AuthProvider, useAuth, ALL_TABS, getVisibleTabKeys, getNavGroups } from './context/AuthContext';
 
 const MY_CARDS_SUBS = [
-  { key: 'all-summary',      label: 'All Card Summary', component: AllCardSummaryPage },
-  { key: 'add-cards',        label: 'Add Cards',        component: AddCardsPage },
-  { key: 'individual-cards', label: 'Individual Cards', component: IndividualCardsPage },
+  { key: 'all-summary',        label: 'All Card Summary',      component: AllCardSummaryPage },
+  { key: 'purchase-summary',   label: 'Purchase Name',         component: PurchaseNameSummaryPage },
+  { key: 'player-summary',     label: 'Player Summary',        component: PlayerSummaryPage },
+  { key: 'add-cards',          label: 'Add Cards',             component: AddCardsPage },
+  { key: 'individual-cards',   label: 'Individual Cards',      component: IndividualCardsPage },
 ];
+
+
 
 function MyCardsSection() {
   const [activeSub, setActiveSub] = useState('all-summary');
+  const [selectedSport, setSelectedSport] = useState('');
   const ActivePage = MY_CARDS_SUBS.find(s => s.key === activeSub)?.component;
   const activeLabel = MY_CARDS_SUBS.find(s => s.key === activeSub)?.label;
+
+  const handleSelectSport = (sport) => {
+    setSelectedSport(sport);
+    setActiveSub('individual-cards');
+  };
 
   return (
     <>
@@ -33,14 +57,26 @@ function MyCardsSection() {
           </button>
         ))}
       </nav>
-      {ActivePage && <ActivePage />}
+      {activeSub === 'all-summary' && <AllCardSummaryPage onSelectSport={handleSelectSport} />}
+      {activeSub === 'purchase-summary' && <PurchaseNameSummaryPage />}
+      {activeSub === 'player-summary' && <PlayerSummaryPage />}
+      {activeSub === 'add-cards' && <AddCardsPage />}
+      {activeSub === 'individual-cards' && <IndividualCardsPage selectedSport={selectedSport} />}
     </>
   );
 }
 
+function LearnHubSection() {
+  return <LearnHubShell />;
+}
+
 function AppContent() {
-  const { currentUser, logout, roleTabs } = useAuth();
-  const [activeTab, setActiveTab] = useState('home');
+  const { currentUser, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState(() => {
+    // Read tab from URL on initial load
+    const url = new URL(window.location)
+    return url.searchParams.get('tab') || 'home'
+  });
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark');
 
   useEffect(() => {
@@ -48,10 +84,28 @@ function AppContent() {
     localStorage.setItem('theme', dark ? 'dark' : 'light');
   }, [dark]);
 
+  // Update URL when tab changes
+  useEffect(() => {
+    const url = new URL(window.location)
+    if (activeTab === 'home') {
+      url.searchParams.delete('tab')
+    } else {
+      url.searchParams.set('tab', activeTab)
+    }
+    window.history.replaceState({}, '', url.toString())
+  }, [activeTab])
+
+  // Allow any component (e.g. Learn Hub guides) to navigate to a top-level tab
+  useEffect(() => {
+    const handler = e => { if (e.detail) setActiveTab(e.detail) }
+    window.addEventListener('cs-navigate-tab', handler)
+    return () => window.removeEventListener('cs-navigate-tab', handler)
+  }, [])
+
   if (!currentUser) return <LoginPage />;
 
-  const allowedKeys = roleTabs[currentUser.role] ?? roleTabs.guest;
-  const tabs = ALL_TABS.filter(t => allowedKeys.includes(t.key));
+  const allowedKeys = getVisibleTabKeys(currentUser);
+  const navGroups = getNavGroups(currentUser);
 
   if (!allowedKeys.includes(activeTab)) setActiveTab('home');
 
@@ -63,7 +117,7 @@ function AppContent() {
 
   return (
     <MainLayout
-      tabs={tabs}
+      navGroups={navGroups}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       topbarLeft={
@@ -84,12 +138,25 @@ function AppContent() {
       }
       footer={<span>CardSparky · {new Date().getFullYear()}</span>}
     >
-      {activeTab === 'home'     && <div key="home"     className="page-transition"><HomePage onNavigateToSport={() => setActiveTab('research')} onNavigateToTab={setActiveTab} /></div>}
-      {activeTab === 'learn101'  && <div key="learn101" className="page-transition"><CardCollecting101Page /></div>}
+      {activeTab === 'home'     && <div key="home"     className="page-transition"><HomePage onNavigateToSport={() => setActiveTab(currentUser.role === 'admin' ? 'research' : 'setexplorer')} onNavigateToTab={setActiveTab} /></div>}
+      {activeTab === 'learn'     && <div key="learn"    className="page-transition"><LearnHubSection /></div>}
+      {activeTab === 'setexplorer' && <div key="setexplorer" className="page-transition"><SetExplorerPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'research'  && <div key="research"  className="page-transition"><ResearchPage /></div>}
       {activeTab === 'mycards'   && <div key="mycards"   className="page-transition"><MyCardsSection /></div>}
+      {activeTab === 'ebay'      && <div key="ebay"      className="page-transition"><EbayManagementPage /></div>}
       {activeTab === 'data'      && <div key="data"      className="page-transition"><AnalysisPage /></div>}
-      {activeTab === 'settings'  && <div key="settings"  className="page-transition"><SettingsPage /></div>}
+      {activeTab === 'cart'      && <div key="cart"      className="page-transition"><ShoppingCart /></div>}
+      {activeTab === 'checkout'  && <div key="checkout"  className="page-transition"><CheckoutFlow /></div>}
+      {activeTab === 'shipping'  && <div key="shipping"  className="page-transition"><ShippingLabelGenerator /></div>}
+      {activeTab === 'search'    && <div key="search"    className="page-transition"><AdvancedSearch /></div>}
+      {activeTab === 'wishlist'  && <div key="wishlist"  className="page-transition"><Wishlist /></div>}
+      {activeTab === 'premium'   && <div key="premium"   className="page-transition"><PremiumPage /></div>}
+      {activeTab === 'portfolio' && <div key="portfolio" className="page-transition"><PortfolioPage /></div>}
+      {activeTab === 'community' && <div key="community" className="page-transition"><CommunityForumPage /></div>}
+      {activeTab === 'tools'     && <div key="tools"     className="page-transition"><ToolsPage /></div>}
+      {activeTab === 'phase8'    && <div key="phase8"    className="page-transition"><Phase8AdvancedPage /></div>}
+
+      <LiveChatWidget />
     </MainLayout>
   );
 }

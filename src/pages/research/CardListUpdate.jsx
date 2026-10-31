@@ -77,10 +77,11 @@ export default function CardListUpdate({ sport }) {
   useEffect(() => { fetchData() }, [fetchData])
 
   async function saveField(id, column, value) {
-    const res = await fetch(`${API.BASE}/api/${sport.db}/cardlist/${sport.table}/${id}`, {
+    // Consolidated onto the shared batch endpoint (#2080).
+    const res = await fetch(`${API.BASE}/api/${sport.db}/research/${sport.table}/batch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ column, value })
+      body: JSON.stringify({ updates: [{ id, column, value }], endpoint: 'cardlist' })
     })
     const data = await res.json()
     if (!res.ok) throw new Error(data.error)

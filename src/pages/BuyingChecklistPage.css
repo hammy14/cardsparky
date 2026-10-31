@@ -1,0 +1,544 @@
+.buying-checklist {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.checklist-header {
+  text-align: center;
+  margin-bottom: var(--sp-8);
+}
+
+.checklist-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.checklist-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+/* Progress Bar */
+.progress-bar {
+  height: 8px;
+  background: var(--border-color);
+  border-radius: 4px;
+  margin-bottom: var(--sp-6);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--green));
+  transition: width 0.3s ease;
+}
+
+/* Step Indicator */
+.step-indicator {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-6);
+  padding: var(--sp-4);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+}
+
+.step-number {
+  font-weight: 600;
+  color: var(--blue);
+  font-size: 1.1rem;
+}
+
+.step-title {
+  font-size: 1.2rem;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+/* Step Container */
+.step-container {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+  margin-bottom: var(--sp-6);
+  min-height: 400px;
+}
+
+.step-content h3 {
+  font-size: 1.5rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+/* Sports Grid */
+.sports-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-4);
+}
+
+.sport-card {
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: center;
+}
+
+.sport-card:hover {
+  border-color: var(--blue);
+  transform: translateY(-4px);
+}
+
+.sport-card.selected {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+.sport-icon {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+}
+
+.sport-card h4 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: inherit;
+}
+
+.sport-card p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sport-card.selected p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Lanes Grid */
+.lanes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-4);
+}
+
+.lane-card {
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: left;
+}
+
+.lane-card:hover {
+  border-color: var(--blue);
+  transform: translateX(4px);
+}
+
+.lane-card.selected {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+.lane-card h4 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: inherit;
+}
+
+.lane-card p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.lane-card.selected p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Budget Grid */
+.budget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--sp-4);
+}
+
+.budget-card {
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: center;
+}
+
+.budget-card:hover {
+  border-color: var(--blue);
+}
+
+.budget-card.selected {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+.budget-card h4 {
+  font-size: 1.2rem;
+  margin-bottom: var(--sp-2);
+  color: inherit;
+  font-weight: 600;
+}
+
+.budget-card p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.budget-card.selected p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.custom-budget {
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+}
+
+.custom-budget label {
+  display: block;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.custom-budget input {
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+}
+
+/* Collect vs Invest Grid */
+.collect-vs-invest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-4);
+}
+
+.option-card {
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: center;
+}
+
+.option-card:hover {
+  border-color: var(--blue);
+  transform: translateY(-4px);
+}
+
+.option-card.selected {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+.option-icon {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+}
+
+.option-card h4 {
+  font-size: 1.2rem;
+  margin-bottom: var(--sp-2);
+  color: inherit;
+}
+
+.option-card p {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  margin-bottom: var(--sp-3);
+}
+
+.option-card.selected p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.option-focus {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border-color);
+}
+
+.option-card.selected .option-focus {
+  border-top-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Goals Grid */
+.goals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-3);
+}
+
+.goal-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.goal-checkbox:hover {
+  border-color: var(--blue);
+  background: var(--bg-secondary);
+}
+
+.goal-checkbox input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  cursor: pointer;
+  accent-color: var(--blue);
+  flex-shrink: 0;
+}
+
+.checkbox-content {
+  text-align: left;
+}
+
+.checkbox-content strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-1);
+}
+
+.checkbox-content p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* Step Navigation */
+.step-navigation {
+  display: flex;
+  gap: var(--sp-4);
+  justify-content: center;
+}
+
+.btn-primary,
+.btn-secondary {
+  padding: var(--sp-3) var(--sp-6);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #0056b3;
+  transform: translateY(-2px);
+}
+
+.btn-secondary {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Summary Container */
+.summary-container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.summary-container h1 {
+  font-size: 2.5rem;
+  text-align: center;
+  margin-bottom: var(--sp-6);
+  color: var(--text-primary);
+}
+
+.summary-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.summary-section {
+  margin-bottom: var(--sp-6);
+  padding-bottom: var(--sp-6);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.summary-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.summary-section h3 {
+  font-size: 1.3rem;
+  margin-bottom: var(--sp-3);
+  color: var(--text-primary);
+}
+
+.summary-item {
+  padding: var(--sp-2) 0;
+  color: var(--text-secondary);
+}
+
+.summary-item strong {
+  color: var(--text-primary);
+  display: inline-block;
+  min-width: 150px;
+}
+
+.summary-section ul,
+.summary-section ol {
+  list-style-position: inside;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.summary-section li {
+  margin-bottom: var(--sp-2);
+}
+
+.checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-3);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.checklist-item:hover {
+  background: var(--bg-tertiary);
+}
+
+.checklist-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+
+.checklist-item span {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.checklist-item input[type="checkbox"]:checked + span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.summary-actions {
+  display: flex;
+  gap: var(--sp-4);
+  justify-content: center;
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-6);
+  border-top: 1px solid var(--border-color);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .buying-checklist {
+    padding: var(--sp-4);
+  }
+
+  .checklist-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .sports-grid {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+  .lanes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  .collect-vs-invest-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .goals-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .step-navigation {
+    flex-direction: column;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 100%;
+  }
+
+  .summary-actions {
+    flex-direction: column;
+  }
+
+  .summary-actions button {
+    width: 100%;
+  }
+
+  .checklist {
+    grid-template-columns: 1fr;
+  }
+}

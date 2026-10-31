@@ -1,0 +1,218 @@
+import { useState, useEffect, useCallback } from 'react'
+import { API } from '../../config/api'
+
+const money = v => (v == null || v === '' ? '—' : `$${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+const fmtDate = v => (v ? new Date(v).toLocaleDateString() : '—')
+
+function Kpi({ label, value, color }) {
+  return (
+    <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.75rem', borderLeft: `3px solid ${color}` }}>
+      <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '0.25rem' }}>{label}</div>
+      <div style={{ fontSize: '1.1rem', fontWeight: 800, color }}>{value}</div>
+    </div>
+  )
+}
+
+export default function SetCards({ sport }) {
+  const [sets, setSets]         = useState([])
+  const [setId, setSetId]       = useState('')
+  const [setHdr, setSetHdr]     = useState(null)
+  const [rows, setRows]         = useState([])
+  const [kpi, setKpi]           = useState(null)
+  const [total, setTotal]       = useState(0)
+  const [page, setPage]         = useState(1)
+  const [perpage, setPerpage]   = useState(50)
+  const [search, setSearch]     = useState('')
+  const [applied, setApplied]   = useState('')
+  const [loading, setLoading]   = useState(true)
+  const [error, setError]       = useState(null)
+  const [missing, setMissing]   = useState(false)
+
+  const totalpages = Math.ceil(total / perpage)
+
+  // Load the pick-list of sets that have catalog cards
+  const loadSets = useCallback(() => {
+    setLoading(true); setError(null)
+    fetch(`${API.BASE}/api/${sport.db}/setcards/${sport.table}`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) throw new Error(d.error)
+        if (d.catalogMissing) { setMissing(true); setSets([]); setLoading(false); return }
+        setMissing(false); setSets(d.sets || []); setLoading(false)
+      })
+      .catch(e => { setError(e.message); setLoading(false) })
+  }, [sport.db, sport.table])
+
+  // reset when sport changes
+  useEffect(() => { setSetId(''); setRows([]); setSetHdr(null); setKpi(null); loadSets() }, [loadSets])
+
+  // Load cards for the selected set
+  const loadCards = useCallback(() => {
+    if (!setId) return
+    setLoading(true); setError(null)
+    const params = new URLSearchParams({ set_id: setId, search: applied, page, perpage })
+    fetch(`${API.BASE}/api/${sport.db}/setcards/${sport.table}?${params}`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) throw new Error(d.error)
+        setRows(d.rows || []); setKpi(d.kpi); setSetHdr(d.set); setTotal(d.total || 0); setLoading(false)
+      })
+      .catch(e => { setError(e.message); setLoading(false) })
+  }, [sport.db, sport.table, setId, applied, page, perpage])
+
+  useEffect(() => { if (setId) loadCards() }, [loadCards, setId])
+
+  if (error) return <div className="opp-error">⚠️ {error}</div>
+
+  if (missing) {
+    return (
+      <div className="opp-empty" style={{ padding: '2rem', textAlign: 'center' }}>
+        📭 No cards catalog exists for {sport.label} yet.<br />
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          Run the cards-per-set import for this sport to populate the catalog.
+        </span>
+      </div>
+    )
+  }
+
+  // ── Set picker view ───────────────────────────────────────────────────────
+  if (!setId) {
+    return (
+      <div>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1rem' }}>
+          Sets with a populated cards catalog. Select one to browse its cards and prices.
+        </p>
+        {loading ? <div className="opp-loading">⏳ Loading…</div> : (
+          <div className="opp-section">
+            <div className="opp-table-wrap">
+              <table className="opp-table">
+                <thead className="sticky-header">
+                  <tr>
+                    <th style={{ minWidth: 240 }}>Set</th>
+                    <th style={{ width: 80 }}>Year</th>
+                    <th style={{ width: 100, textAlign: 'right' }}>Cards</th>
+                    <th style={{ width: 130, textAlign: 'right' }}>Total Loose</th>
+                    <th style={{ width: 90 }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sets.length === 0 && <tr><td colSpan={5} className="opp-empty">No populated sets yet.</td></tr>}
+                  {sets.map(s => (
+                    <tr key={s.id}>
+                      <td style={{ fontWeight: 500 }}>{s.SetName || `Set #${s.id}`}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>{s.Year || '—'}</td>
+                      <td style={{ textAlign: 'right' }}>{Number(s.cardCount).toLocaleString()}</td>
+                      <td style={{ textAlign: 'right' }}>{money(s.totalLoose)}</td>
+                      <td style={{ textAlign: 'center' }}>
+                        <button className="btn-save" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} onClick={() => { setPage(1); setSearch(''); setApplied(''); setSetId(String(s.id)) }}>
+                          Open
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // ── Cards-in-set view ───────────────────────────────────────────────────────
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+        <button className="btn-cancel" style={{ fontSize: '0.8rem' }} onClick={() => { setSetId(''); loadSets() }}>← All Sets</button>
+        <h3 style={{ margin: 0, fontSize: '1rem' }}>
+          {setHdr ? `${setHdr.SetName} ${setHdr.Year ? `(${setHdr.Year})` : ''}` : `Set #${setId}`}
+        </h3>
+      </div>
+
+      {kpi && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <Kpi label="🃏 Cards" value={Number(kpi.totalCards || 0).toLocaleString()} color="var(--blue)" />
+          <Kpi label="💲 With Price" value={Number(kpi.withPrice || 0).toLocaleString()} color="var(--green)" />
+          <Kpi label="⭐ Rookies" value={Number(kpi.rookies || 0).toLocaleString()} color="var(--purple)" />
+          <Kpi label="Σ Total Loose" value={money(kpi.sumLoose)} color="var(--orange)" />
+          <Kpi label="⌀ Avg Loose" value={money(kpi.avgLoose)} color="var(--blue)" />
+          <Kpi label="⤒ Top Loose" value={money(kpi.maxLoose)} color="var(--green)" />
+        </div>
+      )}
+
+      <div className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
+        <div style={{ flex: 2, minWidth: 200 }}>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Search Player / Number</label>
+          <input className="opp-search" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && (setApplied(search), setPage(1))} />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Per Page</label>
+          <select className="opp-filter" value={perpage} onChange={e => { setPerpage(Number(e.target.value)); setPage(1) }}>
+            {[25, 50, 100, 200].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
+          <button className="btn-save" onClick={() => { setApplied(search); setPage(1) }}>Apply</button>
+          <button className="btn-cancel" onClick={() => { setSearch(''); setApplied(''); setPage(1) }}>Clear</button>
+        </div>
+      </div>
+
+      <div className="opp-section">
+        <div className="opp-table-wrap" style={{ maxHeight: '70vh' }}>
+          {loading ? <div className="opp-loading">⏳ Loading…</div> : (
+            <table className="opp-table">
+              <thead className="sticky-header">
+                <tr>
+                  <th style={{ width: 60 }}>#</th>
+                  <th style={{ minWidth: 180 }}>Player</th>
+                  <th style={{ width: 50, textAlign: 'center' }}>RC</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>Ungraded</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>Grade 7</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>Grade 8</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>Grade 9</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>PSA 10</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>Buy Ung.</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>Sell Ung.</th>
+                  <th style={{ width: 70, textAlign: 'right' }}>Vol</th>
+                  <th style={{ width: 110 }}>SCP ID</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 && <tr><td colSpan={12} className="opp-empty">No cards match.</td></tr>}
+                {rows.map(c => (
+                  <tr key={c.id}>
+                    <td style={{ color: 'var(--text-muted)' }}>{c.Number || '—'}</td>
+                    <td style={{ fontWeight: 500 }}>
+                      {c.Name || '—'}
+                      {c.CardType && c.CardType !== 'Base' ? <span className="badge" style={{ marginLeft: 6, fontSize: '0.6rem' }}>{c.CardType}</span> : null}
+                    </td>
+                    <td style={{ textAlign: 'center' }}>{Number(c.RookieCard) === 1 ? '⭐' : ''}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.loose_price)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.grade7_price)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.grade8_price)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.grade9_price)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.psa10_price)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_buy)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_sell)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.sales_volume ?? '—'}</td>
+                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.sportscardspro_id || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {totalpages > 1 && (
+          <div className="opp-pagination">
+            <button disabled={page === 1} onClick={() => setPage(1)}>First</button>
+            <button disabled={page === 1} onClick={() => setPage(p => p - 1)}>Prev</button>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Page {page} of {totalpages}</span>
+            <button disabled={page === totalpages} onClick={() => setPage(p => p + 1)}>Next</button>
+            <button disabled={page === totalpages} onClick={() => setPage(totalpages)}>Last</button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

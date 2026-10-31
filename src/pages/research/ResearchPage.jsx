@@ -21,14 +21,7 @@ export default function ResearchPage() {
           { label: 'Research', onClick: () => setSelectedSport(null) },
           { label: sport.label },
         ]} />
-        <PageHeader
-          title={`${sport.icon} ${sport.label}`}
-          subtitle={sport.db}
-          action={
-            <button className="btn-save" onClick={() => setSelectedSport(null)}>← Back to Research</button>
-          }
-        />
-        <SportPage sport={sport} />
+        <SportPage sport={sport} onBack={() => setSelectedSport(null)} />
       </div>
     )
   }

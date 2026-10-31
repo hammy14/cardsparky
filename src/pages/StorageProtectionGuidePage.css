@@ -1,0 +1,400 @@
+.storage-protection-guide {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-6);
+}
+
+.guide-header {
+  text-align: center;
+  margin-bottom: var(--sp-8);
+}
+
+.guide-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.guide-header p {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+/* Best Practices Section */
+.best-practices-section {
+  margin-bottom: var(--sp-8);
+}
+
+.best-practices-section h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.practices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.practice-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.practice-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  border-color: var(--blue);
+}
+
+.practice-icon {
+  font-size: 2.5rem;
+  margin-bottom: var(--sp-2);
+}
+
+.practice-card h3 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.practice-card p {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Storage Categories */
+.storage-categories {
+  margin-bottom: var(--sp-8);
+}
+
+.storage-categories h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.category-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.category-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--text-muted);
+  transition: all 0.3s ease;
+}
+
+.category-tab:hover {
+  color: var(--text-primary);
+}
+
+.category-tab.active {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+.tab-icon {
+  font-size: 1.3rem;
+}
+
+.tab-label {
+  font-weight: 500;
+}
+
+.category-content {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.category-content h3 {
+  font-size: 1.5rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.storage-item {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.storage-item h4 {
+  font-size: 1.2rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.storage-item .description {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  margin-bottom: var(--sp-3);
+  font-style: italic;
+}
+
+.storage-item .pros,
+.storage-item .cons {
+  margin-bottom: var(--sp-3);
+}
+
+.storage-item .pros strong {
+  color: var(--green);
+}
+
+.storage-item .cons strong {
+  color: var(--orange);
+}
+
+.storage-item ul {
+  list-style: none;
+  padding-left: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.storage-item li {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.storage-item li:before {
+  content: "• ";
+  margin-right: var(--sp-2);
+}
+
+.storage-item .best-for,
+.storage-item .cost,
+.storage-item .ideal,
+.storage-item .recommendation {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-top: var(--sp-2);
+}
+
+.storage-item .best-for strong,
+.storage-item .cost strong,
+.storage-item .ideal strong,
+.storage-item .recommendation strong {
+  color: var(--text-primary);
+}
+
+/* Cost Comparison Section */
+.cost-comparison-section {
+  margin-bottom: var(--sp-8);
+}
+
+.cost-comparison-section h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.comparison-table {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.table-header {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr;
+  background: var(--blue);
+  color: white;
+  padding: var(--sp-4);
+  font-weight: 600;
+  gap: var(--sp-4);
+}
+
+.table-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr;
+  padding: var(--sp-4);
+  border-bottom: 1px solid var(--border-color);
+  gap: var(--sp-4);
+  align-items: center;
+}
+
+.table-row:last-child {
+  border-bottom: none;
+}
+
+.table-row:nth-child(even) {
+  background: var(--bg-primary);
+}
+
+.col-method {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.col-cost {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.col-best {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+/* Shipping Tips Section */
+.shipping-tips-section {
+  margin-bottom: var(--sp-8);
+}
+
+.shipping-tips-section h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.tips-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+}
+
+.tip {
+  background: var(--bg-secondary);
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.tip h4 {
+  font-size: 1.1rem;
+  margin-bottom: var(--sp-2);
+  color: var(--text-primary);
+}
+
+.tip p {
+  color: var(--text-secondary);
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+/* Storage Checklist */
+.storage-checklist {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--sp-6);
+}
+
+.storage-checklist h2 {
+  font-size: 1.8rem;
+  margin-bottom: var(--sp-4);
+  color: var(--text-primary);
+}
+
+.checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-3);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.checklist-item:hover {
+  background: var(--bg-tertiary);
+}
+
+.checklist-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+
+.checklist-item span {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.checklist-item input[type="checkbox"]:checked + span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .storage-protection-guide {
+    padding: var(--sp-4);
+  }
+
+  .guide-header h1 {
+    font-size: 1.8rem;
+  }
+
+  .practices-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .items-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .table-header,
+  .table-row {
+    grid-template-columns: 1fr;
+  }
+
+  .category-tabs {
+    flex-direction: column;
+  }
+
+  .category-tab {
+    justify-content: flex-start;
+    border-bottom: none;
+    border-left: 3px solid transparent;
+  }
+
+  .category-tab.active {
+    border-bottom: none;
+    border-left-color: var(--blue);
+  }
+
+  .tips-list {
+    grid-template-columns: 1fr;
+  }
+
+  .checklist {
+    grid-template-columns: 1fr;
+  }
+}

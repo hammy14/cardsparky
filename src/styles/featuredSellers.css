@@ -1,0 +1,310 @@
+/* Featured Sellers Styles */
+
+.featured-sellers {
+  padding: 20px;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.header h2 {
+  margin: 0 0 10px 0;
+  font-size: 28px;
+}
+
+.header p {
+  color: #666;
+  margin: 0;
+}
+
+.current-status {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.status-badge {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+
+.tier-badge {
+  background: rgba(255, 255, 255, 0.3);
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: bold;
+}
+
+.status-text {
+  font-size: 18px;
+}
+
+.status-details p {
+  margin: 5px 0;
+  font-size: 14px;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  border-bottom: 2px solid #eee;
+  margin-bottom: 30px;
+}
+
+.tab {
+  padding: 12px 20px;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-weight: 500;
+  color: #666;
+}
+
+.tab.active {
+  color: #007bff;
+  border-bottom-color: #007bff;
+}
+
+.tab-content {
+  background: white;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.tier-card {
+  background: white;
+  border: 2px solid #eee;
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.3s;
+}
+
+.tier-card:hover {
+  border-color: #007bff;
+  box-shadow: 0 4px 12px rgba(0, 123, 255, 0.15);
+}
+
+.tier-card.current {
+  border-color: #28a745;
+  background: #f8fff9;
+}
+
+.tier-header h3 {
+  margin: 0 0 10px 0;
+  font-size: 20px;
+}
+
+.tier-level {
+  display: inline-block;
+  background: #f0f0f0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #666;
+}
+
+.tier-price {
+  margin: 15px 0;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.tier-price .monthly {
+  display: block;
+  font-size: 20px;
+}
+
+.tier-price .annual {
+  display: block;
+  font-size: 14px;
+  color: #666;
+  margin-top: 5px;
+}
+
+.tier-description {
+  color: #666;
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+
+.tier-requirements,
+.tier-features {
+  margin-bottom: 15px;
+}
+
+.tier-requirements h4,
+.tier-features h4 {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+}
+
+.tier-requirements ul,
+.tier-features ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tier-requirements li,
+.tier-features li {
+  padding: 5px 0;
+  font-size: 13px;
+  color: #666;
+}
+
+.tier-action {
+  margin-top: auto;
+}
+
+.btn-apply {
+  width: 100%;
+  padding: 12px;
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.btn-apply:hover {
+  background: #0056b3;
+}
+
+.btn-current {
+  width: 100%;
+  padding: 12px;
+  background: #28a745;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: not-allowed;
+  font-weight: 500;
+}
+
+.requirements-list {
+  display: grid;
+  gap: 15px;
+}
+
+.requirement-item {
+  display: flex;
+  gap: 15px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #ddd;
+}
+
+.requirement-item.met {
+  border-left-color: #28a745;
+  background: #f0fff4;
+}
+
+.requirement-item.unmet {
+  border-left-color: #dc3545;
+  background: #fff5f5;
+}
+
+.requirement-check {
+  font-size: 24px;
+  font-weight: bold;
+  width: 40px;
+  text-align: center;
+}
+
+.requirement-item.met .requirement-check {
+  color: #28a745;
+}
+
+.requirement-item.unmet .requirement-check {
+  color: #dc3545;
+}
+
+.requirement-name {
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.requirement-detail {
+  font-size: 12px;
+  color: #666;
+  margin-top: 5px;
+}
+
+.benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+}
+
+.benefit-card {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.benefit-icon {
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+.benefit-card h4 {
+  margin: 10px 0 5px 0;
+}
+
+.benefit-card p {
+  font-size: 14px;
+  color: #666;
+  margin: 0;
+}
+
+.faq-section {
+  background: white;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 20px;
+  margin-top: 30px;
+}
+
+.faq-items {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.faq-item h4 {
+  margin: 0 0 10px 0;
+  color: #007bff;
+}
+
+.faq-item p {
+  margin: 0;
+  color: #666;
+  font-size: 14px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #666;
+}
