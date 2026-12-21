@@ -78,13 +78,13 @@ export default function SetEditor({ sport }) {
   function closeEditor() { setEditingId(null); setForm(null) }
   function setField(col, value) { setForm(f => ({ ...f, [col]: value })) }
 
-  const isDone = (row, col) => (row?.[col] || '') === 'Completed'
+  const isDone = (row, col) => Number(row?.[col]) === 1 // tinyint 1/0 (#2088)
 
   async function save(row, markAllDone = false) {
     if (!form) return
     setSaving(true)
     const next = { ...form }
-    if (markAllDone) STATUS_COLS.forEach(c => { next[c] = 'Completed' })
+    if (markAllDone) STATUS_COLS.forEach(c => { next[c] = 1 })
 
     const editableCols = [...ASPECTS.flatMap(a => a.fields.map(f => f.col)), ...STATUS_COLS]
     const updates = editableCols
@@ -104,7 +104,7 @@ export default function SetEditor({ sport }) {
 
       setRows(r => r.map(x => x.id === row.id ? { ...x, ...next } : x))
 
-      const fullyDone = STATUS_COLS.every(c => (next[c] || '') === 'Completed')
+      const fullyDone = STATUS_COLS.every(c => Number(next[c]) === 1)
       if (applied.fstatus === 'new' && fullyDone) {
         setFadingOut(s => new Set([...s, row.id]))
         setTimeout(() => {
@@ -221,8 +221,8 @@ export default function SetEditor({ sport }) {
                                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0.7rem', background: 'var(--gray-50)', borderBottom: '1px solid var(--border)' }}>
                                     <span style={{ fontWeight: 700, fontSize: '0.78rem' }}>{aspect.label}</span>
                                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', cursor: 'pointer' }}>
-                                      <input type="checkbox" checked={(form[aspect.statusCol] || '') === 'Completed'}
-                                        onChange={e => setField(aspect.statusCol, e.target.checked ? 'Completed' : 'New')}
+                                      <input type="checkbox" checked={Number(form[aspect.statusCol]) === 1}
+                                        onChange={e => setField(aspect.statusCol, e.target.checked ? 1 : 0)}
                                         style={{ width: 14, height: 14, minWidth: 14, minHeight: 14, margin: 0, accentColor: 'var(--blue)', cursor: 'pointer' }} />
                                       Done
                                     </label>

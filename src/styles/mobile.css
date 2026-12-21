@@ -690,3 +690,53 @@ p {
     font-size: 12pt;
   }
 }
+
+/* ── Individual Cards: responsive card layout on phones (#2065) ──────────────
+   Below 768px the wide inline-edit grid becomes a stack of cards, one per row,
+   with each cell labeled by its column. Uses !important to override the inline
+   sticky/width styles the grid sets for the desktop table. Desktop (>=768px)
+   is untouched. */
+@media (max-width: 768px) {
+  .indcards-table thead { display: none; }
+  .indcards-table,
+  .indcards-table tbody,
+  .indcards-table tr,
+  .indcards-table td {
+    display: block !important;
+    width: 100% !important;
+  }
+  .indcards-table tr {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.6rem;
+    padding: 0.35rem 0.6rem;
+    background: var(--card);
+  }
+  .indcards-table td {
+    position: static !important;
+    left: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    text-align: left !important;
+    border: none !important;
+    padding: 0.25rem 0 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    overflow: visible !important;
+  }
+  .indcards-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 42%;
+    font-weight: 600;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+  /* Action buttons + image cells have no label; let them span the row. */
+  .indcards-table td[data-col="Actions"],
+  .indcards-table td[data-col="Image"] { justify-content: flex-start; }
+  /* Editable inputs/selects fill the value side of each labeled row. */
+  .indcards-table td[data-label] input,
+  .indcards-table td[data-label] select { flex: 1 1 auto; min-width: 0; }
+}

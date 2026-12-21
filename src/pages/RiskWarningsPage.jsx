@@ -1,8 +1,41 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import './RiskWarningsPage.css';
+import { navigateToSection } from '../components/LearnHub/learnRegistry';
+
+const SAFETY_ITEMS = [
+  'Check eBay sold listings for comps',
+  'Verify seller feedback (99%+ required)',
+  'Review photos carefully',
+  'Check card condition against comps',
+  'Calculate total cost (price + shipping + fees)',
+  'Verify authenticity',
+  'Check return policy',
+  'Sleep on big purchases',
+  'Use buyer protection (PayPal, eBay)',
+  'Track purchase for records',
+];
+
+const RELATED = [
+  { key: 'scam-prevention', label: '🛡️ Scam Prevention' },
+  { key: 'pricing-tutorial', label: '💲 How to Price a Card' },
+  { key: 'timing-guide', label: '⏱️ Timing the Market' },
+  { key: 'raw-to-graded', label: '🏅 Raw-to-Graded Strategy' },
+  { key: 'taxes', label: '🧾 Taxes & Recordkeeping' },
+];
+
+const SAFETY_KEY = 'cs_risk_safety_checklist';
 
 export default function RiskWarningsPage() {
   const [expandedRisk, setExpandedRisk] = useState(0);
+  const [checked, setChecked] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(SAFETY_KEY)) || {}; } catch { return {}; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem(SAFETY_KEY, JSON.stringify(checked)); } catch { /* ignore */ }
+  }, [checked]);
+
+  const toggleSafety = i => setChecked(prev => ({ ...prev, [i]: !prev[i] }));
 
   const risks = [
     {
@@ -434,46 +467,12 @@ export default function RiskWarningsPage() {
       <div className="checklist-section">
         <h2>Before You Buy: Safety Checklist</h2>
         <div className="safety-checklist">
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Check eBay sold listings for comps</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Verify seller feedback (99%+ required)</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Review photos carefully</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Check card condition against comps</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Calculate total cost (price + shipping + fees)</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Verify authenticity</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Check return policy</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Sleep on big purchases</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Use buyer protection (PayPal, eBay)</span>
-          </label>
-          <label className="checklist-item">
-            <input type="checkbox" />
-            <span>Track purchase for records</span>
-          </label>
+          {SAFETY_ITEMS.map((item, i) => (
+            <label className="checklist-item" key={i}>
+              <input type="checkbox" checked={!!checked[i]} onChange={() => toggleSafety(i)} />
+              <span>{item}</span>
+            </label>
+          ))}
         </div>
       </div>
 
@@ -504,6 +503,18 @@ export default function RiskWarningsPage() {
             <strong>6. Track Everything</strong>
             <p>Keep records of all purchases and sales for ROI tracking.</p>
           </div>
+        </div>
+      </div>
+
+      <div className="related-guides" style={{ marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }}>
+        <h2>📚 Related guides</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
+          {RELATED.map(r => (
+            <button key={r.key} onClick={() => navigateToSection(r.key)}
+              style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.5rem 0.85rem', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text)', fontWeight: 600 }}>
+              {r.label} →
+            </button>
+          ))}
         </div>
       </div>
     </div>

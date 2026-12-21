@@ -405,7 +405,7 @@
   text-align: center;
 }
 
-.badge {
+.condition-guide .badge {
   display: inline-block;
   padding: var(--sp-1) var(--sp-3);
   border-radius: 12px;

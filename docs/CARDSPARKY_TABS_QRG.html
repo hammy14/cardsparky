@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CardSparky — Sidebar Quick Reference Guide</title>
+<style>
+  @page { size: letter; margin: 0.6in 0.55in; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; font-size: 10.5px; line-height: 1.4; margin: 0; }
+  h1 { font-size: 20px; margin: 0 0 2px; color: #0271eb; }
+  h2 { font-size: 13px; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #0271eb; color: #0b1f3a; }
+  h3 { font-size: 11.5px; margin: 12px 0 4px; color: #0b1f3a; }
+  .sub { color: #5b6472; font-size: 10px; margin: 0 0 10px; }
+  p { margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+  th, td { border: 1px solid #d5dae2; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #eef4fe; color: #0b1f3a; font-weight: 700; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .tier td:first-child { font-weight: 600; }
+  .muted { color: #5b6472; }
+  code { background: #eef1f5; padding: 0 3px; border-radius: 3px; font-size: 9.5px; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .cheat li { margin: 3px 0; }
+  .nowrap { white-space: nowrap; }
+  .foot { margin-top: 14px; color: #5b6472; font-size: 9px; border-top: 1px solid #d5dae2; padding-top: 6px; }
+  .grp { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>CardSparky — Left Sidebar Quick Reference Guide</h1>
+<p class="sub">Who can see each tab, and what you can do in it. Generated from the app's live access config.</p>
+
+<h2>Access model</h2>
+<p>Four plan tiers (low → high) plus an internal <b>Admin</b> role.</p>
+<table class="tier">
+  <tr><th>Role / Plan</th><th>Price</th><th>Who</th></tr>
+  <tr><td>Guest</td><td>—</td><td>Not signed in</td></tr>
+  <tr><td>Explorer</td><td>Free</td><td>Signed-in free account</td></tr>
+  <tr><td>Collector</td><td>$5.99/mo</td><td></td></tr>
+  <tr><td>Premier</td><td>$12.99/mo</td><td></td></tr>
+  <tr><td>Elite</td><td>$27.99/mo</td><td></td></tr>
+  <tr><td>Admin</td><td>internal</td><td>You / staff — sees everything</td></tr>
+</table>
+<ul>
+  <li>A tab appears once your plan reaches its <b>minimum tier</b>; higher-tier tabs show greyed with an upgrade prompt.</li>
+  <li><b>Admin-only</b> tabs (Research, Advanced) are hidden from everyone except Admin.</li>
+  <li><b>Usage limits:</b> Explorer 50 lookups/day &amp; 100 cards · Collector 500 &amp; 5,000 · Premier 2,000 &amp; 50,000 · Elite &amp; Admin unlimited.</li>
+</ul>
+
+<h2>The sidebar — 5 groups</h2>
+
+<div class="grp">
+<h3>🗂 Collect</h3>
+<table>
+  <tr><th style="width:18%">Tab</th><th style="width:22%">Who can access</th><th>What you can do</th></tr>
+  <tr><td>🏠 Home</td><td>Everyone (incl. guests)</td><td>Dashboard landing — announcements, tips, and (for members) your KPIs + quick links.</td></tr>
+  <tr><td>📚 Learn Hub</td><td>Everyone</td><td>Collecting guides, grading/condition help, buying &amp; selling how-tos, glossary. Read-only.</td></tr>
+  <tr><td>🃏 My Cards</td><td>Signed-in users</td><td>Manage your personal collection. Sub-tabs: Add Cards, Individual Cards, All Card Summary, Player Summary, Purchase Name.</td></tr>
+  <tr><td>❤️ Wishlist</td><td>Everyone</td><td>Track cards you want to buy.</td></tr>
+  <tr><td>💼 Portfolio</td><td class="nowrap"><b>Collector+</b></td><td>Portfolio value tracking and ROI across your collection.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🔎 Discover</h3>
+<table>
+  <tr><th style="width:18%">Tab</th><th style="width:22%">Who can access</th><th>What you can do</th></tr>
+  <tr><td>🔎 Set Explorer</td><td>Everyone (columns tier-gated)</td><td>Browse the public catalog by sport/year/brand. Checklist is free; <b>prices</b> need Collector+; <b>grade tiers + trends</b> need Premier+. Read-only.</td></tr>
+  <tr><td>🔎 Advanced Search</td><td class="nowrap"><b>Premier+</b></td><td>Multi-criteria card search with saveable presets.</td></tr>
+  <tr><td>📊 Analysis</td><td class="nowrap"><b>Elite + Admin</b></td><td>Cross-Sport Analytics, Price Tracking, Set Completion, Custom Reports.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🛒 Sell</h3>
+<table>
+  <tr><th style="width:18%">Tab</th><th style="width:22%">Who can access</th><th>What you can do</th></tr>
+  <tr><td>🛒 Shopping Cart</td><td class="nowrap"><b>Premier+</b></td><td>Add items and manage your cart.</td></tr>
+  <tr><td>💳 Checkout</td><td class="nowrap"><b>Premier+</b></td><td>Complete a purchase (payment flow).</td></tr>
+  <tr><td>📦 Shipping</td><td class="nowrap"><b>Premier+</b></td><td>Generate shipping labels for orders.</td></tr>
+  <tr><td>🛍️ eBay Manager</td><td class="nowrap"><b>Elite + Admin</b></td><td>Manage your connected eBay account — inventory, listings, orders — and push cards to eBay.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>👤 Account</h3>
+<table>
+  <tr><th style="width:18%">Tab</th><th style="width:22%">Who can access</th><th>What you can do</th></tr>
+  <tr><td>👑 Premium</td><td>Everyone</td><td>View subscription plans and upgrade/downgrade your tier.</td></tr>
+  <tr><td>🤝 Community</td><td>Everyone</td><td>Community forum — threads and discussion.</td></tr>
+  <tr><td>🛠️ Tools</td><td>Everyone</td><td>Miscellaneous collector utility tools.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🔧 Admin (Admin only)</h3>
+<table>
+  <tr><th style="width:18%">Tab</th><th style="width:22%">Who can access</th><th>What you can do</th></tr>
+  <tr><td>🔍 Research</td><td class="nowrap"><b>Admin only</b></td><td>Catalog-building / QA workbench. Pick a category, then use its sub-tabs (below). Customers get read-only Set Explorer instead.</td></tr>
+  <tr><td>🚀 Advanced</td><td class="nowrap"><b>Admin only</b></td><td>Advanced / power features and experimental tools.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h2>My Cards — sub-tabs (your own collection)</h2>
+<table>
+  <tr><th style="width:22%">Sub-tab</th><th>What you can do</th></tr>
+  <tr><td>Add Cards</td><td>Add cards via single form, bulk grid, or the guided 🪄 Wizard (Sport → set autocomplete → details). Search a price source and link a product (or Link-only with no price). Duplicate detection warns on near-matches.</td></tr>
+  <tr><td>Individual Cards</td><td>Full grid: inline-edit (autosave), bulk field edit, Import/Export CSV, 🔗 Map Unmapped assistant, server-side filter/sort + debounced search, saved views (filters + columns), card drawer with price sparkline and Recent Changes / Revert, price refresh, delete.</td></tr>
+  <tr><td>All Card Summary</td><td>Totals and value by sport.</td></tr>
+  <tr><td>Player Summary</td><td>Totals and value by player.</td></tr>
+  <tr><td>Purchase Name</td><td>Totals by purchase source/batch.</td></tr>
+  <tr><td class="muted">Collection Insights panel</td><td class="muted">Health score, mapping/price/cost coverage, Top Value Cards, and Recent Movers (from price history).</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h2>Research — sub-tabs (Admin only; pick a category first)</h2>
+<table>
+  <tr><th style="width:22%">Sub-tab</th><th>What you can do</th></tr>
+  <tr><td>Summary</td><td>Read-only completion dashboard — category aggregates, New/Completed status buckets, checkbox progress.</td></tr>
+  <tr><td>Set Finder</td><td>Main editor. Filter sets by Year/Brand/Manufacturer; every field autosaves on edit; add a set; bulk CSV import/update.</td></tr>
+  <tr><td>TCDB</td><td>Same grid focused on the TCDB check workflow.</td></tr>
+  <tr><td>Numbers Update</td><td>Edit price info, total cards, Pass/Fail, and Memorabilia/Rookie/Auto/Serial flags.</td></tr>
+  <tr><td>Set Editor</td><td>Edit Card Type, Set Type, and Mfg/Brand fields and mark each area done.</td></tr>
+  <tr><td>Cards in Set</td><td>View the per-set card checklist/catalog (read-only).</td></tr>
+  <tr><td>Year Summary</td><td>Completion roll-ups by release year.</td></tr>
+  <tr><td>Card List Update</td><td>Flag which sets have a card list/checklist.</td></tr>
+  <tr><td>Bulk Update</td><td>CSV import with per-year progress tracking so finished years aren't re-downloaded.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h2>"Who sees what" cheat sheet</h2>
+<ul class="cheat">
+  <li><b>Guest / Explorer (free):</b> Home, Learn Hub, My Cards, Wishlist, Set Explorer, Premium, Community, Tools</li>
+  <li><b>Collector (+$5.99):</b> everything above <b>+ Portfolio</b></li>
+  <li><b>Premier (+$12.99):</b> <b>+ Advanced Search, Shopping Cart, Checkout, Shipping</b></li>
+  <li><b>Elite (+$27.99):</b> <b>+ eBay Manager, Analysis</b></li>
+  <li><b>Admin:</b> <b>everything + Research + Advanced</b></li>
+</ul>
+</div>
+
+<h2>📚 Learn Hub — complete reference</h2>
+<p class="sub">Everything under the Learn Hub tab. Read-only, free to everyone (guests included). Content is registered in <code>src/components/LearnHub/learnRegistry.js</code> (single source of truth); the shell is <code>LearnHubShell.jsx</code>.</p>
+
+<p><b>How it's organized:</b> 7 top <b>categories</b> → each contains <b>sections</b> (pages) → three sections are <b>hubs</b> that hold their own <b>sub-tabs</b>. A separate <b>Academy</b> is a self-contained lesson browser, and <b>Learning Paths</b> are ordered journeys that link sections together. See <code>LEARNHUB_ARCHITECTURE_MATRIX.html</code> for the full visual tree.</p>
+
+<h3>How to use the Learn Hub</h3>
+<ul>
+  <li><b>Landing page:</b> category tiles (jump links), a Featured row, a data-driven "Most read" row, "Continue learning" (your last-opened section), plus a full-text <b>search</b> and a <b>level filter</b> (All / Beginner / Intermediate / Expert).</li>
+  <li><b>Reading view:</b> breadcrumb, a difficulty + read-time bar, an auto-generated "On this page" table of contents, the article body, and a "Related" footer.</li>
+  <li><b>Progress &amp; gamification:</b> a streak counter, points, levels, and badges (see My Achievements). <span class="muted">Note: progress is currently stored per-browser, not per account.</span></li>
+</ul>
+
+<div class="grp">
+<h3>🚀 Start Here</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Learning Paths</td><td>All</td><td>Four guided journeys (Beginner→Expert, Collector, Flipper/Seller, Side-Hustle→Full-Time). Open a path, work the ordered steps, tick each off — a progress bar tracks completion and a "Continue" button jumps to the next step.</td></tr>
+  <tr><td>Track Your Cards with CardSparky</td><td>Beginner · 8m</td><td>Onboarding: how to use My Cards, price mapping, summaries, and Portfolio to track a collection end to end.</td></tr>
+  <tr><td>Card Collecting 101</td><td>Beginner · 15m</td><td>Complete starter course: card types, rookies, brands, grading, value, storage, and where to buy.</td></tr>
+  <tr><td>Beginner Roadmap</td><td>Beginner · 12m</td><td>Step-by-step path from first card to confident collector, organized by goal.</td></tr>
+  <tr><td>Mistakes &amp; Risks</td><td>Beginner · 14m</td><td>Hub with two sub-tabs: <b>Beginner Mistakes</b> and <b>Risk Warnings</b> (investment risk).</td></tr>
+  <tr><td>Choosing Your Niche</td><td>Beginner · 8m</td><td>How to pick a collecting focus that fits goals and budget.</td></tr>
+  <tr><td>Product Guide by Sport</td><td>Beginner · 12m</td><td>The product and set landscape across each sport.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🏅 Grading</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Grading Hub</td><td>Beginner · 20m</td><td>The one authoritative grading page. Sub-tabs: <b>Overview</b> · <b>Condition Scale</b> · <b>Compare Companies</b> · <b>Company Details</b> · <b>Imperfections</b> · <b>Population &amp; Value</b>.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🛒 Buying</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Buying Checklist</td><td>Beginner · 10m</td><td>What to check before buying any card.</td></tr>
+  <tr><td>Singles vs. Wax</td><td>Beginner · 10m</td><td>When to buy singles vs. sealed wax — pros, cons, and the math.</td></tr>
+  <tr><td>Marketplace Guide</td><td>Beginner · 12m</td><td>Where to buy and how each marketplace works.</td></tr>
+  <tr><td>How to Price a Card</td><td>Beginner · 12m</td><td>Use comps and sold data to value cards accurately.</td></tr>
+  <tr><td>Card Show Guide</td><td>Intermediate · 10m</td><td>Get the most from card shows as buyer and seller.</td></tr>
+  <tr><td>Negotiation at Shows</td><td>Intermediate · 10m</td><td>Tactics for negotiating fair deals in person.</td></tr>
+  <tr><td>Scam Prevention</td><td>Beginner · 10m</td><td>Spot and avoid common buying/selling scams.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>💰 Selling &amp; Flipping</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Where to Sell Your Cards</td><td>Beginner · 12m</td><td>Compare eBay, Whatnot, Fanatics, Goldin, COMC and more by fees, audience, and best use.</td></tr>
+  <tr><td>Sell on eBay to Make Money</td><td>Beginner · 14m</td><td>Step-by-step eBay workflow, fee math, and shipping — tied into the eBay Manager.</td></tr>
+  <tr><td>Monetization: Side-Hustle → Full-Time</td><td>Intermediate · 16m</td><td>Realistic progression from extra cash to a full-time card business.</td></tr>
+  <tr><td>Flipping Hub</td><td>Intermediate · 20m</td><td>The core playbook for flipping cards profitably.</td></tr>
+  <tr><td>ROI Calculator</td><td>Intermediate · 5m</td><td>Estimate profit and ROI on a flip (interactive).</td></tr>
+  <tr><td>Timing the Market</td><td>Intermediate · 10m</td><td>When to buy and sell for the best returns.</td></tr>
+  <tr><td>Raw-to-Graded Strategy</td><td>Intermediate · 12m</td><td>Decide which raw cards are worth grading for profit.</td></tr>
+  <tr><td>Selling Strategy</td><td>Intermediate · 12m</td><td>Maximize sale price across platforms and formats.</td></tr>
+  <tr><td>Profit Case Studies</td><td>Intermediate · 12m</td><td>Real-world profitable flips broken down.</td></tr>
+  <tr><td>Investment Goals</td><td>Expert · 10m</td><td>Set and track investment goals for a collection.</td></tr>
+  <tr><td>Photographing Cards</td><td>Beginner · 8m</td><td>Take listing photos that sell.</td></tr>
+  <tr><td>Taxes &amp; Recordkeeping</td><td>Intermediate · 12m</td><td>Track sales, cost basis, and stay compliant at tax time.</td></tr>
+  <tr><td>Expert Content</td><td>Expert</td><td>Advanced market analysis, investment guides, and trading strategies.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🛡️ Care &amp; Storage</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Care &amp; Storage</td><td>Beginner · 16m</td><td>Hub with sub-tabs: <b>Storage &amp; Protection</b> · <b>Shipping Supplies</b> · <b>Imperfections Reference</b>.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>📖 Reference</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Knowledge Base</td><td>All</td><td>Help-center articles: getting started, pricing, grading, and more.</td></tr>
+  <tr><td>Research Tools &amp; Sites</td><td>All · 8m</td><td>Directory of external price/research tools and how each pairs with CardSparky.</td></tr>
+  <tr><td>Card Glossary</td><td>All</td><td>Single searchable glossary of sports-card and buy/sell terms.</td></tr>
+  <tr><td>Newsletter</td><td>All</td><td>Subscribe for hobby news and CardSparky updates.</td></tr>
+</table>
+</div>
+
+<div class="grp">
+<h3>🎓 Academy</h3>
+<table>
+  <tr><th style="width:24%">Section</th><th style="width:12%">Level</th><th>What it does / how to use</th></tr>
+  <tr><td>Learn Hub Academy</td><td>All</td><td>A self-contained lesson browser with its own category sidebar → topic tabs → lesson cards → lesson view, each ending in a Knowledge Check quiz. <span class="muted">Parallel to the registry sections above — a candidate for consolidation.</span></td></tr>
+  <tr><td>My Achievements</td><td>All</td><td>Your gamification dashboard: Level, Points, Lessons done, Day streak, Badges KPIs; a level progress bar; and a badge grid (7 badges).</td></tr>
+</table>
+</div>
+
+<h2>💼 Portfolio &amp; Investments — complete reference</h2>
+<p class="sub">The Portfolio tab (plan tier: Collector+). Source: <code>src/pages/PortfolioPage.jsx</code>; backend route files in <code>routes/</code> (portfolio, pnl, set-registry, portfolio-benchmark, investment-alerts, market-indexes, predictive-pricing); services in <code>src/services/</code>.</p>
+
+<p><b>⚠️ Current state (as of this review):</b> this tab is a <b>non-functional scaffold</b>. All 7 backend route files exist but are <b>not mounted</b> in <code>server.js</code>; the services query a fictional <code>portfolio_cards</code>/<code>portfolio_sales</code> schema that does not exist (CardSparky data lives in <code>CardValue</code>, keyed by <code>Owner</code>). The UI fetches two endpoints that aren't mounted and renders <b>hardcoded mock data</b> for the other five sub-tabs. The table below documents each sub-tab's <i>intended</i> function and its <i>current</i> state.</p>
+
+<div class="grp">
+<h3>Sub-tabs</h3>
+<table>
+  <tr><th style="width:18%">Sub-tab</th><th>What it is meant to do / how it should work</th><th style="width:26%">Current state</th></tr>
+  <tr><td>📊 Portfolio Dashboard</td><td>Overview KPIs of your holdings: total cards, portfolio value, average &amp; highest card value, graded vs raw counts. Should read your owned cards (CardValue, owner-scoped).</td><td>Fetches <code>/api/portfolio/dashboard</code> — not mounted (the real route file exposes <code>/overview</code>, <code>/statistics</code>, …). Shows "No portfolio data available".</td></tr>
+  <tr><td>📈 P&amp;L Analysis</td><td>Realized &amp; unrealized gains, total invested, gain %, with breakdowns by period / player / year / grade, holding-period, and tax implications. Derivable from CardValue <code>Cost</code>/<code>UngradedPrice</code>/<code>Sold</code>/<code>Profit</code> + <code>card_price_history</code>.</td><td>Fetches <code>/api/pnl/dashboard</code> — not mounted. Shows "No P&amp;L data available".</td></tr>
+  <tr><td>📋 Set Registry</td><td>Track completion of specific sets (cards owned / set size), GPA (grade-point average), completion %, leaderboards, custom registries, sharing, and set comparison. Should tie to Set Explorer set sizes + your CardValue rows.</td><td>Hardcoded (1989 Topps, 1986 Fleer, 2000 Pokémon); "View Set" does nothing. Backend <code>set-registry.js</code> + SetRegistryService exist but unmounted.</td></tr>
+  <tr><td>🎯 Portfolio Benchmarking</td><td>Compare your return vs a market benchmark: peer comparison, attribution, risk, diversification, historical, and charts.</td><td>Hardcoded (+15.3% vs +8.2%, "Top 15%"). Backend <code>portfolio-benchmark.js</code> unmounted.</td></tr>
+  <tr><td>🔔 Investment Alerts</td><td>User-created price/market alerts with check-and-trigger, history, stats, notifications, and recommendations.</td><td>Hardcoded (3 fake alerts). Backend <code>investment-alerts.js</code> unmounted. <b>Overlaps</b> the Wishlist price-alert engine (consolidate).</td></tr>
+  <tr><td>📉 Market Indexes</td><td>Index values for market segments/players (Baseball, Basketball, …) with trends, historical, compare, and per-user alerts.</td><td>Hardcoded (Baseball +5.2%, etc.). Backend <code>market-indexes.js</code> + service unmounted. <b>Overlaps</b> the Home "Market Movers".</td></tr>
+  <tr><td>🔮 Predictive Pricing</td><td>Project a card's future price (e.g. 30-day) with a confidence score, batch predict, forecast, sensitivity, and recommendations. Should be a trend projection from <code>card_price_history</code> (not fake ML).</td><td>Hardcoded (3 fake predictions). Backend <code>predictive-pricing.js</code> + service unmounted.</td></tr>
+</table>
+</div>
+
+<p class="muted">Build-out note: rebuild all seven on the real model — compute from <code>CardValue</code> (owner from the session token, same IDOR-safe pattern as My Cards/Wishlist), reuse <code>card_price_history</code> and the My Cards summary, and consolidate the overlaps (Investment Alerts → Wishlist alert engine; Market Indexes → Market Movers; Predictive Pricing → price-history trends). Remove the misleading hardcoded figures first.</p>
+
+<p class="foot">CardSparky Quick Reference Guide · access rules sourced from <code>src/context/AuthContext.jsx</code> and the App tab wiring · Learn Hub sourced from <code>src/components/LearnHub/learnRegistry.js</code>. See <code>LEARNHUB_ARCHITECTURE_MATRIX.html</code> for the visual architecture tree.</p>
+
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PriceSparkline from './PriceSparkline'
+import CardAuditLog from './CardAuditLog'
 import { API } from '../config/api'
 
 /**
@@ -291,6 +292,9 @@ export default function CardDetailsDrawer({ card, isOpen, onClose, sport, owner,
             <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.75rem', textTransform: 'uppercase' }}>Price Trend</div>
             <PriceSparkline cardId={card.ID} sport={sport} />
           </div>
+
+          {/* Recent changes + revert (#2077) */}
+          <CardAuditLog cardId={card.ID} owner={owner} onReverted={onFieldSaved} />
 
           {/* Grading Info */}
           {(card.Grade || card.GradingCompany) && (

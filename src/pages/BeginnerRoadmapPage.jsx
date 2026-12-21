@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { PageHeader } from '../components/MainLayout'
 
 export default function BeginnerRoadmapPage() {
-  const [selectedPath, setSelectedPath] = useState(null)
-
   const paths = [
     {
       id: 'collector',
@@ -165,7 +163,8 @@ export default function BeginnerRoadmapPage() {
     }
   ]
 
-  const selectedPathData = paths.find(p => p.id === selectedPath)
+  const [active, setActive] = useState(paths[0].id)
+  const selectedPathData = paths.find(p => p.id === active) || paths[0]
 
   return (
     <div>
@@ -174,99 +173,24 @@ export default function BeginnerRoadmapPage() {
         subtitle="Choose your path and start your trading card journey"
       />
 
-      {!selectedPath ? (
-        <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '2rem 1.5rem' }}>
-          <div style={{ marginBottom: '2rem' }}>
-            <h2 style={{ marginBottom: '0.5rem' }}>What's Your Goal?</h2>
-            <p style={{ color: 'var(--text-muted)', lineHeight: '1.6' }}>
-              Trading card collecting means different things to different people. Choose the path that matches your goals, and we'll guide you through the steps to succeed.
-            </p>
-          </div>
+      <div style={{ marginBottom: '1rem' }}>
+        <h2 style={{ marginBottom: '0.5rem' }}>What's Your Goal?</h2>
+        <p style={{ color: 'var(--text-muted)', lineHeight: '1.6', margin: 0 }}>
+          Trading card collecting means different things to different people. Pick the path that matches your goals — switch tabs anytime.
+        </p>
+      </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
-            {paths.map(path => (
-              <div
-                key={path.id}
-                onClick={() => setSelectedPath(path.id)}
-                style={{
-                  background: 'var(--card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius)',
-                  padding: '1.5rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  borderLeft: `4px solid ${path.color}`
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.boxShadow = 'var(--shadow)'
-                  e.currentTarget.style.transform = 'translateY(-2px)'
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.boxShadow = 'var(--shadow-sm)'
-                  e.currentTarget.style.transform = 'translateY(0)'
-                }}
-              >
-                <h3 style={{ marginBottom: '0.25rem', color: path.color }}>{path.title}</h3>
-                <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                  {path.subtitle}
-                </p>
-                <p style={{ fontSize: 'var(--text-base)', color: 'var(--text)', lineHeight: '1.6', marginBottom: '1rem' }}>
-                  {path.description}
-                </p>
-                <button
-                  style={{
-                    background: path.color,
-                    color: 'white',
-                    border: 'none',
-                    padding: '0.5rem 1rem',
-                    borderRadius: 'var(--radius)',
-                    cursor: 'pointer',
-                    fontSize: 'var(--text-sm)',
-                    fontWeight: '600',
-                    transition: 'opacity 0.2s'
-                  }}
-                  onMouseEnter={e => e.target.style.opacity = '0.9'}
-                  onMouseLeave={e => e.target.style.opacity = '1'}
-                >
-                  Learn More →
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ background: 'rgba(27,42,107,0.08)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1.5rem', marginTop: '2rem' }}>
-            <h3 style={{ marginBottom: '0.75rem' }}>💡 Not Sure Which Path?</h3>
-            <p style={{ color: 'var(--text)', lineHeight: '1.6', marginBottom: '1rem' }}>
-              Many collectors start with one path and evolve over time. Here's what typically happens:
-            </p>
-            <ul style={{ paddingLeft: '1.25rem', color: 'var(--text)', lineHeight: '1.8' }}>
-              <li><strong>Collectors</strong> often discover profitable flips and become hybrid collectors</li>
-              <li><strong>Investors</strong> often fall in love with certain players and become hybrid collectors</li>
-              <li><strong>Hybrid collectors</strong> often specialize in one path as they gain experience</li>
-            </ul>
-            <p style={{ color: 'var(--text-muted)', marginTop: '1rem', fontSize: 'var(--text-sm)' }}>
-              The key is to start somewhere and learn as you go. You can always adjust your strategy later.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '2rem 1.5rem' }}>
-          <button
-            onClick={() => setSelectedPath(null)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--brand)',
-              cursor: 'pointer',
-              fontSize: 'var(--text-base)',
-              fontWeight: '500',
-              marginBottom: '1.5rem',
-              padding: 0
-            }}
-          >
-            ← Back to Paths
+      {/* Goals as sub-tabs */}
+      <nav className="sub-tabs" style={{ marginBottom: 'var(--sp-6)' }} aria-label="Roadmap goals">
+        {paths.map(p => (
+          <button key={p.id} className={`sub-tab ${active === p.id ? 'sub-tab-active' : ''}`}
+            onClick={() => setActive(p.id)} aria-current={active === p.id ? 'page' : undefined}>
+            {p.title}
           </button>
+        ))}
+      </nav>
 
+      <div>
           <div style={{ marginBottom: '2rem' }}>
             <h2 style={{ color: selectedPathData.color, marginBottom: '0.5rem' }}>
               {selectedPathData.title}
@@ -276,7 +200,7 @@ export default function BeginnerRoadmapPage() {
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '2rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '2rem', marginBottom: '2rem' }}>
             <div>
               <h3 style={{ marginBottom: '1rem', color: 'var(--text)' }}>✨ Key Benefits</h3>
               <ul style={{ paddingLeft: '1.25rem', color: 'var(--text)', lineHeight: '1.8' }}>
@@ -300,7 +224,7 @@ export default function BeginnerRoadmapPage() {
 
           <div>
             <h3 style={{ marginBottom: '1.5rem', color: 'var(--text)' }}>🎯 Your Roadmap: 6 Steps to Success</h3>
-            <div style={{ display: 'grid', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
               {selectedPathData.steps.map((step, i) => (
                 <div
                   key={i}
@@ -366,8 +290,7 @@ export default function BeginnerRoadmapPage() {
               The most successful collectors start with a clear focus (one sport, one player, or one era) and learn deeply before expanding. Avoid the temptation to collect everything at once. Focus beats breadth every time.
             </p>
           </div>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

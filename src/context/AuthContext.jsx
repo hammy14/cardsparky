@@ -253,7 +253,7 @@ export function useAuth() {
 }
 
 export const ROLE_HOME_SECTIONS = {
-  guest: ['announcements', 'tips', 'gettingstarted', 'whysignup', 'featuredaffiliate'],
-  user:  ['announcements', 'tips', 'kpis', 'quickaccess'],
-  admin: ['announcements', 'tips', 'kpis', 'quickaccess'],
+  guest: ['announcements', 'news', 'marketmovers', 'community', 'newreleases', 'newsletter', 'tips', 'gettingstarted', 'whysignup', 'featuredaffiliate'],
+  user:  ['announcements', 'news', 'marketmovers', 'community', 'newreleases', 'tips', 'kpis', 'continue', 'quickaccess', 'featuredaffiliate'],
+  admin: ['announcements', 'news', 'marketmovers', 'community', 'newreleases', 'tips', 'kpis', 'continue', 'quickaccess', 'featuredaffiliate'],
 }

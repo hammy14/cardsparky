@@ -448,3 +448,32 @@
     width: 100%;
   }
 }
+
+/* ── Add panel: search / manual tabs ───────────────────────────────── */
+.wishlist-add-tabs { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+.wishlist-add-tabs button {
+  padding: 0.4rem 0.9rem; border: 1px solid var(--border); background: transparent;
+  border-radius: var(--radius); cursor: pointer; font-size: 0.85rem; font-weight: 600;
+  color: var(--text-muted);
+}
+.wishlist-add-tabs button.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+.wishlist-hint { font-size: 0.82rem; color: var(--text-muted); margin: 0.5rem 0 0; }
+
+/* ── Catalog search results ────────────────────────────────────────── */
+.wishlist-search-results { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; max-height: 340px; overflow-y: auto; }
+.wishlist-search-row {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card);
+}
+.wishlist-search-info { flex: 1; min-width: 0; }
+.wishlist-search-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wishlist-search-set { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wishlist-search-price { font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+
+/* ── Price-drop alert banners ──────────────────────────────────────── */
+.wishlist-alerts { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1rem; }
+.wishlist-alert {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.6rem 0.9rem; border-radius: var(--radius); font-size: 0.85rem;
+  background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); color: var(--text);
+}

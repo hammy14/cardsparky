@@ -54,7 +54,8 @@ export default function CollectionInsights({ owner, onSelectSport }) {
   // `topValue` = highest-value cards (renamed from topMovers, #2048). Fall back
   // to the old field name for safety if an older server response is cached.
   const { healthScore, coverage, totals } = data
-  const topValue = data.topValue ?? data.topMovers ?? []
+  const topValue = data.topValue ?? []
+  const movers = data.topMovers ?? [] // genuine price movers from history (#2064)
 
   return (
     <div className="opp-section" style={{ marginBottom: '1.5rem' }} aria-label="Collection insights">
@@ -63,7 +64,7 @@ export default function CollectionInsights({ owner, onSelectSport }) {
         <h3>📊 Collection Insights</h3>
         <span style={{ color: 'var(--text-muted)' }}>{open ? '▲' : '▼'}</span>
       </div>
-      {open && (
+      {open && (<>
         <div style={{ padding: '1rem 1.5rem', display: 'grid', gridTemplateColumns: 'auto 1fr 1.2fr', gap: '1.5rem', alignItems: 'start' }}>
           {/* Health score */}
           <div style={{ textAlign: 'center', minWidth: 120 }}>
@@ -97,7 +98,25 @@ export default function CollectionInsights({ owner, onSelectSport }) {
             ))}
           </div>
         </div>
-      )}
+        {movers.length > 0 && (
+          <div style={{ padding: '0 1.5rem 1rem' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>📈 Recent Movers</div>
+            {movers.map(c => {
+              const up = Number(c.delta) >= 0
+              return (
+                <div key={c.ID} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.2rem 0', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }} title={`${c.Name} — ${c.Card}`}>
+                    {c.Name} <span style={{ color: 'var(--text-muted)' }}>· {c.Card}</span>
+                  </span>
+                  <span style={{ color: up ? 'var(--green)' : 'var(--red)', fontWeight: 600 }} title={`${fcur(c.previous)} → ${fcur(c.current)}`}>
+                    {up ? '▲' : '▼'} {fcur(Math.abs(Number(c.delta)))}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </>)}
     </div>
   )
 }

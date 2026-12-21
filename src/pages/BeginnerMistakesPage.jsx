@@ -1,8 +1,38 @@
 import { useState } from 'react';
 import './BeginnerMistakesPage.css';
+import { navigateToSection } from '../components/LearnHub/learnRegistry';
+
+const RELATED = [
+  { key: 'scam-prevention', label: '🛡️ Scam Prevention' },
+  { key: 'pricing-tutorial', label: '💲 How to Price a Card' },
+  { key: 'buying-checklist', label: '✅ Buying Checklist' },
+  { key: 'grading-hub', label: '🏅 Grading Hub' },
+  { key: 'care-storage', label: '📦 Care & Storage' },
+  { key: 'taxes', label: '🧾 Taxes & Recordkeeping' },
+];
 
 export default function BeginnerMistakesPage() {
   const [selectedMistake, setSelectedMistake] = useState(null);
+
+  function downloadChecklist(mistakes) {
+    const lines = ['CardSparky — Beginner Mistakes Checklist', '='.repeat(42), ''];
+    mistakes.forEach(m => {
+      lines.push(`[ ] ${m.title}  (potential cost: ${m.cost})`);
+      lines.push(`    ${m.description}`);
+      lines.push('    Prevent:');
+      m.prevention.forEach(p => lines.push(`      - ${p}`));
+      lines.push('');
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cardsparky-beginner-mistakes-checklist.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   const mistakes = [
     {
@@ -155,8 +185,20 @@ export default function BeginnerMistakesPage() {
       </div>
 
       <div className="action-buttons">
-        <button className="btn btn-primary">📥 Download Mistakes Checklist</button>
-        <button className="btn btn-secondary">💾 Save Guide</button>
+        <button className="btn btn-primary" onClick={() => downloadChecklist(mistakes)}>📥 Download Mistakes Checklist</button>
+        <button className="btn btn-secondary" onClick={() => window.print()}>🖨️ Print Guide</button>
+      </div>
+
+      <div className="related-guides" style={{ marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }}>
+        <h3 style={{ marginBottom: '0.75rem' }}>📚 Related guides</h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          {RELATED.map(r => (
+            <button key={r.key} onClick={() => navigateToSection(r.key)}
+              style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.5rem 0.85rem', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text)', fontWeight: 600 }}>
+              {r.label} →
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

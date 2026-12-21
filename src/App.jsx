@@ -151,7 +151,7 @@ function AppContent() {
       {activeTab === 'search'    && <div key="search"    className="page-transition"><AdvancedSearch /></div>}
       {activeTab === 'wishlist'  && <div key="wishlist"  className="page-transition"><Wishlist /></div>}
       {activeTab === 'premium'   && <div key="premium"   className="page-transition"><PremiumPage /></div>}
-      {activeTab === 'portfolio' && <div key="portfolio" className="page-transition"><PortfolioPage /></div>}
+      {activeTab === 'portfolio' && <div key="portfolio" className="page-transition"><PortfolioPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'community' && <div key="community" className="page-transition"><CommunityForumPage /></div>}
       {activeTab === 'tools'     && <div key="tools"     className="page-transition"><ToolsPage /></div>}
       {activeTab === 'phase8'    && <div key="phase8"    className="page-transition"><Phase8AdvancedPage /></div>}

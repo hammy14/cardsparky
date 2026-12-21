@@ -6,6 +6,7 @@
 
 import express from 'express';
 import mysql from 'mysql2/promise';
+import { insertWishlistItem, ensureCardWishlistTable } from './wishlist.js';
 
 const router = express.Router();
 
@@ -19,6 +20,14 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0
 });
+
+// The wishlist is unified with the web app on the IndCards `card_wishlist`
+// table (one data model for both clients). server.js injects that pool here so
+// mobile wishlist writes land in the same place and are owner-scoped from the
+// session token rather than a client-supplied userId.
+let wishlistPool = null;
+export function setMobileWishlistPool(p) { wishlistPool = p; }
+const wlPool = () => wishlistPool || pool;
 
 /**
  * GET /api/mobile/device-info
@@ -61,7 +70,7 @@ router.post('/sync', async (req, res) => {
     if (type === 'card') {
       result = await syncCard(connection, userId, action, data);
     } else if (type === 'wishlist') {
-      result = await syncWishlist(connection, userId, action, data);
+      result = await syncWishlist(connection, req.auth?.owner, action, data);
     } else if (type === 'scanned-card') {
       result = await syncScannedCard(connection, userId, action, data);
     } else {
@@ -244,70 +253,38 @@ router.get('/scanned-cards/:userId', async (req, res) => {
  * Add to wishlist
  */
 router.post('/wishlist', async (req, res) => {
-  const connection = await pool.getConnection();
-
+  const owner = req.auth?.owner;
+  if (!owner) return res.status(401).json({ success: false, error: 'Sign in required' });
+  const { itemData } = req.body || {};
+  if (!itemData) return res.status(400).json({ success: false, error: 'Missing required fields' });
   try {
-    const { userId, itemData } = req.body;
-
-    if (!userId || !itemData) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required fields'
-      });
-    }
-
-    const query = `
-      INSERT INTO wishlist (userId, cardId, name, player, price, dateAdded)
-      VALUES (?, ?, ?, ?, ?, NOW())
-    `;
-
-    const [result] = await connection.execute(query, [
-      userId,
-      itemData.cardId,
-      itemData.name,
-      itemData.player,
-      itemData.price
-    ]);
-
-    res.json({
-      success: true,
-      data: {
-        id: result.insertId,
-        ...itemData
-      }
-    });
+    const row = await insertWishlistItem(wlPool(), owner, itemData);
+    res.json({ success: true, data: row });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, error: error.message });
     console.error('Error adding to wishlist:', error);
     res.status(500).json({ success: false, error: error.message });
-  } finally {
-    connection.release();
   }
 });
 
 /**
  * GET /api/mobile/wishlist/:userId
- * Get wishlist for user
+ * Get the signed-in user's wishlist. The :userId segment is kept for backward
+ * URL compatibility but ignored — the owner comes from the session token.
  */
 router.get('/wishlist/:userId', async (req, res) => {
-  const connection = await pool.getConnection();
-
+  const owner = req.auth?.owner;
+  if (!owner) return res.status(401).json({ success: false, error: 'Sign in required' });
   try {
-    const { userId } = req.params;
-
-    const query = `
-      SELECT * FROM wishlist
-      WHERE userId = ?
-      ORDER BY dateAdded DESC
-    `;
-
-    const [wishlist] = await connection.execute(query, [userId]);
-
+    await ensureCardWishlistTable(wlPool());
+    const [wishlist] = await wlPool().query(
+      'SELECT * FROM card_wishlist WHERE LOWER(Owner) = LOWER(?) ORDER BY created_at DESC',
+      [owner]
+    );
     res.json({ success: true, data: wishlist });
   } catch (error) {
     console.error('Error getting wishlist:', error);
     res.status(500).json({ success: false, error: error.message });
-  } finally {
-    connection.release();
   }
 });
 
@@ -439,24 +416,15 @@ async function syncCard(connection, userId, action, data) {
 /**
  * Helper function: Sync wishlist
  */
-async function syncWishlist(connection, userId, action, data) {
+// Wishlist sync writes to the unified card_wishlist table, owner-scoped. `owner`
+// is the session owner, passed down from the /sync handler.
+async function syncWishlist(connection, owner, action, data) {
+  if (!owner) throw Object.assign(new Error('Sign in required'), { status: 401 });
   if (action === 'create') {
-    const query = `
-      INSERT INTO wishlist (userId, cardId, name, player, price, dateAdded)
-      VALUES (?, ?, ?, ?, ?, NOW())
-    `;
-
-    const [result] = await connection.execute(query, [
-      userId,
-      data.cardId,
-      data.name,
-      data.player,
-      data.price
-    ]);
-
-    return { id: result.insertId, ...data };
+    const row = await insertWishlistItem(wlPool(), owner, data);
+    return row;
   } else if (action === 'delete') {
-    await connection.execute('DELETE FROM wishlist WHERE id = ? AND userId = ?', [data.id, userId]);
+    await wlPool().query('DELETE FROM card_wishlist WHERE ID = ? AND LOWER(Owner) = LOWER(?)', [data.id, owner]);
     return { id: data.id, deleted: true };
   }
 }

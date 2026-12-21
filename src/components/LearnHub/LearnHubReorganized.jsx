@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import './LearnHubReorganized.css';
 import KnowledgeCheck from './KnowledgeCheck';
 import LearnHubSearch from './LearnHubSearch';
+import { markComplete } from './learnProgress';
 
 // Map Academy categories to canonical registry categories for cross-linking
 const ACADEMY_TO_REGISTRY_CATEGORY = {
@@ -773,6 +774,9 @@ Errors from production:
 
   const handleKnowledgeCheckComplete = (score) => {
     handleLessonComplete();
+    // Passing a quiz counts toward Learn Hub points/badges via the shared,
+    // server-synced progress store (credits the Academy section).
+    markComplete('academy');
     setShowKnowledgeCheck(false);
   };
 

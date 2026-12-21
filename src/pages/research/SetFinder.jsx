@@ -172,7 +172,7 @@ function FieldCell({ label, children, width = 60, style }) {
 function InlineDoneCheckbox({ rowId, column, checked, onSave }) {
   const [busy, setBusy] = useState(false)
   async function handleChange(e) {
-    const val = e.target.checked ? 'Completed' : 'New'
+    const val = e.target.checked ? 1 : 0 // status cols are tinyint 1/0 (#2088)
     setBusy(true)
     try { await onSave(rowId, column, val) } finally { setBusy(false) }
   }
@@ -310,7 +310,7 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
       if (!res.ok) throw new Error(data.error || 'Add failed')
       setRows(r => [{
         id: data.id, SetName: name.trim(), Year: applied.fyear || '',
-        CardType: 'Base', CardTypeStatus: 'New', MFGBrandStatus: 'New', SetTypeStatus: 'New',
+        CardType: 'Base', CardTypeStatus: 0, MFGBrandStatus: 0, SetTypeStatus: 0,
         PassFail: '', PriceInfo: 0, CardList: 0, TCDB: 0,
       }, ...r])
       setTotal(t => t + 1)
@@ -539,13 +539,13 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
                       <td>
                         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
                           {/* MB group — Brand + Manufacturer + MB✓ */}
-                          <div style={row.MFGBrandStatus === 'Completed' ? groupStyleDone : groupStyle}>
+                          <div style={row.MFGBrandStatus == 1 ? groupStyleDone : groupStyle}>
                             <FieldCell label="Brand" width={140}><EditableText rowId={row.id} column="Brand" initialValue={row.Brand} onSave={saveField} /></FieldCell>
                             <FieldCell label="Manufacturer" width={160}><EditableText rowId={row.id} column="Manufacturer" initialValue={row.Manufacturer} onSave={saveField} /></FieldCell>
-                            <FieldCell label="MB✓" width={30}><InlineDoneCheckbox rowId={row.id} column="MFGBrandStatus" checked={row.MFGBrandStatus === 'Completed'} onSave={saveField} /></FieldCell>
+                            <FieldCell label="MB✓" width={30}><InlineDoneCheckbox rowId={row.id} column="MFGBrandStatus" checked={row.MFGBrandStatus == 1} onSave={saveField} /></FieldCell>
                           </div>
                           {/* CT group — Base: hide both extras · Parallel: show Variation only · Insert: show both */}
-                          <div style={row.CardTypeStatus === 'Completed' ? groupStyleDone : groupStyle}>
+                          <div style={row.CardTypeStatus == 1 ? groupStyleDone : groupStyle}>
                             <FieldCell label="Card Type" width={78}><EditableSelect rowId={row.id} column="CardType" initialValue={row.CardType} options={CARD_TYPES} onSave={saveField} /></FieldCell>
                             {(row.CardType || 'Base') !== 'Base' && (
                               <FieldCell label="Parallel/Insert Variation" width={170}><EditableText rowId={row.id} column="ParallelInsertVariation" initialValue={row.ParallelInsertVariation} onSave={saveField} /></FieldCell>
@@ -553,13 +553,13 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
                             {(row.CardType || 'Base') === 'Insert' && (
                               <FieldCell label="Insert Name" width={150}><EditableText rowId={row.id} column="InsertName" initialValue={row.InsertName} onSave={saveField} /></FieldCell>
                             )}
-                            <FieldCell label="CT✓" width={30}><InlineDoneCheckbox rowId={row.id} column="CardTypeStatus" checked={row.CardTypeStatus === 'Completed'} onSave={saveField} /></FieldCell>
+                            <FieldCell label="CT✓" width={30}><InlineDoneCheckbox rowId={row.id} column="CardTypeStatus" checked={row.CardTypeStatus == 1} onSave={saveField} /></FieldCell>
                           </div>
                           {/* ST group — Set Type + Category + ST✓ */}
-                          <div style={row.SetTypeStatus === 'Completed' ? groupStyleDone : groupStyle}>
+                          <div style={row.SetTypeStatus == 1 ? groupStyleDone : groupStyle}>
                             <FieldCell label="Set Type" width={70}><EditableText rowId={row.id} column="SetType" initialValue={row.SetType} onSave={saveField} /></FieldCell>
                             <FieldCell label="Category" width={70}><EditableText rowId={row.id} column="Category" initialValue={row.Category} onSave={saveField} /></FieldCell>
-                            <FieldCell label="ST✓" width={30}><InlineDoneCheckbox rowId={row.id} column="SetTypeStatus" checked={row.SetTypeStatus === 'Completed'} onSave={saveField} /></FieldCell>
+                            <FieldCell label="ST✓" width={30}><InlineDoneCheckbox rowId={row.id} column="SetTypeStatus" checked={row.SetTypeStatus == 1} onSave={saveField} /></FieldCell>
                           </div>
                           {/* Cards + Serial To (Memo/Rookie/Auto/Serial live in the Numbers Update tab) */}
                           <div style={groupStyle}>

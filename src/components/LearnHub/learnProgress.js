@@ -1,8 +1,22 @@
 // Learner progress: completion, points, level, streak, and badges.
-// Backed by localStorage. Completion is shared with LearningPaths (cs_learn_progress).
+// localStorage is the fast local cache + guest store; for signed-in users it is
+// synced with the server (/api/learn) so progress persists per-account and
+// across devices. Sync getters stay synchronous (read the cache); server writes
+// happen in the background.
+
+import { API } from '../../config/api'
 
 const PROGRESS_KEY = 'cs_learn_progress'   // array of completed section keys
 const STREAK_KEY = 'cs_learn_streak'       // { last: 'YYYY-MM-DD', count: n }
+const TOKEN_KEY = 'cs_token'
+
+const token = () => { try { return localStorage.getItem(TOKEN_KEY) } catch { return null } }
+function setCompletedLocal(arr) {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify([...new Set(arr)])) } catch {}
+}
+function emitChange() {
+  try { window.dispatchEvent(new Event('cs-learn-progress')) } catch {}
+}
 
 const POINTS_PER_LESSON = 10
 const LESSONS_PER_LEVEL = 5
@@ -64,4 +78,55 @@ export const BADGES = [
 export function getBadges() {
   const s = getStats()
   return BADGES.map(b => ({ ...b, earned: b.test(s) }))
+}
+
+// ── Server sync (signed-in users) ────────────────────────────────────────────
+// Pull server progress, union with any local-only completions, push those up
+// (migrates existing localStorage progress), and adopt the server streak.
+export async function syncFromServer() {
+  if (!token()) return
+  try {
+    const [touchRes, progRes] = await Promise.all([
+      fetch(`${API.BASE}/api/learn/streak/touch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
+      fetch(`${API.BASE}/api/learn/progress`),
+    ])
+    if (progRes.ok) {
+      const d = await progRes.json()
+      const server = new Set(Array.isArray(d.completed) ? d.completed : [])
+      const local = new Set(getCompleted())
+      const localOnly = [...local].filter(k => !server.has(k))
+      setCompletedLocal([...server, ...local])
+      if (localOnly.length) {
+        fetch(`${API.BASE}/api/learn/progress/bulk`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: localOnly }),
+        }).catch(() => {})
+      }
+    }
+    if (touchRes.ok) {
+      const t = await touchRes.json()
+      if (typeof t.streak === 'number') {
+        try { localStorage.setItem(STREAK_KEY, JSON.stringify({ last: todayStr(), count: t.streak })) } catch {}
+      }
+    }
+    emitChange()
+  } catch { /* offline / not critical */ }
+}
+
+export function markComplete(key) {
+  if (!key) return
+  const set = new Set(getCompleted())
+  if (!set.has(key)) { set.add(key); setCompletedLocal([...set]); emitChange() }
+  if (token()) {
+    fetch(`${API.BASE}/api/learn/progress/${encodeURIComponent(key)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    }).catch(() => {})
+  }
+}
+
+export function unmarkComplete(key) {
+  const set = new Set(getCompleted())
+  if (set.has(key)) { set.delete(key); setCompletedLocal([...set]); emitChange() }
+  if (token()) {
+    fetch(`${API.BASE}/api/learn/progress/${encodeURIComponent(key)}`, { method: 'DELETE' }).catch(() => {})
+  }
 }

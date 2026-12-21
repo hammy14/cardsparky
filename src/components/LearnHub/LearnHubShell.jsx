@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { PageHeader } from '../MainLayout'
 import { CATEGORIES, getSection, getCategoriesWithSections, getByCategory, navigateToSection, searchSections, getRelated } from './learnRegistry'
 import ArticleLayout from './ArticleLayout'
-import { touchStreak, getStats } from './learnProgress'
+import { touchStreak, getStats, syncFromServer, markComplete } from './learnProgress'
 import { setLearnHead } from './seo'
 import { trackLearnEvent, fetchPopular } from './analytics'
 
@@ -37,6 +37,7 @@ export default function LearnHubShell() {
   const [activeSection, setActiveSection] = useState(readSectionFromUrl)
   const [query, setQuery] = useState('')
   const [levelFilter, setLevelFilter] = useState('All')
+  const [activeCategory, setActiveCategory] = useState('all')
   const categories = getCategoriesWithSections()
   const lastKey = (() => { try { return localStorage.getItem('cs_learn_last') } catch { return null } })()
   const lastSection = lastKey ? getSection(lastKey) : null
@@ -49,8 +50,8 @@ export default function LearnHubShell() {
     setLearnHead(activeSection ? getSection(activeSection) : null)
   }, [activeSection])
 
-  // Update the daily learning streak once on mount
-  useEffect(() => { touchStreak() }, [])
+  // Update the daily streak (local) and pull/merge server progress on mount.
+  useEffect(() => { touchStreak(); syncFromServer() }, [])
 
   // Most-read (data-driven via analytics)
   const [popular, setPopular] = useState([])
@@ -69,6 +70,9 @@ export default function LearnHubShell() {
     setActiveSection(key)
     try { localStorage.setItem('cs_learn_last', key) } catch {}
     trackLearnEvent(key, 'view')
+    // Auto-mark readable lessons complete on open (sections with a read time).
+    const sec = getSection(key)
+    if (sec?.readTime) markComplete(key)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
@@ -89,7 +93,7 @@ export default function LearnHubShell() {
         </nav>
         {Component ? (
           <ArticleLayout section={section} related={related} onNavigate={openSection}>
-            <Component getByCategory={getByCategory} navigateToSection={navigateToSection} />
+            <Component getByCategory={getByCategory} navigateToSection={navigateToSection} categoriesWithSections={getCategoriesWithSections()} />
           </ArticleLayout>
         ) : <div className="opp-empty">This section is coming soon.</div>}
       </main>
@@ -171,16 +175,18 @@ export default function LearnHubShell() {
           </div>
         )
       })() : (<>
-        {/* Category tiles */}
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+        {/* Persistent category sub-tab bar (level 1). Selecting a tab filters the
+            page to that category; sections open into their own view, and hub
+            sections carry their own sub-tabs (level 3). */}
+        <nav className="sub-tabs" style={{ marginBottom: '1.25rem', padding: 0 }} aria-label="Learn Hub categories">
+          <button className={`sub-tab ${activeCategory === 'all' ? 'sub-tab-active' : ''}`} onClick={() => setActiveCategory('all')}>All</button>
           {categories.map(cat => (
-            <button key={cat.key} onClick={() => { const el = document.getElementById(`cat-${cat.key}`); if (el) el.scrollIntoView({ behavior: 'smooth' }) }}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.8rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text)' }}>
-              <span>{cat.icon}</span><span style={{ fontWeight: 600 }}>{cat.label}</span>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{cat.sections.length}</span>
+            <button key={cat.key} className={`sub-tab ${activeCategory === cat.key ? 'sub-tab-active' : ''}`}
+              onClick={() => setActiveCategory(cat.key)} aria-current={activeCategory === cat.key ? 'page' : undefined}>
+              {cat.icon} {cat.label} <span style={{ opacity: 0.55 }}>{cat.sections.length}</span>
             </button>
           ))}
-        </div>
+        </nav>
 
         {/* Continue learning */}
         {lastSection && (
@@ -195,7 +201,7 @@ export default function LearnHubShell() {
         )}
 
         {/* Featured */}
-        {FEATURED.length > 0 && (
+        {activeCategory === 'all' && FEATURED.length > 0 && (
           <div className="opp-section" style={{ marginBottom: '1.5rem' }}>
             <div className="opp-header"><h3>⭐ Featured</h3></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.75rem', padding: '1rem 1.5rem' }}>
@@ -213,7 +219,7 @@ export default function LearnHubShell() {
         )}
 
         {/* Most read (data-driven) */}
-        {popular.length > 0 && (
+        {activeCategory === 'all' && popular.length > 0 && (
           <div className="opp-section" style={{ marginBottom: '1.5rem' }}>
             <div className="opp-header"><h3>🔥 Most read</h3></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.75rem', padding: '1rem 1.5rem' }}>
@@ -230,14 +236,21 @@ export default function LearnHubShell() {
           </div>
         )}
 
-        {categories.map(cat => (
+        {categories
+          .filter(cat => activeCategory === 'all' || cat.key === activeCategory)
+          .map(cat => {
+          const secs = levelFilter === 'All'
+            ? cat.sections
+            : cat.sections.filter(s => s.level === levelFilter || s.level === 'All')
+          if (!secs.length) return null
+          return (
         <div key={cat.key} id={`cat-${cat.key}`} className="opp-section" style={{ marginBottom: '1.5rem' }}>
           <div className="opp-header">
             <h3>{cat.icon} {cat.label}</h3>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{cat.description}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem', padding: '1rem 1.5rem' }}>
-            {cat.sections.map(s => (
+            {secs.map(s => (
               <button
                 key={s.key}
                 onClick={() => openSection(s.key)}
@@ -256,7 +269,8 @@ export default function LearnHubShell() {
             ))}
           </div>
         </div>
-      ))}
+          )
+        })}
       </>)}
     </main>
   )

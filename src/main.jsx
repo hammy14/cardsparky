@@ -2,8 +2,12 @@ import './config/httpAuth'; // install API auth-token fetch interceptor (must be
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { loadAffiliateConfig } from './config/affiliate';
 import './styles/global.css';
 import './styles/mobile.css';
+
+// Load central affiliate tracking IDs from the backend once at startup.
+loadAffiliateConfig();
 
 // Register service worker for PWA support
 if ('serviceWorker' in navigator) {

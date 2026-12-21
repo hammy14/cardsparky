@@ -129,7 +129,7 @@
   flex-wrap: wrap;
 }
 
-.badge {
+.badges-list .badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -142,7 +142,7 @@
   transition: all 0.2s ease;
 }
 
-.badge:hover {
+.badges-list .badge:hover {
   transform: scale(1.1);
 }
 

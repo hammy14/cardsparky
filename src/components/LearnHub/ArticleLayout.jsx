@@ -44,36 +44,20 @@ export default function ArticleLayout({ section, related = [], onNavigate, child
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  const hasMeta = (section?.level && section.level !== 'All') || section?.readTime
+
   return (
     <article className="learn-article" ref={rootRef} tabIndex={-1} aria-label={section?.title} style={{ outline: 'none' }}>
-      {/* Slim metadata bar (avoids duplicating each page's own title) */}
-      {(section?.level && section.level !== 'All') || section?.readTime ? (
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-          <DifficultyBadge level={section?.level} />
-          <ReadTimePill minutes={section?.readTime} />
-        </div>
-      ) : null}
-
       <div className="learn-article-grid">
-        {/* TOC */}
-        {toc.length >= 2 && (
-          <nav className="learn-article-toc" aria-label="On this page">
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>On this page</div>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {toc.map(i => (
-                <li key={i.id} style={{ marginLeft: i.level === 3 ? '0.75rem' : 0 }}>
-                  <button onClick={() => scrollTo(i.id)}
-                    style={{ background: 'none', border: 'none', textAlign: 'left', padding: '0.2rem 0', cursor: 'pointer', fontSize: '0.8rem', color: activeId === i.id ? 'var(--blue)' : 'var(--text-muted)', fontWeight: activeId === i.id ? 700 : 400 }}>
-                    {i.text}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-
-        {/* Body */}
+        {/* Body (wide, left). The meta chips float to the top-right so the page's
+            own title sits on the same line to their left. */}
         <div ref={bodyRef} className="learn-article-body">
+          {hasMeta && (
+            <div className="learn-article-meta">
+              <DifficultyBadge level={section?.level} />
+              <ReadTimePill minutes={section?.readTime} />
+            </div>
+          )}
           {children}
 
           {/* Related footer */}
@@ -91,6 +75,23 @@ export default function ArticleLayout({ section, related = [], onNavigate, child
             </div>
           )}
         </div>
+
+        {/* TOC — right rail on wide screens */}
+        {toc.length >= 2 && (
+          <nav className="learn-article-toc" aria-label="On this page">
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>On this page</div>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {toc.map(i => (
+                <li key={i.id} style={{ marginLeft: i.level === 3 ? '0.75rem' : 0 }}>
+                  <button onClick={() => scrollTo(i.id)}
+                    style={{ background: 'none', border: 'none', textAlign: 'left', padding: '0.2rem 0', cursor: 'pointer', fontSize: '0.8rem', color: activeId === i.id ? 'var(--blue)' : 'var(--text-muted)', fontWeight: activeId === i.id ? 700 : 400 }}>
+                    {i.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </div>
     </article>
   )

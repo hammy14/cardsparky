@@ -96,6 +96,8 @@ export default function BulkUpdate({ sport }) {
   const [bulkSaving, setBulkSaving] = useState(false)
   const [bulkProgress, setBulkProgress] = useState(null) // { done, total }
   const [markImportedYear, setMarkImportedYear] = useState(true)
+  const [deleteText, setDeleteText] = useState('') // paste IDs to delete
+  const [deleting, setDeleting] = useState(false)
 
   const fetchData = useCallback(() => {
     setLoading(true)
@@ -192,6 +194,36 @@ export default function BulkUpdate({ sport }) {
     }
   }
 
+  // Paste IDs (comma / space / newline separated) -> integers to delete.
+  const deleteIds = useMemo(() => {
+    return [...new Set(
+      deleteText.split(/[^0-9]+/).map(s => parseInt(s, 10)).filter(Number.isInteger)
+    )]
+  }, [deleteText])
+
+  async function submitDelete() {
+    if (!deleteIds.length) { window.alert('No numeric IDs found to delete.'); return }
+    if (!window.confirm(`Permanently DELETE ${deleteIds.length} set${deleteIds.length === 1 ? '' : 's'} from ${sport.label} (${sport.table})?\n\nThis cannot be undone.`)) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`${API.BASE}/api/${sport.db}/research/${sport.table}/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: deleteIds }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Delete failed')
+      const notFound = data.requested - data.deleted
+      window.alert(`Deleted ${data.deleted} set${data.deleted === 1 ? '' : 's'}${notFound > 0 ? ` (${notFound} ID${notFound === 1 ? '' : 's'} not found)` : ''}.`)
+      setDeleteText('')
+      fetchData()
+    } catch (e) {
+      window.alert(`Delete failed: ${e.message}`)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const visibleRows = hideDone ? rows.filter(r => r.status !== 'Done') : rows
 
   if (error) return <div className="opp-error">⚠️ {error}</div>
@@ -263,6 +295,35 @@ export default function BulkUpdate({ sport }) {
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               {parsed.filter(r => r.id && String(r.id).trim()).length} updates ·{' '}
               {parsed.filter(r => !(r.id && String(r.id).trim())).length} new
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Delete by ID panel */}
+      <div className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid #ef4444', borderRadius: 'var(--radius)', padding: '1rem' }}>
+        <h3 style={{ margin: '0 0 0.4rem', fontSize: '0.95rem', fontWeight: 700, color: '#dc2626' }}>🗑 Delete Sets by ID</h3>
+        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem', lineHeight: 1.4 }}>
+          Paste the <strong>ID</strong> values to permanently remove from <strong>{sport.label}</strong> ({sport.table}).
+          Separate by commas, spaces, or new lines. This cannot be undone.
+        </div>
+        <textarea
+          value={deleteText}
+          onChange={e => setDeleteText(e.target.value)}
+          placeholder={"101, 102, 103\n204\n305"}
+          rows={4}
+          style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--gray-400)', borderRadius: 4, fontSize: '0.85rem', fontFamily: 'monospace', background: 'var(--card)', color: 'var(--text)', resize: 'vertical' }}
+        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={submitDelete}
+            disabled={deleting || !deleteIds.length}
+            style={{ padding: '0.35rem 0.9rem', fontSize: '0.85rem', fontWeight: 700, color: '#fff', background: deleting || !deleteIds.length ? 'var(--gray-400)' : '#dc2626', border: 'none', borderRadius: 4, cursor: deleting || !deleteIds.length ? 'not-allowed' : 'pointer' }}>
+            {deleting ? '⏳ Deleting…' : `Delete ${deleteIds.length} ID${deleteIds.length === 1 ? '' : 's'}`}
+          </button>
+          {deleteIds.length > 0 && (
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              {deleteIds.length} unique numeric ID{deleteIds.length === 1 ? '' : 's'} detected
             </span>
           )}
         </div>

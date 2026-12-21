@@ -12,6 +12,7 @@ import EbayPushModal from '../../components/EbayPushModal'
 import CardPricingModal from '../../components/CardPricingModal'
 import CardDetailsDrawer from '../../components/CardDetailsDrawer'
 import MyCardsImportModal from '../../components/MyCardsImportModal'
+import MappingAssistantModal from '../../components/MappingAssistantModal'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { fcur, fnum } from './_shared/formatters'
 import { getMappingStatusBadge } from './_shared/mappingStatus'
@@ -318,6 +319,7 @@ function IndividualCardsInner({ selectedSport = '' }) {
   // Card details drawer state
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false) // CSV import (#2075)
+  const [mappingOpen, setMappingOpen] = useState(false) // mapping assistant (#2076)
   const [selectedCardForDrawer, setSelectedCardForDrawer] = useState(null)
   
   // Price lookup modal state
@@ -1036,6 +1038,7 @@ function IndividualCardsInner({ selectedSport = '' }) {
             <button className="btn-cancel" onClick={fetchData} disabled={loading} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Refresh the list & KPIs">🔄 Refresh</button>
             <button className="btn-cancel" onClick={() => exportIndividualCSV(rows)} disabled={!rows.length} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export the current view to CSV">⬇ Export CSV</button>
             <button className="btn-cancel" onClick={() => setImportOpen(true)} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Bulk import/update cards from a CSV">⬆ Import CSV</button>
+            <button className="btn-cancel" onClick={() => setMappingOpen(true)} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Work through unmapped cards and link each to a price source">🔗 Map Unmapped</button>
             <div style={{ position: 'relative' }} ref={colMenuRef}>
               <button className="btn-cancel" onClick={() => setShowColMenu(s => !s)} aria-expanded={showColMenu} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Show/hide columns">⚙ Columns</button>
               {showColMenu && (
@@ -1090,7 +1093,7 @@ function IndividualCardsInner({ selectedSport = '' }) {
                     const isMapped = !!row.pricecharting_id || !!row.sportscardspro_id
                     return (
                       <tr key={row.ID} style={{ background: needsUpdate ? 'rgba(229,62,62,0.05)' : undefined }}>
-                        <td style={{ width: 132, minWidth: 132, padding: '0.2rem', textAlign: 'center', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>
+                        <td data-col="Actions" style={{ width: 132, minWidth: 132, padding: '0.2rem', textAlign: 'center', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.1rem' }}>
                             <input
                               type="checkbox"
@@ -1137,14 +1140,14 @@ function IndividualCardsInner({ selectedSport = '' }) {
                           </div>
                         </td>
                         {colVisible.Image !== false && (
-                          <td style={{ width: 56, minWidth: 56, textAlign: 'center', padding: '0.15rem' }}>
+                          <td data-col="Image" style={{ width: 56, minWidth: 56, textAlign: 'center', padding: '0.15rem' }}>
                             {row.ImageUrl
                               ? <img src={row.ImageUrl} alt={`${row.Name}`} loading="lazy" onClick={() => setPreviewImg({ url: row.ImageUrl, name: row.Name })} style={{ width: 36, height: 50, objectFit: 'cover', borderRadius: 3, border: '1px solid var(--border)', cursor: 'zoom-in' }} onError={e => { e.target.style.display = 'none' }} />
                               : <span style={{ display: 'inline-flex', width: 36, height: 50, alignItems: 'center', justifyContent: 'center', background: 'var(--gray-100)', borderRadius: 3, fontSize: '1rem' }} title="No image">🃏</span>}
                           </td>
                         )}
                         {COLS.filter(c => colVisible[c.key]).map(c => (
-                          <td key={c.key} data-col={c.key} style={{
+                          <td key={c.key} data-col={c.key} data-label={c.label} style={{
                             ...(c.align === 'right' ? { textAlign: 'right' } : c.align === 'center' ? { textAlign: 'center' } : {}),
                             ...(c.truncate ? { maxWidth: c.max, overflow: 'hidden' } : {}),
                           }}>
@@ -1191,6 +1194,16 @@ function IndividualCardsInner({ selectedSport = '' }) {
       {/* CSV import / upsert (#2075) */}
       {importOpen && (
         <MyCardsImportModal owner={owner} onClose={() => setImportOpen(false)} onDone={fetchData} />
+      )}
+
+      {/* Mapping assistant (#2076) — pick an unmapped card -> open Find & Link */}
+      {mappingOpen && (
+        <MappingAssistantModal
+          owner={owner}
+          sport={applied.sport}
+          onClose={() => setMappingOpen(false)}
+          onPick={(card) => { setMappingOpen(false); openPriceModal(card) }}
+        />
       )}
 
       {/* Unified Pricing Modal (Value / Find & Link / eBay Listings) */}

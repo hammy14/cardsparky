@@ -9,6 +9,7 @@ import MistakesRisksHub from './MistakesRisksHub'
 import CareStorageHub from './CareStorageHub'
 import LearningPaths from './LearningPaths'
 import ProgressDashboard from './ProgressDashboard'
+import CompletionMatrix from './CompletionMatrix'
 import WhereToSellGuide from './WhereToSellGuide'
 import ResearchToolsGuide from './ResearchToolsGuide'
 import SellOnEbayGuide from './SellOnEbayGuide'
@@ -44,6 +45,7 @@ import PhotoGuidePage from '../../pages/PhotoGuidePage'
 // Care & storage components are composed inside CareStorageHub
 // Reference
 import NewsletterPage from '../../pages/NewsletterPage'
+import HobbyNewsGuide from './HobbyNewsGuide'
 
 export const LEVELS = ['Beginner', 'Intermediate', 'Expert', 'All']
 
@@ -109,6 +111,16 @@ export const SECTIONS = [
     summary: 'Track your badges, levels, streaks, and learning progress.',
     Component: ProgressDashboard,
   },
+  {
+    key: 'completion-matrix',
+    title: 'Progress Matrix',
+    category: 'academy',
+    level: 'All',
+    readTime: null,
+    tags: ['progress', 'matrix', 'completion'],
+    summary: 'A clickable grid of every section and what you have completed.',
+    Component: CompletionMatrix,
+  },
   // ── Start Here ──
   { key: 'learning-paths', title: 'Learning Paths', category: 'start-here', level: 'All', readTime: null, tags: ['paths', 'guided', 'progress'], summary: 'Guided journeys (Beginner→Expert, Collector, Flipper/Seller) with progress tracking.', Component: LearningPaths },
   { key: 'track-cardsparky', title: 'Track Your Cards with CardSparky', category: 'start-here', level: 'Beginner', readTime: 8, tags: ['onboarding', 'tracking', 'portfolio', 'how-to'], summary: 'Use My Cards, price mapping, summaries, and Portfolio to track your collection end to end.', Component: TrackWithCardSparky },
@@ -142,6 +154,7 @@ export const SECTIONS = [
   // ── Care & Storage ──
   { key: 'care-storage', title: 'Care & Storage', category: 'care', level: 'Beginner', readTime: 16, tags: ['storage', 'care', 'shipping', 'defects'], summary: 'Protect, store, and ship your cards — plus an imperfections reference.', Component: CareStorageHub },
   // ── Reference ──
+  { key: 'hobby-news', title: 'Hobby News', category: 'reference', level: 'All', readTime: null, tags: ['news', 'industry', 'updates', 'manufacturers'], summary: 'The latest manufacturer and industry news across the hobby, updated regularly.', Component: HobbyNewsGuide },
   { key: 'research-tools', title: 'Research Tools & Sites', category: 'reference', level: 'All', readTime: 8, tags: ['research', 'pricing', 'tools', 'directory'], summary: 'A directory of external price/research tools and how each pairs with CardSparky.', Component: ResearchToolsGuide },
   { key: 'glossary', title: 'Card Glossary', category: 'reference', level: 'All', readTime: null, tags: ['glossary', 'reference', 'grading', 'selling'], summary: 'A single searchable glossary of sports-card and buy/sell terms.', Component: GlossaryHub },
   { key: 'newsletter', title: 'Newsletter', category: 'reference', level: 'All', readTime: null, tags: ['newsletter', 'updates'], summary: 'Subscribe for hobby news and CardSparky updates.', Component: NewsletterPage },

@@ -831,6 +831,123 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 }
 .home-complete-btn:hover { background: var(--green); color: white; }
 
+/* Home tile grids (Hobby News, New & Recent Sets, Shop & Grade).
+   One shared grid + equal-height tile so rows line up instead of looking ragged. */
+.home-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.home-tile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+a.home-tile:hover,
+.home-tile:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+}
+/* Fixed-height media area so cards with and without an image still align. */
+.home-tile-media {
+  position: relative;
+  width: 100%;
+  height: 130px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--brand), var(--brand-hover));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-tile-media-fallback {
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(255,255,255,0.85);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+.home-tile-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 0.85rem;
+  gap: 0.4rem;
+}
+.home-tile-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.home-tile-date { font-size: 0.72rem; color: var(--text-muted); }
+.home-tile-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.home-tile-summary {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* A footer pinned to the bottom keeps CTAs on one baseline across a row. */
+.home-tile-foot {
+  margin-top: auto;
+  padding-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Home discovery sub-tabs */
+.home-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+}
+.home-subtab {
+  padding: 0.45rem 0.95rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.home-subtab:hover { background: var(--gray-50); color: var(--text); }
+.home-subtab.active { background: var(--blue); color: #fff; }
+.home-subtab-panel { animation: fadeIn 0.2s ease; }
+
 /* Admin Page */
 .admin-content { padding: 1.5rem; }
 .admin-section-title { font-size: 0.9rem; color: var(--text); font-weight: 600; margin-bottom: 1rem; }
@@ -1559,13 +1676,21 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 }
 
 /* Learn Hub article reading layout */
-.learn-article { max-width: 1000px; margin: 0 auto; }
+.learn-article { max-width: 1240px; margin: 0 auto; }
 .learn-article-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
 .learn-article-body { min-width: 0; }
-@media (min-width: 1000px) {
-  .learn-article-grid { grid-template-columns: 200px 1fr; }
+/* Difficulty + read-time chips float to the top-right of the body so the page's
+   own title sits on the same line to their left (not pushed down by a TOC). */
+.learn-article-meta { float: right; display: flex; gap: 0.5rem; align-items: center; margin: 0.1rem 0 0.5rem 1rem; }
+@media (min-width: 1200px) {
+  /* Body on the left (full width), TOC as a narrow sticky right rail. */
+  .learn-article-grid { grid-template-columns: minmax(0, 1fr) 230px; align-items: start; }
   .learn-article-toc {
     position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem);
     overflow-y: auto;
   }
+}
+@media (max-width: 1199px) {
+  /* Below the rail breakpoint, drop the TOC so the body uses the full width. */
+  .learn-article-toc { display: none; }
 }

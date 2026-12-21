@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { PageHeader } from '../MainLayout'
+import { getCompleted, markComplete, unmarkComplete } from './learnProgress'
 
 // Ordered learning journeys. Steps reference registry section keys.
 // Titles are inlined to avoid importing learnRegistry (prevents a circular import).
@@ -57,28 +58,25 @@ const PATHS = [
   },
 ]
 
-const PROGRESS_KEY = 'cs_learn_progress'
-
-function loadProgress() {
-  try { return new Set(JSON.parse(localStorage.getItem(PROGRESS_KEY)) || []) }
-  catch { return new Set() }
-}
-function saveProgress(set) {
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify([...set]))
-}
-
 export default function LearningPaths({ navigateToSection } = {}) {
-  const [completed, setCompleted] = useState(loadProgress)
+  const [completed, setCompleted] = useState(() => new Set(getCompleted()))
   const [openPath, setOpenPath] = useState(null)
 
-  useEffect(() => { saveProgress(completed) }, [completed])
+  // Reflect progress changed elsewhere (mark-on-read, server sync).
+  useEffect(() => {
+    const refresh = () => setCompleted(new Set(getCompleted()))
+    window.addEventListener('cs-learn-progress', refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener('cs-learn-progress', refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
 
+  // Write through the shared store so completions persist server-side too.
   function toggle(key) {
-    setCompleted(prev => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key); else next.add(key)
-      return next
-    })
+    if (completed.has(key)) unmarkComplete(key); else markComplete(key)
+    setCompleted(new Set(getCompleted()))
   }
 
   const path = PATHS.find(p => p.key === openPath)
@@ -131,7 +129,7 @@ export default function LearningPaths({ navigateToSection } = {}) {
   return (
     <div>
       <PageHeader title="🧭 Learning Paths" subtitle="Follow a guided journey and track your progress." />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '1rem' }}>
         {PATHS.map(p => {
           const doneCount = p.steps.filter(s => completed.has(s.key)).length
           const pct = Math.round((doneCount / p.steps.length) * 100)

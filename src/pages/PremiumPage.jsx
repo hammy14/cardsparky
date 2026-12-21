@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth, TIERS, TIER_META, TIER_LIMITS, tierRank } from '../context/AuthContext'
 import { useToast } from '../components/Toast'
 import { API } from '../config/api'
+import { track } from '../utils/track'
 import '../styles/premium.css'
 
 // Marketing-friendly feature bullets per tier (each tier includes the ones below it)
@@ -59,6 +60,7 @@ export default function PremiumPage() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Request failed')
+      track('plan_request', { requested_plan: plan })
       showToast(data.message || 'Request received — an admin will review it shortly.', 'success')
     } catch (err) {
       showToast(`❌ ${err.message}`, 'error')

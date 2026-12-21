@@ -2,8 +2,10 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../components/Toast'
 import { API } from '../../config/api'
+import { track } from '../../utils/track'
 import PriceSearchButton from '../../components/AddCards/PriceSearchButton'
 import PostPriceModal from '../../components/AddCards/PostPriceModal'
+import AddCardWizard from '../../components/AddCards/AddCardWizard'
 import DuplicateWarningModal from '../../components/AddCards/DuplicateWarningModal'
 import { validateForm, validateField, hasErrors } from '../../utils/cardFormValidation'
 import { debounceAsync } from '../../utils/debounce'
@@ -164,6 +166,7 @@ export default function AddCards() {
   const [refreshRecent, setRefreshRecent] = useState(0)
   const [editingId, setEditingId] = useState(null)
   const [mode, setMode] = useState('single')
+  const [wizardOpen, setWizardOpen] = useState(false) // guided wizard (#2070)
   const [bulkRows, setBulkRows] = useState([{ ...EMPTY }])
   const [nameSuggestions, setNameSuggestions] = useState([])
   const [numberSuggestions, setNumberSuggestions] = useState([])
@@ -257,6 +260,7 @@ export default function AddCards() {
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error)
+    if (!isEditing) track('add_to_collection', { sport: data.Sport || null, set: data.Card || null })
     return json
   }
 
@@ -420,6 +424,9 @@ export default function AddCards() {
         <div className="opp-header" style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--card)' }}>
           <h3>{editingId ? '✏️ Edit Card' : '➕ Add a Card'}</h3>
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+            {!editingId && (
+              <button type="button" className="btn-cancel" onClick={() => setWizardOpen(true)} style={{ fontSize: '0.78rem', padding: '0.3rem 0.7rem' }} title="Guided step-by-step add with set autocomplete from the catalog">🪄 Wizard</button>
+            )}
             {mode === 'single' && !editingId && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }} title="How many copies (separate rows) to create">
                 <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Qty rows</label>
@@ -831,6 +838,15 @@ export default function AddCards() {
       </div>
 
       <RecentCards owner={owner} refresh={refreshRecent} onEdit={handleEdit} />
+
+      {/* Guided Add-Card wizard (#2070) */}
+      {wizardOpen && (
+        <AddCardWizard
+          owner={owner}
+          onClose={() => setWizardOpen(false)}
+          onAdded={() => { setRefreshRecent(r => r + 1); showToast('✅ Card added', 'success') }}
+        />
+      )}
 
       {/* Post-Price Modal - Shows after applying price */}
       <PostPriceModal
