@@ -8,6 +8,11 @@ import ebayAdvancedRoutes from './routes/ebayAdvanced.js'
 import ebayTasks888_895Routes from './routes/ebayTasks888_895.js'
 import mobileRoutes, { setMobileWishlistPool } from './routes/mobile.js'
 import { createWishlistRouter } from './routes/wishlist.js'
+
+// sport label (lowercased) -> { db, table } for the per-sport set catalogs,
+// used to compute real set-completion % from the research databases.
+// (SPORT_MAP is imported from ./src/config/sports.js below.)
+const buildSportDb = () => { const m = {}; for (const s of SPORT_MAP) m[s.label.toLowerCase()] = { db: s.db, table: s.table }; return m }
 // Single source of truth for the category->db/table map (shared with the
 // frontend). Used to derive the server-side table/db allow-lists.
 import { VALID_SET_TABLES as SPORT_SET_TABLES, SPORT_MAP } from './src/config/sports.js'
@@ -3596,6 +3601,37 @@ app.post('/api/ebay/oauth/disconnect', async (req, res) => {
   }
 })
 
+// Persist which CardValue rows have been listed on eBay and under what SKU/offer
+// (task #2361), so the collection can show listed status and avoid duplicates.
+let _ebayCardSkuMapReady = false
+async function ensureEbayCardSkuMap() {
+  if (_ebayCardSkuMapReady || !pools['IndCards']) return
+  await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS ebay_card_sku_map (
+    card_id INT NOT NULL,
+    owner VARCHAR(25) NOT NULL,
+    sku VARCHAR(64) NOT NULL,
+    offer_id VARCHAR(64) NULL,
+    listing_id VARCHAR(64) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'listed',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (card_id, owner),
+    UNIQUE KEY uniq_sku (sku),
+    KEY idx_owner (owner)
+  )`).catch(() => {})
+  _ebayCardSkuMapReady = true
+}
+async function recordEbayCardSku({ cardId, owner, sku, offerId = null, listingId = null, status = 'listed' }) {
+  if (!pools['IndCards']) return
+  await ensureEbayCardSkuMap()
+  await pools['IndCards'].query(
+    `INSERT INTO ebay_card_sku_map (card_id, owner, sku, offer_id, listing_id, status)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE sku = VALUES(sku), offer_id = VALUES(offer_id),
+       listing_id = VALUES(listing_id), status = VALUES(status)`,
+    [cardId, owner, sku, offerId, listingId, status]
+  )
+}
+
 // Push a card to eBay: creates a real inventory item + offer + publishes it
 // under the caller's own connected eBay seller account.
 app.post('/api/mycards/push-to-ebay', async (req, res) => {
@@ -3619,7 +3655,7 @@ app.post('/api/mycards/push-to-ebay', async (req, res) => {
     // and category resolution, grade for condition/description).
     const [[card]] = await pools['IndCards'].query(
       `SELECT ID, Sport, Year, Card, Name, Number, Type, GradingCompany, Grade,
-              ImageUrl, UngradedPrice
+              RookieCard, SerielNumbered, ImageUrl, UngradedPrice
        FROM CardValue WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`,
       [cardId, owner]
     )
@@ -3639,33 +3675,36 @@ app.post('/api/mycards/push-to-ebay', async (req, res) => {
       })
     }
 
-    const title = [card.Year, card.Card, card.Name, card.Number ? `#${card.Number}` : '']
-      .filter(Boolean).join(' ').slice(0, 80) // eBay title limit is 80 chars
-    const conditionDesc = card.GradingCompany && card.Grade
-      ? `Graded ${card.GradingCompany} ${card.Grade}.`
-      : (condition || 'Ungraded.')
-    const fullDescription = description || `${title}. ${conditionDesc} Sport: ${card.Sport || 'N/A'}.`
-    const sku = `CS-${card.ID}`
+    // Build SKU, title, description, condition, and enriched item aspects from
+    // the card via the shared mapper (task #2361) so every list-on-eBay entry
+    // point produces consistent, aspect-rich listings.
+    const { buildCardListingFields } = await import('./src/services/cardToEbay.js')
+    const fields = buildCardListingFields(card, { condition, description })
 
     const { default: EbayListingService } = await import('./src/services/ebayListing.js')
     const oauth = await getEbayOAuth()
     const listingService = new EbayListingService(oauth, userId)
 
     const result = await listingService.publishCardListing({
-      sku,
-      title: title || `${card.Sport || ''} Card`.trim(),
-      description: fullDescription,
+      sku: fields.sku,
+      title: fields.title,
+      description: fields.description,
       imageUrls,
-      condition: card.GradingCompany ? 'USED' : (condition === 'New' ? 'NEW' : 'USED'),
-      aspects: {
-        Sport: card.Sport ? [card.Sport] : undefined,
-        Year: card.Year ? [String(card.Year)] : undefined,
-        Player: card.Name ? [card.Name] : undefined,
-      },
+      condition: fields.condition,
+      aspects: fields.aspects,
       price: parseFloat(listingPrice),
       quantity: parseInt(quantity) || 1,
-      categoryQuery: `${card.Sport || ''} trading card ${card.Card || ''}`.trim(),
+      categoryQuery: fields.categoryQuery,
     })
+
+    // Record the card -> SKU/listing link so the collection knows what's listed.
+    await recordEbayCardSku({
+      cardId: card.ID,
+      owner,
+      sku: fields.sku,
+      offerId: result?.offerId || null,
+      listingId: result?.listingId || null,
+    }).catch(() => {})
 
     res.json({
       ok: true,
@@ -4213,6 +4252,208 @@ app.get('/api/ebay/inventory/stats', async (req, res) => {
 // steps if a lower-level API is needed later.
 import EbayListingService from './src/services/ebayListing.js'
 
+// ── eBay listing drafts (task #2362) ───────────────────────────────────────────
+// eBay has no server-side "draft" resource (the old fake draft routes were
+// removed). These drafts are LOCAL: a seller composes a listing here, we store
+// it in our DB, and "publish" runs the real inventory->offer->publish flow via
+// EbayListingService.publishCardListing().
+let _ebayListingDraftsReady = false
+async function ensureEbayListingDrafts() {
+  if (_ebayListingDraftsReady || !pools['IndCards']) return
+  await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS ebay_card_listing_drafts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner VARCHAR(25) NOT NULL,
+    card_id INT NULL,
+    sku VARCHAR(64) NULL,
+    title VARCHAR(120) NOT NULL,
+    description TEXT NULL,
+    price DECIMAL(10,2) NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    \`condition\` VARCHAR(30) NOT NULL DEFAULT 'USED',
+    category VARCHAR(120) NULL,
+    aspects JSON NULL,
+    image_urls JSON NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    offer_id VARCHAR(64) NULL,
+    listing_id VARCHAR(64) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_owner (owner),
+    KEY idx_owner_status (owner, status)
+  )`).catch(() => {})
+  _ebayListingDraftsReady = true
+}
+function parseJsonCol(v, fallback) {
+  if (v == null) return fallback
+  if (typeof v === 'object') return v
+  try { return JSON.parse(v) } catch { return fallback }
+}
+
+// List the caller's drafts
+app.get('/api/ebay/listings/drafts', async (req, res) => {
+  const owner = req.query.owner
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingDrafts()
+    const [rows] = await pools['IndCards'].query(
+      `SELECT * FROM ebay_card_listing_drafts WHERE LOWER(owner) = LOWER(?) ORDER BY updated_at DESC`,
+      [owner]
+    )
+    const drafts = rows.map(r => ({ ...r, aspects: parseJsonCol(r.aspects, {}), image_urls: parseJsonCol(r.image_urls, []) }))
+    res.json({ drafts })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Create a draft. If card_id is supplied, fields are prefilled from the card via
+// the shared mapper so drafts and direct pushes stay consistent.
+app.post('/api/ebay/listings/drafts', async (req, res) => {
+  const { owner, cardId, title, description, price, quantity, condition, category, aspects, imageUrls } = req.body || {}
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingDrafts()
+    let draft = { title, description, price, quantity, condition, category, aspects, imageUrls, sku: null, cardId: cardId || null }
+    if (cardId) {
+      const [[card]] = await pools['IndCards'].query(
+        `SELECT ID, Sport, Year, Card, Name, Number, Type, GradingCompany, Grade,
+                RookieCard, SerielNumbered, ImageUrl FROM CardValue
+         WHERE ID = ? AND LOWER(Owner) = LOWER(?) LIMIT 1`,
+        [cardId, owner]
+      )
+      if (!card) return res.status(404).json({ error: 'Card not found' })
+      const { buildCardListingFields } = await import('./src/services/cardToEbay.js')
+      const f = buildCardListingFields(card, { condition, description })
+      draft = {
+        title: title || f.title,
+        description: description || f.description,
+        price: price != null ? price : null,
+        quantity: quantity || 1,
+        condition: condition || f.condition,
+        category: category || f.categoryQuery,
+        aspects: aspects || f.aspects,
+        imageUrls: imageUrls || (card.ImageUrl && /^https?:\/\//i.test(card.ImageUrl) ? [card.ImageUrl] : []),
+        sku: f.sku,
+        cardId: card.ID,
+      }
+    }
+    if (!draft.title) return res.status(400).json({ error: 'title is required' })
+    const [result] = await pools['IndCards'].query(
+      `INSERT INTO ebay_card_listing_drafts
+        (owner, card_id, sku, title, description, price, quantity, \`condition\`, category, aspects, image_urls)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [owner, draft.cardId, draft.sku, String(draft.title).slice(0, 120), draft.description || null,
+       draft.price != null ? draft.price : null, parseInt(draft.quantity) || 1, draft.condition || 'USED',
+       draft.category || null, JSON.stringify(draft.aspects || {}), JSON.stringify(draft.imageUrls || [])]
+    )
+    res.json({ ok: true, id: result.insertId })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Update a draft
+app.put('/api/ebay/listings/drafts/:id', async (req, res) => {
+  const { owner, title, description, price, quantity, condition, category, aspects, imageUrls } = req.body || {}
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingDrafts()
+    const [result] = await pools['IndCards'].query(
+      `UPDATE ebay_card_listing_drafts SET
+        title = COALESCE(?, title), description = COALESCE(?, description),
+        price = COALESCE(?, price), quantity = COALESCE(?, quantity),
+        \`condition\` = COALESCE(?, \`condition\`), category = COALESCE(?, category),
+        aspects = COALESCE(?, aspects), image_urls = COALESCE(?, image_urls)
+       WHERE id = ? AND LOWER(owner) = LOWER(?) AND status = 'draft'`,
+      [title != null ? String(title).slice(0, 120) : null, description ?? null,
+       price ?? null, quantity != null ? parseInt(quantity) : null,
+       condition ?? null, category ?? null,
+       aspects != null ? JSON.stringify(aspects) : null,
+       imageUrls != null ? JSON.stringify(imageUrls) : null,
+       req.params.id, owner]
+    )
+    if (!result.affectedRows) return res.status(404).json({ error: 'Draft not found or already published' })
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Delete a draft
+app.delete('/api/ebay/listings/drafts/:id', async (req, res) => {
+  const owner = req.query.owner || req.body?.owner
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingDrafts()
+    const [result] = await pools['IndCards'].query(
+      `DELETE FROM ebay_card_listing_drafts WHERE id = ? AND LOWER(owner) = LOWER(?)`,
+      [req.params.id, owner]
+    )
+    if (!result.affectedRows) return res.status(404).json({ error: 'Draft not found' })
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Publish a draft: runs the real inventory->offer->publish flow on eBay.
+app.post('/api/ebay/listings/drafts/:id/publish', async (req, res) => {
+  const owner = req.body?.owner || req.query.owner
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  if (!(await requireTier(owner, 'elite', res))) return
+  try {
+    await ensureEbayListingDrafts()
+    const [[draft]] = await pools['IndCards'].query(
+      `SELECT * FROM ebay_card_listing_drafts WHERE id = ? AND LOWER(owner) = LOWER(?) LIMIT 1`,
+      [req.params.id, owner]
+    )
+    if (!draft) return res.status(404).json({ error: 'Draft not found' })
+    if (draft.status === 'published') return res.status(409).json({ error: 'Draft already published' })
+    if (draft.price == null || isNaN(parseFloat(draft.price))) {
+      return res.status(400).json({ error: 'Set a price on the draft before publishing' })
+    }
+    const imageUrls = parseJsonCol(draft.image_urls, [])
+    if (!imageUrls.length) {
+      return res.status(400).json({ error: 'eBay requires at least one public image URL to publish.', code: 'EBAY_IMAGE_REQUIRED' })
+    }
+    const userId = await getUserIdByOwner(owner)
+    if (!userId) return res.status(404).json({ error: 'User not found' })
+    const sku = draft.sku || (draft.card_id ? `CS-${draft.card_id}` : `CS-DRAFT-${draft.id}`)
+    const oauth = await getEbayOAuth()
+    const listingService = new EbayListingService(oauth, userId)
+    const result = await listingService.publishCardListing({
+      sku,
+      title: draft.title,
+      description: draft.description || draft.title,
+      imageUrls,
+      condition: draft.condition || 'USED',
+      aspects: parseJsonCol(draft.aspects, {}),
+      price: parseFloat(draft.price),
+      quantity: parseInt(draft.quantity) || 1,
+      categoryQuery: draft.category || 'trading card',
+    })
+    await pools['IndCards'].query(
+      `UPDATE ebay_card_listing_drafts SET status = 'published', sku = ?, offer_id = ?, listing_id = ? WHERE id = ?`,
+      [sku, result?.offerId || null, result?.listingId || null, draft.id]
+    )
+    if (draft.card_id) {
+      await recordEbayCardSku({ cardId: draft.card_id, owner, sku, offerId: result?.offerId || null, listingId: result?.listingId || null }).catch(() => {})
+    }
+    res.json({ ok: true, message: 'Draft published to eBay', ebay: result })
+  } catch (err) {
+    if (err.code === 'EBAY_NOT_CONNECTED') return res.status(409).json({ error: err.message, code: err.code, connectUrl: '/api/ebay/oauth/login' })
+    if (err.code === 'EBAY_SELLER_NOT_READY') return res.status(409).json({ error: err.message, code: err.code, missing: err.missing })
+    if (err.code === 'EBAY_CATEGORY_NOT_FOUND') return res.status(422).json({ error: err.message, code: err.code })
+    console.error('[eBay Draft Publish] Error:', err)
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // ── eBay Phase 2: Order Management ─────────────────────────────────────────────
 import EbayOrderService from './src/services/ebayOrder.js'
 
@@ -4379,10 +4620,19 @@ app.get('/api/ebay/orders/stats/:days', async (req, res) => {
 // ── eBay Phase 2: Pricing & Promotion Management ────────────────────────────────
 import EbayPricingService from './src/services/ebayPricing.js'
 
+// Build an owner-scoped, MySQL-backed pricing service (task #2363). Rules and
+// promotions persist in ebay_pricing_rules / ebay_promotions keyed by owner.
+function pricingService(req, res) {
+  const owner = req.query.owner || req.body?.owner
+  if (!owner) { res.status(400).json({ error: 'owner is required' }); return null }
+  if (!pools['IndCards']) { res.status(400).json({ error: 'IndCards not configured' }); return null }
+  return new EbayPricingService(pools['IndCards'], owner)
+}
+
 app.post('/api/ebay/pricing/rules', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const result = service.createPriceRule(req.body.name, req.body)
+    const service = pricingService(req, res); if (!service) return
+    const result = await service.createPriceRule(req.body.name, req.body)
     res.json(result)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4391,8 +4641,8 @@ app.post('/api/ebay/pricing/rules', async (req, res) => {
 
 app.get('/api/ebay/pricing/rules', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const rules = service.listPriceRules()
+    const service = pricingService(req, res); if (!service) return
+    const rules = await service.listPriceRules()
     res.json({ success: true, rules })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4401,8 +4651,8 @@ app.get('/api/ebay/pricing/rules', async (req, res) => {
 
 app.get('/api/ebay/pricing/rules/:name', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const rule = service.getPriceRule(req.params.name)
+    const service = pricingService(req, res); if (!service) return
+    const rule = await service.getPriceRule(req.params.name)
     res.json({ success: true, rule })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4411,8 +4661,8 @@ app.get('/api/ebay/pricing/rules/:name', async (req, res) => {
 
 app.delete('/api/ebay/pricing/rules/:name', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const result = service.deletePriceRule(req.params.name)
+    const service = pricingService(req, res); if (!service) return
+    const result = await service.deletePriceRule(req.params.name)
     res.json(result)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4421,8 +4671,8 @@ app.delete('/api/ebay/pricing/rules/:name', async (req, res) => {
 
 app.post('/api/ebay/pricing/apply-rule', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const newPrice = service.applyPriceRule(req.body.basePrice, req.body.ruleName)
+    const service = pricingService(req, res); if (!service) return
+    const newPrice = await service.applyPriceRule(req.body.basePrice, req.body.ruleName)
     res.json({ success: true, basePrice: req.body.basePrice, newPrice })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4431,8 +4681,8 @@ app.post('/api/ebay/pricing/apply-rule', async (req, res) => {
 
 app.post('/api/ebay/pricing/promotions', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const result = service.createPromotionTemplate(req.body.name, req.body)
+    const service = pricingService(req, res); if (!service) return
+    const result = await service.createPromotionTemplate(req.body.name, req.body)
     res.json(result)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4441,8 +4691,8 @@ app.post('/api/ebay/pricing/promotions', async (req, res) => {
 
 app.get('/api/ebay/pricing/promotions', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const promotions = service.listPromotionTemplates()
+    const service = pricingService(req, res); if (!service) return
+    const promotions = await service.listPromotionTemplates()
     res.json({ success: true, promotions })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4451,8 +4701,8 @@ app.get('/api/ebay/pricing/promotions', async (req, res) => {
 
 app.get('/api/ebay/pricing/promotions/:name', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const promotion = service.getPromotionTemplate(req.params.name)
+    const service = pricingService(req, res); if (!service) return
+    const promotion = await service.getPromotionTemplate(req.params.name)
     res.json({ success: true, promotion })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4461,8 +4711,8 @@ app.get('/api/ebay/pricing/promotions/:name', async (req, res) => {
 
 app.delete('/api/ebay/pricing/promotions/:name', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const result = service.deletePromotionTemplate(req.params.name)
+    const service = pricingService(req, res); if (!service) return
+    const result = await service.deletePromotionTemplate(req.params.name)
     res.json(result)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4471,8 +4721,8 @@ app.delete('/api/ebay/pricing/promotions/:name', async (req, res) => {
 
 app.post('/api/ebay/pricing/calculate-promotional-price', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const price = service.calculatePromotionalPrice(
+    const service = pricingService(req, res); if (!service) return
+    const price = await service.calculatePromotionalPrice(
       req.body.basePrice,
       req.body.templateName,
       req.body.quantity
@@ -4485,8 +4735,8 @@ app.post('/api/ebay/pricing/calculate-promotional-price', async (req, res) => {
 
 app.post('/api/ebay/pricing/bulk-update', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const result = service.bulkUpdatePrices(req.body.updates)
+    const service = pricingService(req, res); if (!service) return
+    const result = await service.bulkUpdatePrices(req.body.updates)
     res.json(result)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4495,7 +4745,7 @@ app.post('/api/ebay/pricing/bulk-update', async (req, res) => {
 
 app.get('/api/ebay/pricing/history/:sku', async (req, res) => {
   try {
-    const service = new EbayPricingService()
+    const service = pricingService(req, res); if (!service) return
     const history = service.getPriceHistory(req.params.sku, req.query.limit)
     res.json({ success: true, sku: req.params.sku, history })
   } catch (err) {
@@ -4505,7 +4755,7 @@ app.get('/api/ebay/pricing/history/:sku', async (req, res) => {
 
 app.get('/api/ebay/pricing/stats/:sku', async (req, res) => {
   try {
-    const service = new EbayPricingService()
+    const service = pricingService(req, res); if (!service) return
     const stats = service.getPriceStatistics(req.params.sku)
     res.json(stats)
   } catch (err) {
@@ -4515,8 +4765,8 @@ app.get('/api/ebay/pricing/stats/:sku', async (req, res) => {
 
 app.post('/api/ebay/pricing/track-promotion', async (req, res) => {
   try {
-    const service = new EbayPricingService()
-    const performance = service.trackPromotionPerformance(req.body.templateName, req.body.metrics)
+    const service = pricingService(req, res); if (!service) return
+    const performance = await service.trackPromotionPerformance(req.body.templateName, req.body.metrics)
     res.json(performance)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -4715,15 +4965,48 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
   const owner = req.query.owner
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  const P = pools['IndCards']
   try {
-    const [[r]] = await pools['IndCards'].query(
-      `SELECT COUNT(*) AS totalCards,
-              COALESCE(SUM(UngradedPrice), 0) AS totalValue,
-              COALESCE(MAX(UngradedPrice), 0) AS maxValue,
-              SUM(CASE WHEN GradingCompany IS NOT NULL AND GradingCompany <> '' THEN 1 ELSE 0 END) AS gradedCards
-         FROM CardValue WHERE LOWER(Owner) = LOWER(?)`,
-      [owner]
-    )
+    const results = await Promise.all([
+      // Summary KPIs (value basis = SUM(UngradedPrice), matching the My Cards summary).
+      P.query(
+        `SELECT COUNT(*) AS totalCards,
+                COALESCE(SUM(UngradedPrice), 0) AS totalValue,
+                COALESCE(MAX(UngradedPrice), 0) AS maxValue,
+                SUM(CASE WHEN GradingCompany IS NOT NULL AND GradingCompany <> '' THEN 1 ELSE 0 END) AS gradedCards
+           FROM CardValue WHERE LOWER(Owner) = LOWER(?)`, [owner]),
+      // By sport
+      P.query(
+        `SELECT COALESCE(NULLIF(Sport,''),'Unknown') AS sport, COUNT(*) AS cards, COALESCE(SUM(UngradedPrice),0) AS value
+           FROM CardValue WHERE LOWER(Owner)=LOWER(?) GROUP BY sport ORDER BY value DESC`, [owner]),
+      // By card type (Base / Insert / Parallel / Other)
+      P.query(
+        `SELECT CASE
+             WHEN LOWER(Type) LIKE '%parallel%' THEN 'Parallel'
+             WHEN LOWER(Type) LIKE '%insert%' THEN 'Insert'
+             WHEN Type IS NULL OR Type='' OR LOWER(Type) LIKE '%base%' THEN 'Base'
+             ELSE 'Other' END AS type,
+           COUNT(*) AS cards, COALESCE(SUM(UngradedPrice),0) AS value
+           FROM CardValue WHERE LOWER(Owner)=LOWER(?) GROUP BY type ORDER BY cards DESC`, [owner]),
+      // By manufacturer (keyword-derived from the set name, grouped to parent company)
+      P.query(
+        `SELECT CASE
+             WHEN Card LIKE '%Bowman%' THEN 'Bowman (Topps)'
+             WHEN Card LIKE '%Topps%' THEN 'Topps'
+             WHEN Card LIKE '%Prizm%' OR Card LIKE '%Donruss%' OR Card LIKE '%Optic%' OR Card LIKE '%Select%' OR Card LIKE '%Mosaic%' OR Card LIKE '%Contenders%' OR Card LIKE '%Chronicles%' OR Card LIKE '%Panini%' OR Card LIKE '%Score%' THEN 'Panini'
+             WHEN Card LIKE '%Upper Deck%' THEN 'Upper Deck'
+             WHEN Card LIKE '%Fleer%' THEN 'Fleer'
+             WHEN Card LIKE '%Leaf%' THEN 'Leaf'
+             ELSE 'Other' END AS manufacturer,
+           COUNT(*) AS cards, COALESCE(SUM(UngradedPrice),0) AS value
+           FROM CardValue WHERE LOWER(Owner)=LOWER(?) GROUP BY manufacturer ORDER BY cards DESC`, [owner]),
+      // Acquisition timing (when entered), by month, last 12
+      P.query(
+        `SELECT DATE_FORMAT(created_at,'%Y-%m') AS period, COUNT(*) AS cards, COALESCE(SUM(Cost),0) AS cost
+           FROM CardValue WHERE LOWER(Owner)=LOWER(?) AND created_at IS NOT NULL
+          GROUP BY period ORDER BY period DESC LIMIT 12`, [owner]),
+    ])
+    const r = results[0][0][0]
     const totalCards = Number(r?.totalCards ?? 0)
     const totalValue = Number(r?.totalValue ?? 0)
     const gradedCards = Number(r?.gradedCards ?? 0)
@@ -4734,6 +5017,10 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
       maxValue: Number(r?.maxValue ?? 0),
       gradedCards,
       rawCards: totalCards - gradedCards,
+      bySport: results[1][0].map(x => ({ sport: x.sport, cards: Number(x.cards), value: Number(x.value) })),
+      byType: results[2][0].map(x => ({ type: x.type, cards: Number(x.cards), value: Number(x.value) })),
+      byManufacturer: results[3][0].map(x => ({ manufacturer: x.manufacturer, cards: Number(x.cards), value: Number(x.value) })),
+      byAcquisition: results[4][0].map(x => ({ period: x.period, cards: Number(x.cards), cost: Number(x.cost) })).reverse(),
     })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
@@ -4760,7 +5047,7 @@ app.get('/api/portfolio/registry', async (req, res) => {
         LIMIT 100`,
       [owner]
     )
-    res.json((rows || []).map(r => ({
+    const out = (rows || []).map(r => ({
       sport: r.sport,
       year: r.year,
       setName: r.setName,
@@ -4768,7 +5055,37 @@ app.get('/api/portfolio/registry', async (req, res) => {
       value: Number(r.value ?? 0),
       graded: Number(r.graded ?? 0),
       avgGrade: r.avgGrade == null ? null : Number(r.avgGrade),
-    })))
+      setSize: null,
+      completionPct: null,
+    }))
+
+    // Enrich with real set sizes from the per-sport research catalogs. CardValue.Card
+    // matches <Sport>Sets.SetName exactly (e.g. "1955 Bowman"), so this is a clean join.
+    // One query per sport; table name comes from the trusted sports allow-list.
+    const SPORT_DB = buildSportDb()
+    const bySport = {}
+    for (const r of out) {
+      const key = String(r.sport || '').toLowerCase()
+      if (!SPORT_DB[key] || !r.setName) continue
+      ;(bySport[key] ||= new Set()).add(r.setName)
+    }
+    const sizeByKey = {}
+    await Promise.all(Object.entries(bySport).map(async ([key, names]) => {
+      const { db, table } = SPORT_DB[key]
+      if (!pools[db] || names.size === 0) return
+      try {
+        const [sets] = await pools[db].query(
+          'SELECT SetName, TotalCards FROM `' + table + '` WHERE SetName IN (?)', [[...names]]
+        )
+        for (const s of sets) sizeByKey[`${key}||${String(s.SetName).toLowerCase()}`] = Number(s.TotalCards)
+      } catch { /* sport table missing/odd shape — skip gracefully */ }
+    }))
+    for (const r of out) {
+      const size = sizeByKey[`${String(r.sport || '').toLowerCase()}||${String(r.setName || '').toLowerCase()}`]
+      r.setSize = size != null && size > 0 ? size : null
+      r.completionPct = r.setSize ? Math.min(100, Math.round((r.owned / r.setSize) * 1000) / 10) : null
+    }
+    res.json(out)
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
 
@@ -4818,13 +5135,74 @@ app.get('/api/portfolio/benchmark', async (req, res) => {
     const pct = (recent != null && older != null && older > 0) ? ((recent - older) / older) * 100 : null
     return { pct, cards: Number(r?.cards ?? 0) }
   }
+  // Per-sport window change (owner-filtered or platform) for the by-sport comparison.
+  const bySportChange = async (ownerFilter) => {
+    const [rows] = await pools['IndCards'].query(
+      `SELECT cv.Sport AS sport,
+              AVG(CASE WHEN h.recorded_at >= NOW() - INTERVAL 7 DAY THEN h.ungraded_price END) AS recentAvg,
+              AVG(CASE WHEN h.recorded_at <  NOW() - INTERVAL 23 DAY THEN h.ungraded_price END) AS olderAvg
+         FROM card_price_history h JOIN CardValue cv ON cv.ID = h.card_id
+        WHERE cv.Sport IS NOT NULL AND cv.Sport <> '' ${ownerFilter ? 'AND LOWER(cv.Owner) = LOWER(?)' : ''}
+        GROUP BY cv.Sport`,
+      ownerFilter ? [owner] : []
+    )
+    const map = {}
+    for (const r of rows) {
+      const recent = r.recentAvg == null ? null : Number(r.recentAvg)
+      const older = r.olderAvg == null ? null : Number(r.olderAvg)
+      map[r.sport] = (recent != null && older != null && older > 0) ? ((recent - older) / older) * 100 : null
+    }
+    return map
+  }
   try {
-    const [you, market] = await Promise.all([windowChange(true), windowChange(false)])
+    const [you, market, youSport, marketSport, covRows, concRows] = await Promise.all([
+      windowChange(true),
+      windowChange(false),
+      bySportChange(true),
+      bySportChange(false),
+      // 2327: PriceCharting coverage — how much of the portfolio is priced from a mapped source.
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS total, COALESCE(SUM(UngradedPrice),0) AS totalValue,
+                SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id<>'') OR (pricecharting_id IS NOT NULL AND pricecharting_id<>'') THEN 1 ELSE 0 END) AS mappedCards,
+                COALESCE(SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id<>'') OR (pricecharting_id IS NOT NULL AND pricecharting_id<>'') THEN UngradedPrice ELSE 0 END),0) AS mappedValue
+           FROM CardValue WHERE LOWER(Owner)=LOWER(?)`, [owner]),
+      // 2325: concentration — top sport share of portfolio value.
+      pools['IndCards'].query(
+        `SELECT Sport AS sport, COALESCE(SUM(UngradedPrice),0) AS value
+           FROM CardValue WHERE LOWER(Owner)=LOWER(?) AND Sport<>'' GROUP BY Sport ORDER BY value DESC`, [owner]),
+    ])
+
+    const cov = covRows[0][0] || {}
+    const totalValue = Number(cov.totalValue ?? 0)
+    const mappedValue = Number(cov.mappedValue ?? 0)
+    const conc = concRows[0] || []
+    const topSportValue = conc.length ? Number(conc[0].value) : 0
+
+    // 2326: per-sport owner vs market change (only sports the owner holds history for).
+    const bySport = Object.keys(youSport).map(sport => ({
+      sport,
+      yourChangePct: youSport[sport],
+      marketChangePct: marketSport[sport] ?? null,
+    })).filter(s => s.yourChangePct != null)
+
     res.json({
       yourChangePct: you.pct,
       marketChangePct: market.pct,
       cardsWithHistory: you.cards,
       outperformancePct: (you.pct != null && market.pct != null) ? you.pct - market.pct : null,
+      coverage: {
+        totalCards: Number(cov.total ?? 0),
+        mappedCards: Number(cov.mappedCards ?? 0),
+        totalValue,
+        mappedValue,
+        mappedValuePct: totalValue > 0 ? (mappedValue / totalValue) * 100 : null,
+      },
+      concentration: {
+        topSport: conc.length ? conc[0].sport : null,
+        topSportValuePct: totalValue > 0 && conc.length ? (topSportValue / totalValue) * 100 : null,
+        sportsHeld: conc.length,
+      },
+      bySport,
     })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
@@ -4870,7 +5248,11 @@ app.get('/api/portfolio/predictions', async (req, res) => {
       let ssRes = 0, ssTot = 0
       for (let i = 0; i < n; i++) { const yhat = intercept + slope * xs[i]; ssRes += (ys[i] - yhat) ** 2; ssTot += (ys[i] - meanY) ** 2 }
       const r2 = ssTot === 0 ? 0 : Math.max(0, 1 - ssRes / ssTot)
-      out.push({ cardId, name: c.name, setName: c.setName, year: c.year, current, projected, points: n, confidence: Math.min(95, Math.round(r2 * 100)) })
+      // Scenario range from the residual spread (std error of the fit).
+      const resStd = n > 2 ? Math.sqrt(ssRes / (n - 2)) : 0
+      const low = Math.max(0, projected - resStd)
+      const high = projected + resStd
+      out.push({ cardId, name: c.name, setName: c.setName, year: c.year, current, projected, low, high, points: n, confidence: Math.min(95, Math.round(r2 * 100)) })
     }
     out.sort((a, b) => Math.abs(b.projected - b.current) - Math.abs(a.projected - a.current))
     res.json(out.slice(0, 12))
@@ -4904,6 +5286,40 @@ app.get('/api/pnl/dashboard', async (req, res) => {
       totalGain,
       gainPercent: invested > 0 ? (totalGain / invested) * 100 : 0,
     })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
+// P&L by period: holdings grouped by acquisition period (created_at) with
+// invested, current value, and unrealized P&L. granularity = week|month|year.
+// The year view doubles as the year-over-year comparison.
+app.get('/api/pnl/by-period', async (req, res) => {
+  const owner = req.query.owner
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  const g = ['week', 'month', 'year'].includes(req.query.granularity) ? req.query.granularity : 'month'
+  const fmt = g === 'week' ? '%x-W%v' : g === 'year' ? '%Y' : '%Y-%m'
+  try {
+    const [rows] = await pools['IndCards'].query(
+      `SELECT DATE_FORMAT(created_at, ?) AS period,
+              COUNT(*) AS cards,
+              COALESCE(SUM(Cost), 0) AS invested,
+              COALESCE(SUM(UngradedPrice), 0) AS currentValue
+         FROM CardValue
+        WHERE LOWER(Owner) = LOWER(?) AND created_at IS NOT NULL AND (Sold IS NULL OR Sold = 0)
+        GROUP BY period ORDER BY period DESC LIMIT 24`,
+      [fmt, owner]
+    )
+    const out = rows.map(r => {
+      const invested = Number(r.invested), currentValue = Number(r.currentValue)
+      return {
+        period: r.period,
+        cards: Number(r.cards),
+        invested,
+        currentValue,
+        unrealizedPL: currentValue - invested,
+      }
+    }).reverse()
+    res.json({ granularity: g, rows: out })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
 

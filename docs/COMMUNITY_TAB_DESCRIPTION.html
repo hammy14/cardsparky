@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardSparky — Account &gt; Community: Description &amp; Status</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; margin: 0; background: #f4f6fa; line-height: 1.5; }
+  header { background: #0b1f3a; color: #fff; padding: 22px 26px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; color: #4da3ff; }
+  header p { margin: 0; color: #c3cedd; font-size: 13px; }
+  .wrap { padding: 20px 26px 48px; max-width: 1080px; margin: 0 auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 22px; font-size: 12px; align-items: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .st-Live { background: #e3f6ec; color: #107a46; }
+  .st-Partial { background: #fdf0d9; color: #a86a0c; }
+  .st-Mock { background: #fde3e3; color: #b32020; }
+  .summary { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+  .summary h2 { margin: 0 0 8px; font-size: 15px; color: #0b1f3a; }
+  .summary p { margin: 0 0 8px; font-size: 13px; color: #44505f; }
+  .tab { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .tab-head { padding: 12px 18px; background: #eef4fe; border-bottom: 2px solid #0271eb; display: flex; align-items: center; gap: 10px; }
+  .tab-head .ico { font-size: 20px; }
+  .tab-head h3 { margin: 0; font-size: 15px; color: #0b1f3a; }
+  .tab-head .pill { margin-left: auto; }
+  .tab-body { padding: 12px 18px 16px; }
+  .row { margin: 0 0 10px; }
+  .row .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #8a93a3; font-weight: 700; margin-bottom: 2px; }
+  .row .v { font-size: 13px; color: #33404f; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .chip { font-size: 11px; background: #f0f4fa; border: 1px solid #dde4ee; border-radius: 6px; padding: 1px 7px; color: #30455f; }
+  .rec { background: #f0f7ff; border-left: 3px solid #0271eb; border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 12.5px; color: #214a7a; }
+  .rec strong { color: #0b1f3a; }
+  code { background: #eef1f5; border-radius: 4px; padding: 1px 5px; font-size: 12px; color: #33404f; }
+  .foot { margin-top: 26px; font-size: 11px; color: #5b6472; border-top: 1px solid #d9dfe8; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Account &gt; Community — Description &amp; Status</h1>
+  <p>The Community forum: features, intended behavior, backend status, and recommendations. Source: <code>src/pages/CommunityForumPage.jsx</code>, <code>routes/community-forum.js</code>, <code>src/hooks/useCommunityActivity.js</code>.</p>
+</header>
+<div class="wrap">
+
+  <div class="legend">
+    <strong style="font-size:12px;">Status:</strong>
+    <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real data/backend</span>
+    <span class="pill st-Partial">Partial</span> <span style="color:#5b6472;">backend exists, not wired</span>
+    <span class="pill st-Mock">Mock</span> <span style="color:#5b6472;">static UI</span>
+  </div>
+
+  <div class="summary">
+    <h2>At a glance</h2>
+    <p>Community is a forum: six categories, threaded discussions, posts/replies, likes, user points, and gamification badges. The entire <code>CommunityForumPage</code> renders from hardcoded <code>const</code> arrays and component <code>useState</code> (categories with fake thread/post counts, sample threads, <code>userPoints = 245</code>, <code>userBadges = ['helpful','active']</code>). No API calls.</p>
+    <p>As with Advanced, a complete backend exists but is <strong>not mounted</strong>: <code>routes/community-forum.js</code> (13 endpoints — categories, threads, posts, likes, search, stats, moderation, trending) plus <code>community-forum-advanced.js</code> and <code>communityForumService.js</code>. The forum tables (categories/threads/posts/likes) are not created by any migration.</p>
+    <p><strong>One real piece exists:</strong> <code>GET /api/public/community</code> (server.js ~3792) returns live anonymized stats — total cards, collectors, added-this-week, trending players — cached 2 min. The home page consumes it via <code>useCommunityActivity</code>. The forum page does not use it.</p>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🗂️</span><h3>1. Categories &amp; Threads</h3><span class="pill st-Partial">Partial</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">Six category cards with thread/post counts, each opening a thread list and a thread detail view.</div>
+        <div class="chips"><span class="chip">General Discussion</span><span class="chip">Card Collecting</span><span class="chip">Pricing &amp; Valuation</span><span class="chip">Grading &amp; Authentication</span><span class="chip">Trading &amp; Selling</span><span class="chip">Storage &amp; Care</span></div>
+      </div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Browse categories, read/create threads, post replies — a standard discussion forum.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Frontend hardcoded. Backend endpoints exist (<code>GET/POST /categories</code>, <code>/threads</code>, <code>/posts</code>) but unmounted and tableless.</div></div>
+      <div class="rec"><strong>Recommend:</strong> A forum is a major commitment (moderation, spam control, storage, legal exposure for user content). If community is a launch priority, mount <code>community-forum.js</code>, add the table migrations, and wire the page with <code>authFetch</code>. If not, <strong>defer</strong> and replace the tab with the live anonymized community stats (see below) so the section still has real content.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">✍️</span><h3>2. Post &amp; Reply (New Thread)</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">"New Thread" composer (title + content) and reply inputs on a thread.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Create threads and post replies, with likes.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Local state only — submitting does not persist. Backend has <code>POST /threads</code>, <code>POST /posts</code>, <code>POST /like</code>, but unmounted.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Ship only alongside Categories &amp; Threads. Writes require <code>requireAuth</code> and input validation (<code>vStr</code>) plus rate limiting and a profanity/spam filter before any public exposure.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🏅</span><h3>3. Points &amp; Badges (Gamification)</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">A user point total and earned badges (helpful, active, expert, official) shown on threads/authors.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Reward participation to drive engagement; badges reflect reputation.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Hardcoded (<code>userPoints = 245</code>). No points ledger or award rules anywhere.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Defer until the forum itself is real — gamification without underlying activity is meaningless. When built, derive points from actual post/like counts rather than a stored counter. Note: the earlier global <code>.badge</code> CSS conflict here (the 32px circle that broke Trending Players) is already resolved — keep forum badge styles scoped to this page.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📊</span><h3>4. Live Community Stats (home page)</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">Anonymized platform activity: total cards tracked, number of collectors, cards added this week, trending players.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Social proof without exposing any individual's collection.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v"><strong>Fully live.</strong> <code>GET /api/public/community</code> aggregates real data, cached 2 min; consumed by the home page via <code>useCommunityActivity</code>. Not surfaced inside the Community tab.</div></div>
+      <div class="rec"><strong>Recommend:</strong> This is the real community feature CardSparky has today. Surface it inside the Community tab as the default view (and the launch version of the tab if the forum is deferred), so Community shows genuine data instead of a fake forum.</div>
+    </div>
+  </div>
+
+  <div class="summary" style="margin-top:22px;">
+    <h2>Recommended disposition</h2>
+    <p><strong>Decision needed:</strong> commit to a forum or defer it. The forum is 100% mock on the frontend with a full but unmounted backend and no tables.</p>
+    <p><strong>If deferring (recommended for launch):</strong> replace the forum UI with the already-live anonymized community stats, and keep <code>community-forum.js</code> flagged as unmounted future work.</p>
+    <p><strong>If committing:</strong> mount <code>community-forum.js</code>, add table migrations, wire the page with <code>authFetch</code>, and add moderation + spam/rate controls before public exposure. Gamification comes last, derived from real activity.</p>
+  </div>
+
+  <div class="foot">CardSparky — Account &gt; Community description &amp; status. Generated for Project Tracker task #2337 (project #107, Phase 9).</div>
+</div>
+</body>
+</html>

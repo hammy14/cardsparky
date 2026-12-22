@@ -458,11 +458,6 @@ function NewsSection({ news = [] }) {
           const summary = cleanText(n.summary)
           return (
             <a key={n.id} href={n.url || '#'} target="_blank" rel="noopener noreferrer" className="home-tile">
-              <div className="home-tile-media">
-                {n.image_url
-                  ? <img src={n.image_url} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none' }} />
-                  : <span className="home-tile-media-fallback">{(n.source || title || '📰').trim().charAt(0).toUpperCase()}</span>}
-              </div>
               <div className="home-tile-body">
                 <div className="home-tile-meta">
                   {n.source && <span className="badge" style={{ background: 'rgba(2,113,235,0.1)', color: 'var(--blue)' }}>{n.source}</span>}

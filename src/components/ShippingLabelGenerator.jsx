@@ -7,6 +7,9 @@ import { useState, useEffect } from 'react';
 import '../styles/shippingLabelGenerator.css';
 
 export default function ShippingLabelGenerator({ orderId, orderData }) {
+  // Single-label mode needs an order to ship. When this tab is opened
+  // standalone (no order context), show an empty state instead of a dead form.
+  const hasOrder = Boolean(orderId && orderData?.shippingAddress);
   const [carriers, setCarriers] = useState([]);
   const [selectedCarrier, setSelectedCarrier] = useState(null);
   const [shippingRates, setShippingRates] = useState([]);
@@ -50,7 +53,7 @@ export default function ShippingLabelGenerator({ orderId, orderData }) {
   const fetchShippingRates = async () => {
     try {
       setLoading(true);
-      const fromZip = process.env.REACT_APP_WAREHOUSE_ZIP || '10001';
+      const fromZip = import.meta.env.VITE_WAREHOUSE_ZIP || '10001';
       const toZip = orderData.shippingAddress.zip_code;
 
       const response = await fetch(
@@ -220,7 +223,17 @@ export default function ShippingLabelGenerator({ orderId, orderData }) {
 
       {!batchMode ? (
         <div className="single-label-section">
-          {!label ? (
+          {!hasOrder ? (
+            <div className="shipping-empty">
+              <div className="shipping-empty-icon">📦</div>
+              <h3>No order selected</h3>
+              <p>
+                Open the Shipping Label Generator from an order to buy a label for
+                that shipment. Use <strong>Batch Labels</strong> above to work with
+                multiple orders at once.
+              </p>
+            </div>
+          ) : !label ? (
             <>
               {/* Carrier Selection */}
               <div className="form-section">

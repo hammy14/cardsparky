@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardSparky — Account &gt; Tools: Description &amp; Status</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; margin: 0; background: #f4f6fa; line-height: 1.5; }
+  header { background: #0b1f3a; color: #fff; padding: 22px 26px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; color: #4da3ff; }
+  header p { margin: 0; color: #c3cedd; font-size: 13px; }
+  .wrap { padding: 20px 26px 48px; max-width: 1080px; margin: 0 auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 22px; font-size: 12px; align-items: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .st-Live { background: #e3f6ec; color: #107a46; }
+  .st-Partial { background: #fdf0d9; color: #a86a0c; }
+  .st-Mock { background: #fde3e3; color: #b32020; }
+  .summary { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+  .summary h2 { margin: 0 0 8px; font-size: 15px; color: #0b1f3a; }
+  .summary p { margin: 0 0 8px; font-size: 13px; color: #44505f; }
+  .tab { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .tab-head { padding: 12px 18px; background: #eef4fe; border-bottom: 2px solid #0271eb; display: flex; align-items: center; gap: 10px; }
+  .tab-head .ico { font-size: 20px; }
+  .tab-head h3 { margin: 0; font-size: 15px; color: #0b1f3a; }
+  .tab-head .pill { margin-left: auto; }
+  .tab-body { padding: 12px 18px 16px; }
+  .row { margin: 0 0 10px; }
+  .row .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #8a93a3; font-weight: 700; margin-bottom: 2px; }
+  .row .v { font-size: 13px; color: #33404f; }
+  .rec { background: #f0f7ff; border-left: 3px solid #0271eb; border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 12.5px; color: #214a7a; }
+  .rec strong { color: #0b1f3a; }
+  code { background: #eef1f5; border-radius: 4px; padding: 1px 5px; font-size: 12px; color: #33404f; }
+  .foot { margin-top: 26px; font-size: 11px; color: #5b6472; border-top: 1px solid #d9dfe8; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Account &gt; Tools — Description &amp; Status</h1>
+  <p>Every Tools sub-tab: what it does, intended behavior, current wiring, and a recommendation. Source: <code>src/pages/ToolsPage.jsx</code> and its four sub-page components.</p>
+</header>
+<div class="wrap">
+
+  <div class="legend">
+    <strong style="font-size:12px;">Status:</strong>
+    <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real data/backend</span>
+    <span class="pill st-Partial">Partial</span> <span style="color:#5b6472;">UI built, data stubbed</span>
+    <span class="pill st-Mock">Mock</span> <span style="color:#5b6472;">static UI, no backend</span>
+  </div>
+
+  <div class="summary">
+    <h2>At a glance</h2>
+    <p>The Tools tab hosts 11 sub-tabs behind a single nav bar. On mount it calls <code>GET /api/tools/dashboard</code>, but <strong>that endpoint does not exist</strong> in the backend, so the fetch fails silently and <code>toolsData</code> is never used. Every one of the 11 sub-tabs currently renders from hardcoded arrays or static markup — none reads a user's real collection.</p>
+    <p>Headline recommendation: Tools overlaps heavily with features that are already live elsewhere (Portfolio &amp; Investments, My Cards, Research). Rather than wiring 11 isolated mock panels, fold each tool into its real counterpart and delete the duplicates, or repoint each panel at the existing live endpoints.</p>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🔍</span><h3>1. Deal Finder</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Search box plus a grid of three hardcoded "deals" (card, asking price, market price, savings %).</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Scan marketplace listings (eBay Browse) against known market value and surface cards priced below market by a chosen threshold.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Static markup. Search input and "View Deal" buttons have no handlers.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Wire to the existing <code>ebayBrowse</code> service, diff listing price vs. <code>CardValue.UngradedPrice</code> / PriceCharting, and rank by discount. Gate behind a watchlist so it scans only cards the user follows (reuse the <code>card_wishlist</code> table from Portfolio alerts).</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📈</span><h3>2. Price Tracker</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Renders <code>PriceTrackerPage</code> — a searchable list of cards with price trend indicators.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Track price movement over time for cards the user watches, with sparkline/history.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Built entirely from a <code>mockCards</code> array (line 10). No API call.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Repoint at <code>card_price_history</code> (already populated for Portfolio). This duplicates Portfolio's price-trend view — consider linking out to Portfolio instead of maintaining a second tracker.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🗂️</span><h3>3. Card Database</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Renders <code>CardDatabasePage</code> — searchable card catalog with a detail modal.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Browse the full card universe (all sets/players), not just the user's holdings.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v"><code>mockCards</code> array (line 17); image detail is a text placeholder.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Back with the per-sport set DBs (<code>&lt;Sport&gt;Sets</code>) and <code>CardValue</code>. This is the same capability as the Research tab's card lookup — consolidate into Research rather than a parallel database.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📅</span><h3>4. Release Calendar</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Renders <code>ReleaseCalendarPage</code> — upcoming product release schedule.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Show upcoming set/product release dates by sport and manufacturer.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Hardcoded <code>releases</code> array (line 11).</div></div>
+      <div class="rec"><strong>Recommend:</strong> This is genuinely new data with no existing source. Either curate a small <code>release_calendar</code> table in the backend (admin-maintained) or drop the tab until there's a data feed. Lowest-effort of the mock tabs to make real because the dataset is small.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">💼</span><h3>5. Portfolio Tracker</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Renders <code>PortfolioTrackerPage</code> — a holdings list with an add-holding form.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Track collection value and P&amp;L.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Hardcoded <code>portfolio</code> in <code>useState</code> (line 5). Adds stay in component state only.</div></div>
+      <div class="rec"><strong>Recommend:</strong> <strong>Delete this tab.</strong> The real <code>PortfolioPage</code> (project #102, Dashboard/P&amp;L/Set Registry/Benchmark/Alerts/Indexes/Predictions on live data) fully supersedes it. Replace with a link to Portfolio &amp; Investments.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📋</span><h3>6. Tax Reporting</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Shows three summary cards (total sales, gains, est. tax) and a two-row sold-card table with CSV/Excel export buttons.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Compute realized gains from sold cards and estimate tax liability; export a Schedule-D-style report.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">All values hardcoded. Export buttons have no handlers.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Real data exists — <code>CardValue</code> has <code>Sold</code>, <code>Cost</code>, <code>Profit</code>. Build <code>GET /api/tools/tax-report?year=</code> summing realized gains for sold cards by tax year, and wire the exports. Pair with Portfolio's existing P&amp;L-by-period endpoint. Keep the tax estimate clearly labeled "estimate, not tax advice."</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📥</span><h3>7. Data Export</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Three export cards (Portfolio, Analytics, P&amp;L) each offering CSV/Excel/JSON/PDF.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Download the user's real collection and analytics in the chosen format.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Buttons have no handlers.</div></div>
+      <div class="rec"><strong>Recommend:</strong> CSV/JSON are quick wins — serialize the user's <code>CardValue</code> rows server-side (<code>GET /api/tools/export?format=csv</code>) with a Content-Disposition download. Defer Excel/PDF (need a library) to a later phase, or drop those buttons for launch.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">✅</span><h3>8. Certificate Verification</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Cert-number input plus a static "verified" result card and a list of supported graders (PSA/BGS/SGC/CGC).</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Enter a cert number, look it up against the grader's database, confirm authenticity and grade.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Static result shown regardless of input. No grader lookup.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Real verification needs each grader's API/scrape, which carries ToS and rate-limit risk. Treat as a spike: PSA has a public cert-verification page but no open API. Lowest-risk launch version is a deep-link out to each grader's own verification page rather than claiming in-app verification.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">⚠️</span><h3>9. Counterfeit Detection</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Static educational tips (visual inspection, documentation checks, buyer protection) plus a "Report Suspicious Card" button. Claims "AI-powered detection."</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Help users spot fakes; optionally analyze an uploaded image.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Static content; report button has no handler. No AI model exists.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Drop the "AI-powered" claim — it is unsubstantiated and a liability. Keep the educational tips (they are legitimately useful) and move this content into Learn Hub, where guidance content already lives. A real image classifier is out of scope.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🛡️</span><h3>10. Buyer Protection</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Describes a "CardSparky Buyer Protection" program (4 coverage cards) with "File a Claim" / "View My Claims" buttons.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">A real purchase-protection program with a claims workflow.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Static. No claims backend. CardSparky is not a marketplace/escrow, so there are no purchases to protect.</div></div>
+      <div class="rec"><strong>Recommend:</strong> <strong>Remove before public launch.</strong> Advertising a protection program CardSparky cannot honor is a legal and trust risk. Revisit only if/when CardSparky facilitates transactions.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">⚖️</span><h3>11. Dispute Resolution</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">A 4-step process diagram (File → Seller Response → Review → Resolution) with "File New Dispute" / "View Active Disputes" buttons.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Mediate buyer/seller disputes for platform transactions.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Static. No dispute backend; same "not a marketplace" gap as Buyer Protection.</div></div>
+      <div class="rec"><strong>Recommend:</strong> <strong>Remove before public launch</strong> for the same reason as Buyer Protection. These two tabs imply a transactional platform that does not exist.</div>
+    </div>
+  </div>
+
+  <div class="summary" style="margin-top:22px;">
+    <h2>Recommended disposition (all 11)</h2>
+    <p><strong>Delete / fold into existing features:</strong> Price Tracker, Card Database, Portfolio Tracker (duplicates of Portfolio / Research / My Cards).</p>
+    <p><strong>Remove before launch:</strong> Buyer Protection, Dispute Resolution (imply a marketplace that doesn't exist); drop "AI-powered" from Counterfeit Detection and move its tips to Learn Hub.</p>
+    <p><strong>Worth building (real data available):</strong> Tax Reporting and Data Export — both can read <code>CardValue</code>/<code>card_price_history</code> directly. Deal Finder is viable via the eBay Browse service.</p>
+    <p><strong>Needs a data source first:</strong> Release Calendar (admin-curated table) and Certificate Verification (deep-link to graders).</p>
+    <p>Also: add the missing <code>GET /api/tools/dashboard</code> endpoint or remove the dead fetch in <code>ToolsPage.jsx</code>.</p>
+  </div>
+
+  <div class="foot">CardSparky — Account &gt; Tools description &amp; status. Generated for Project Tracker task #2335 (project #107, Phase 9).</div>
+</div>
+</body>
+</html>

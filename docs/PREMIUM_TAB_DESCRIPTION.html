@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardSparky — Account &gt; Premium: Description &amp; Status</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; margin: 0; background: #f4f6fa; line-height: 1.5; }
+  header { background: #0b1f3a; color: #fff; padding: 22px 26px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; color: #4da3ff; }
+  header p { margin: 0; color: #c3cedd; font-size: 13px; }
+  .wrap { padding: 20px 26px 48px; max-width: 1080px; margin: 0 auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 22px; font-size: 12px; align-items: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .st-Live { background: #e3f6ec; color: #107a46; }
+  .st-Partial { background: #fdf0d9; color: #a86a0c; }
+  .st-Mock { background: #fde3e3; color: #b32020; }
+  .summary { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+  .summary h2 { margin: 0 0 8px; font-size: 15px; color: #0b1f3a; }
+  .summary p { margin: 0 0 8px; font-size: 13px; color: #44505f; }
+  table.tiers { width: 100%; border-collapse: collapse; margin: 6px 0 2px; font-size: 12.5px; }
+  table.tiers th, table.tiers td { border: 1px solid #e2e7ef; padding: 6px 9px; text-align: left; }
+  table.tiers th { background: #eef4fe; color: #0b1f3a; }
+  .tab { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .tab-head { padding: 12px 18px; background: #eef4fe; border-bottom: 2px solid #0271eb; display: flex; align-items: center; gap: 10px; }
+  .tab-head .ico { font-size: 20px; }
+  .tab-head h3 { margin: 0; font-size: 15px; color: #0b1f3a; }
+  .tab-head .pill { margin-left: auto; }
+  .tab-body { padding: 12px 18px 16px; }
+  .row { margin: 0 0 10px; }
+  .row .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #8a93a3; font-weight: 700; margin-bottom: 2px; }
+  .row .v { font-size: 13px; color: #33404f; }
+  .rec { background: #f0f7ff; border-left: 3px solid #0271eb; border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 12.5px; color: #214a7a; }
+  .rec strong { color: #0b1f3a; }
+  code { background: #eef1f5; border-radius: 4px; padding: 1px 5px; font-size: 12px; color: #33404f; }
+  .foot { margin-top: 26px; font-size: 11px; color: #5b6472; border-top: 1px solid #d9dfe8; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Account &gt; Premium — Description &amp; Status</h1>
+  <p>Plans &amp; Upgrades: tiers, gating, the plan-request flow, and what still needs payment wiring. Source: <code>src/pages/PremiumPage.jsx</code>, <code>src/context/AuthContext.jsx</code>, <code>POST /api/auth/plan-request</code>.</p>
+</header>
+<div class="wrap">
+
+  <div class="legend">
+    <strong style="font-size:12px;">Status:</strong>
+    <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real data/backend</span>
+    <span class="pill st-Partial">Partial</span> <span style="color:#5b6472;">works, gaps remain</span>
+    <span class="pill st-Mock">Mock</span> <span style="color:#5b6472;">static</span>
+  </div>
+
+  <div class="summary">
+    <h2>At a glance</h2>
+    <p>Premium ("Plans &amp; Upgrades") is the most production-ready of the Account tabs. Four tiers are defined in <code>AuthContext</code> (<code>TIERS</code>, <code>TIER_META</code>, <code>TIER_LIMITS</code>), rendered as plan cards with per-tier feature bullets, and the upgrade button triggers a <strong>real</strong> plan-request flow that persists to the database and notifies admins. It is honest about its one gap: a footer states "Payments aren't wired up yet."</p>
+    <table class="tiers">
+      <tr><th>Tier</th><th>Price</th><th>Lookups/day</th><th>Max cards</th><th>Positioning</th></tr>
+      <tr><td>Explorer</td><td>Free</td><td>50</td><td>100</td><td>Learn + look up + start a collection</td></tr>
+      <tr><td>Collector</td><td>$5.99/mo</td><td>500</td><td>5,000</td><td>Track collection, cost basis, ROI, alerts</td></tr>
+      <tr><td>Premier</td><td>$12.99/mo</td><td>2,000</td><td>50,000</td><td>Research, trends, buy/sell, advanced search</td></tr>
+      <tr><td>Elite</td><td>$27.99/mo</td><td>Unlimited</td><td>Unlimited</td><td>eBay selling, advanced analytics, API, bulk tools</td></tr>
+    </table>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🪜</span><h3>1. Tier display &amp; feature bullets</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Maps <code>TIERS</code> to cards showing label, price, blurb, and a cumulative feature list (each tier "includes everything below it"). Premier is flagged <code>featured</code>; the user's current plan is highlighted.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Fully live — reads real tier config. Current plan comes from <code>currentUser.plan</code> (admins are treated as <code>elite</code>).</div></div>
+      <div class="rec"><strong>Recommend:</strong> Solid as-is. When adding annual pricing, extend <code>TIER_META</code> rather than hardcoding in the component.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📨</span><h3>2. Plan-request flow</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">"Upgrade to X" / "Switch to X" POSTs to <code>/api/auth/plan-request</code>, inserts into the <code>plan_requests</code> table (user, email, owner, current + requested plan), and toasts a confirmation. Fires the <code>plan_request</code> GA4 event. Admins review via <code>GET /api/auth/plan-requests</code>.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Live end-to-end as a manual-approval flow. Validates the plan against <code>VALID_PLANS</code>.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Two fixes before launch: (1) <code>GET /api/auth/plan-requests</code> has <strong>no auth</strong> — it returns every requester's email to anyone who hits the URL. Add <code>requireAuth</code> + admin check. (2) This manual flow is fine as an interim monetization step, but it does not collect payment — see tab 4.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🔒</span><h3>3. Tier limits &amp; feature gating</h3><span class="pill st-Partial">Partial</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v"><code>TIER_LIMITS</code> defines lookups/day and max-cards caps per tier; feature bullets imply Portfolio/Research/eBay are tier-restricted.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v"><strong>Not enforced.</strong> <code>TIER_LIMITS</code> is referenced only in <code>AuthContext</code> and <code>PremiumPage</code> (display). No backend middleware counts daily lookups or caps stored cards, and the feature tabs (Portfolio, Research, eBay) are not gated by plan.</div></div>
+      <div class="rec"><strong>Recommend:</strong> The tiers are currently cosmetic — a free user can use everything. Before charging, add server-side enforcement: a per-day lookup counter keyed on owner, a max-cards check on insert into <code>CardValue</code>, and a <code>requireTier()</code> gate on premium endpoints. Without this, paid tiers have no value.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">💳</span><h3>4. Payment / checkout</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Nothing yet — footer states payments aren't wired. Upgrades are granted manually by an admin after a request.</div></div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Collect recurring subscription payment and set the user's plan automatically on success.</div></div>
+      <div class="rec"><strong>Recommend:</strong> This is the core monetization gap. Pick a processor (see task #2341 decision doc) and wire checkout + webhook → set <code>plan</code>. Enforce tier limits first (tab 3) so there is something to sell.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">👑</span><h3>5. Admin presentation</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">When <code>role === 'admin'</code>: header reads "You have full admin access to every feature," current plan is forced to Elite, and non-current tiers show a disabled "Included (admin)" button instead of an upgrade CTA.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Live and already gated — both admin-only strings (lines 78 and 106) sit inside <code>isAdmin</code> branches, so non-admins never see the word "admin."</div></div>
+      <div class="rec"><strong>Recommend:</strong> Behavior is correct; task #2340 hardens/verifies this gating. Keep the admin-only label strictly behind the role check and confirm non-admins get normal upgrade CTAs.</div>
+    </div>
+  </div>
+
+  <div class="summary" style="margin-top:22px;">
+    <h2>Recommended disposition</h2>
+    <p><strong>Keep and ship</strong> — Premium is the closest to production. The tier cards, feature bullets, and plan-request flow are real.</p>
+    <p><strong>Must fix before charging:</strong> (1) enforce <code>TIER_LIMITS</code> server-side so paid tiers actually differ from free; (2) wire a payment processor (task #2341); (3) add auth to <code>GET /api/auth/plan-requests</code>.</p>
+    <p><strong>Already correct:</strong> admin-label gating (task #2340) — verify and harden only.</p>
+  </div>
+
+  <div class="foot">CardSparky — Account &gt; Premium description &amp; status. Generated for Project Tracker task #2338 (project #107, Phase 9).</div>
+</div>
+</body>
+</html>

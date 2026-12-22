@@ -469,3 +469,13 @@
     width: 100%;
   }
 }
+
+/* Empty state when opened without an order (task #2360) */
+.shipping-empty {
+  text-align: center;
+  padding: var(--sp-5, 2rem) var(--sp-4, 1rem);
+  color: var(--text-muted, #6b7280);
+}
+.shipping-empty .shipping-empty-icon { font-size: 44px; margin-bottom: var(--sp-3, 0.75rem); }
+.shipping-empty h3 { margin: 0 0 var(--sp-2, 0.5rem); color: var(--text, #1a1f2b); }
+.shipping-empty p { max-width: 460px; margin: 0 auto; font-size: 14px; }

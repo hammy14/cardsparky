@@ -525,3 +525,38 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Payments-coming-soon state (task #2357 — raw card capture removed) */
+.payment-coming-soon {
+  text-align: center;
+  padding: var(--sp-5, 2rem) var(--sp-4, 1rem);
+  background: var(--card, #f8fafc);
+  border: 1px dashed var(--border, #d9dfe8);
+  border-radius: 12px;
+}
+.payment-coming-soon .coming-soon-icon {
+  font-size: 40px;
+  margin-bottom: var(--sp-3, 0.75rem);
+}
+.payment-coming-soon h3 {
+  margin: 0 0 var(--sp-2, 0.5rem);
+}
+.payment-coming-soon p {
+  color: var(--text-muted, #6b7280);
+  font-size: 14px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.checkout-notice {
+  background: #fff8e6;
+  border: 1px solid #f3e2b0;
+  color: #6b551a;
+  border-radius: 8px;
+  padding: var(--sp-3, 0.75rem) var(--sp-4, 1rem);
+  font-size: 13px;
+  margin: var(--sp-4, 1rem) 0;
+}
+.btn-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

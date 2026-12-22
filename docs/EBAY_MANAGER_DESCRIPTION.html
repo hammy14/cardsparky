@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardSparky — Sell &gt; eBay Manager: Description &amp; Status</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; margin: 0; background: #f4f6fa; line-height: 1.5; }
+  header { background: #0b1f3a; color: #fff; padding: 22px 26px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; color: #4da3ff; }
+  header p { margin: 0; color: #c3cedd; font-size: 13px; }
+  .wrap { padding: 20px 26px 48px; max-width: 1080px; margin: 0 auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 22px; font-size: 12px; align-items: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .st-Live { background: #e3f6ec; color: #107a46; }
+  .st-Partial { background: #fdf0d9; color: #a86a0c; }
+  .st-Mock { background: #fde3e3; color: #b32020; }
+  .summary { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+  .summary h2 { margin: 0 0 8px; font-size: 15px; color: #0b1f3a; }
+  .summary p { margin: 0 0 8px; font-size: 13px; color: #44505f; }
+  .tab { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .tab-head { padding: 12px 18px; background: #eef4fe; border-bottom: 2px solid #0271eb; display: flex; align-items: center; gap: 10px; }
+  .tab-head .ico { font-size: 20px; }
+  .tab-head h3 { margin: 0; font-size: 15px; color: #0b1f3a; }
+  .tab-head .pill { margin-left: auto; }
+  .tab-body { padding: 12px 18px 16px; }
+  .row { margin: 0 0 10px; }
+  .row .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #8a93a3; font-weight: 700; margin-bottom: 2px; }
+  .row .v { font-size: 13px; color: #33404f; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .chip { font-size: 11px; background: #f0f4fa; border: 1px solid #dde4ee; border-radius: 6px; padding: 1px 7px; color: #30455f; }
+  .rec { background: #f0f7ff; border-left: 3px solid #0271eb; border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 12.5px; color: #214a7a; }
+  .rec strong { color: #0b1f3a; }
+  code { background: #eef1f5; border-radius: 4px; padding: 1px 5px; font-size: 12px; color: #33404f; }
+  .foot { margin-top: 26px; font-size: 11px; color: #5b6472; border-top: 1px solid #d9dfe8; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sell &gt; eBay Manager — Description &amp; Status</h1>
+  <p>The eBay Management Center: OAuth connect + Dashboard/Inventory/Listings/Orders/Pricing. Source: <code>src/pages/EbayManagementPage.jsx</code>, <code>src/components/ebay/*</code>, <code>routes/ebayAdvanced.js</code>, <code>routes/ebayTasks888_895.js</code>, and the <code>src/services/ebay*.js</code> layer.</p>
+</header>
+<div class="wrap">
+
+  <div class="legend">
+    <strong style="font-size:12px;">Status:</strong>
+    <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real API/backend</span>
+    <span class="pill st-Partial">Partial</span> <span style="color:#5b6472;">wired, gaps/non-persistent</span>
+    <span class="pill st-Mock">Mock</span> <span style="color:#5b6472;">static or missing endpoint</span>
+  </div>
+
+  <div class="summary">
+    <h2>At a glance</h2>
+    <p>The eBay Manager is the <strong>most built-out</strong> feature in CardSparky. Unlike Tools/Advanced/Community, every sub-tab calls real <code>/api/ebay/*</code> endpoints, the route files are mounted (<code>app.use('/api/ebay', …)</code> at server.js ~4560/4563), and eBay OAuth is fully credentialed (<code>EBAY_CLIENT_ID</code>, <code>EBAY_CLIENT_SECRET</code>, <code>EBAY_REDIRECT_URI</code>, plus App/Cert IDs all set in env). There is a large service layer (~15 <code>ebay*.js</code> services) covering OAuth, Browse, Inventory, Orders, Pricing, Insights, and webhooks.</p>
+    <p>The gaps are specific, not wholesale: some endpoints are missing (Listings drafts), pricing rules/promotions live in in-memory Maps (lost on restart), sold-comp history needs eBay Marketplace Insights approval, and the "Dashboard" sub-tab is a redundant duplicate of the outer tab bar.</p>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🔗</span><h3>Connect (OAuth banner)</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v"><code>EbayConnect</code> shows connection status and a Connect/Disconnect control above the tabs.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Live: checks <code>GET /api/ebay/oauth/status</code>, redirects to <code>/api/ebay/oauth/login</code>, and posts <code>/api/ebay/oauth/disconnect</code>. Per-user tokens are stored encrypted (<code>getEbayOAuth</code>, server.js ~3513). Credentials are set in env.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Confirm the registered redirect URI matches <code>EBAY_REDIRECT_URI</code> and that <code>EBAY_ENVIRONMENT</code> points at production (not sandbox) for launch. This is the gateway for every other tab — test the full connect round-trip against a real seller account first.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📊</span><h3>1. Dashboard</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Intended as an overview/summary of eBay operations.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v"><strong>Redundant.</strong> <code>EbayDashboard</code> renders its <em>own</em> tab bar for the same four managers (Inventory/Listings/Orders/Pricing). So selecting "Dashboard" from the outer nav nests a second identical tab UI — it is not a summary at all. No KPIs, no fetch.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Replace with a real summary: connection state, # active listings, # open orders, 30-day sales total, and items needing attention — composed from the existing <code>/inventory/stats</code> and <code>/orders/stats/:days</code> endpoints. Remove the duplicate nested tab bar to avoid the "tabs inside tabs" confusion.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📦</span><h3>2. Inventory</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">List/create/update inventory items and quantities, with stats and sync.</div>
+        <div class="chips"><span class="chip">GET /inventory</span><span class="chip">/inventory/stats</span><span class="chip">/inventory/:sku</span><span class="chip">/inventory/:sku/quantity</span><span class="chip">/inventory/bulk/*</span><span class="chip">/inventory/sync</span></div>
+      </div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Live — <code>InventoryManager</code> (598 lines) calls real endpoints backed by the eBay Sell Inventory API via <code>ebayInventory.js</code>. Advanced warehouse/forecast/reorder endpoints also exist (<code>ebayTasks888_895.js</code>).</div></div>
+      <div class="rec"><strong>Recommend:</strong> Verify the create/update calls actually round-trip to eBay (not just local echo) with a connected account. Map CardSparky <code>CardValue</code> rows to eBay SKUs so a seller can list from their tracked collection instead of re-entering items.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📝</span><h3>3. Listings</h3><span class="pill st-Partial">Partial</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Manage listing drafts and templates.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v"><code>ListingManager</code> (661 lines) fetches <code>/listings/templates</code> (exists), but <code>/listings/drafts</code> <strong>does not exist</strong> — the code has an inline comment "this endpoint doesn't exist yet, using mock data" and falls back to mock drafts.</div></div>
+      <div class="rec"><strong>Recommend:</strong> This is the clearest, most contained gap. Build <code>GET/POST /api/ebay/listings/drafts</code> backed by <code>ebayListing.js</code> + a <code>ebay_listing_drafts</code> table, then remove the mock fallback. Wire "publish draft → eBay" through the Sell APIs. Until then, label the Listings tab as beta.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🛒</span><h3>4. Orders</h3><span class="pill st-Live">Live</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">View orders, 30-day stats, order detail, and record fulfillment/tracking.</div>
+        <div class="chips"><span class="chip">GET /orders</span><span class="chip">/orders/stats/:days</span><span class="chip">/orders/:id</span><span class="chip">/orders/:id/fulfillment</span><span class="chip">/orders/by-status/:status</span><span class="chip">/orders/bulk/fulfillment</span></div>
+      </div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Live — <code>OrderManager</code> (503 lines) backed by <code>ebayOrder.js</code> (eBay Fulfillment API, with an in-memory <code>orderCache</code>).</div></div>
+      <div class="rec"><strong>Recommend:</strong> Confirm fulfillment writes (tracking upload) post back to eBay. The <code>orderCache</code> Map is per-process — fine as a cache, but don't treat it as the source of truth; always refetch from eBay on cache miss.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">💰</span><h3>5. Pricing</h3><span class="pill st-Partial">Partial</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it does</div><div class="v">Define pricing rules and promotions, calculate promotional prices, bulk-update, and track performance.</div>
+        <div class="chips"><span class="chip">/pricing/rules</span><span class="chip">/pricing/promotions</span><span class="chip">/pricing/reprice</span><span class="chip">/pricing/bulk-update</span><span class="chip">/pricing/history/:sku</span></div>
+      </div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Endpoints are mounted and <code>PricingManager</code> (584 lines) calls them, but <code>ebayPricing.js</code> stores <code>priceRules</code> and <code>promotions</code> in <strong>in-memory Maps</strong> — every rule/promotion is lost on server restart and is not shared across processes.</div></div>
+      <div class="rec"><strong>Recommend:</strong> Persist rules/promotions to MySQL tables before launch — in-memory storage silently loses a seller's configured pricing automation. Wire reprice actions to the eBay Sell APIs so rules actually change live prices, and reuse the Browse-API market data for competitive repricing.</div>
+    </div>
+  </div>
+
+  <div class="summary" style="margin-top:22px;">
+    <h2>Recommended disposition</h2>
+    <p><strong>Keep and finish</strong> — this is real, credentialed, and the natural monetization anchor for the Elite tier. It is the one "Sell" feature worth investing in.</p>
+    <p><strong>Punch list before launch:</strong> (1) rebuild the Dashboard as a real summary and drop its nested duplicate tabs; (2) build <code>/listings/drafts</code> and remove the mock fallback; (3) persist pricing rules/promotions to the DB; (4) end-to-end test the OAuth round-trip and confirm production (not sandbox) env; (5) verify inventory/order/fulfillment writes actually reach eBay.</p>
+    <p><strong>Known external limit:</strong> sold-comp history requires eBay Marketplace Insights API approval (see <code>PORTFOLIO_DATA_SOURCES.md</code>); Browse API gives active-listing prices only.</p>
+  </div>
+
+  <div class="foot">CardSparky — Sell &gt; eBay Manager description &amp; status. Generated for Project Tracker task #2339 (project #107, Phase 9).</div>
+</div>
+</body>
+</html>

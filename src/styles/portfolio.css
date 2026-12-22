@@ -373,3 +373,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* "List on eBay" action on prediction cards (task #2364) */
+.btn-list-ebay {
+  margin-top: 0.6rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--brand, #0271eb);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.btn-list-ebay:hover { filter: brightness(1.05); }

@@ -1,14 +1,21 @@
 /**
  * Mobile Checkout Component
- * Optimized checkout flow for mobile devices
- * Task 1317: Mobile Components
+ * Task 1317 (original): mobile checkout flow.
+ *
+ * SECURITY NOTE (task #2357): raw card number / CVV capture was removed. Card
+ * data must never be entered into React state or sent to our servers. When real
+ * payments land (project #110, task #2372) this will use a processor-hosted
+ * element (Stripe Payment Element). Until then the payment step is an honest
+ * "coming soon" panel and purchase is disabled.
  */
 
 import { useState } from 'react';
 import '../styles/mobile.css';
 
-export default function MobileCheckout({ items = [], onComplete = () => {}, onCancel = () => {} }) {
-  const [step, setStep] = useState('review'); // 'review', 'shipping', 'payment', 'confirmation'
+const STEPS = ['review', 'shipping', 'payment'];
+
+export default function MobileCheckout({ items = [], onCancel = () => {} }) {
+  const [step, setStep] = useState('review'); // 'review', 'shipping', 'payment'
   const [shippingInfo, setShippingInfo] = useState({
     fullName: '',
     email: '',
@@ -19,14 +26,7 @@ export default function MobileCheckout({ items = [], onComplete = () => {}, onCa
     zipCode: '',
     country: ''
   });
-  const [paymentInfo, setPaymentInfo] = useState({
-    cardNumber: '',
-    expiryDate: '',
-    cvv: '',
-    cardholderName: ''
-  });
   const [shippingMethod, setShippingMethod] = useState('standard');
-  const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState(null);
 
   const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -39,22 +39,9 @@ export default function MobileCheckout({ items = [], onComplete = () => {}, onCa
     setShippingInfo(prev => ({ ...prev, [name]: value }));
   };
 
-  const handlePaymentChange = (e) => {
-    const { name, value } = e.target;
-    setPaymentInfo(prev => ({ ...prev, [name]: value }));
-  };
-
   const validateShipping = () => {
     if (!shippingInfo.fullName || !shippingInfo.email || !shippingInfo.address) {
       setError('Please fill in all required fields');
-      return false;
-    }
-    return true;
-  };
-
-  const validatePayment = () => {
-    if (!paymentInfo.cardNumber || !paymentInfo.expiryDate || !paymentInfo.cvv) {
-      setError('Please fill in all payment details');
       return false;
     }
     return true;
@@ -68,33 +55,6 @@ export default function MobileCheckout({ items = [], onComplete = () => {}, onCa
       if (validateShipping()) {
         setStep('payment');
       }
-    } else if (step === 'payment') {
-      if (validatePayment()) {
-        processPayment();
-      }
-    }
-  };
-
-  const processPayment = async () => {
-    try {
-      setIsProcessing(true);
-      setError(null);
-
-      // Simulate payment processing
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      setStep('confirmation');
-      onComplete?.({
-        items,
-        shippingInfo,
-        paymentInfo,
-        total,
-        orderId: `ORD-${Date.now()}`
-      });
-    } catch (err) {
-      setError('Payment processing failed. Please try again.');
-    } finally {
-      setIsProcessing(false);
     }
   };
 
@@ -123,13 +83,13 @@ export default function MobileCheckout({ items = [], onComplete = () => {}, onCa
 
         {/* Progress Indicator */}
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
-          {['review', 'shipping', 'payment', 'confirmation'].map((s, idx) => (
+          {STEPS.map((s, idx) => (
             <div
               key={s}
               style={{
                 flex: 1,
                 height: '4px',
-                background: ['review', 'shipping', 'payment', 'confirmation'].indexOf(step) >= idx
+                background: STEPS.indexOf(step) >= idx
                   ? 'var(--primary, #3b82f6)'
                   : 'var(--border-color, #e5e7eb)',
                 borderRadius: '2px',
@@ -345,117 +305,42 @@ export default function MobileCheckout({ items = [], onComplete = () => {}, onCa
           </div>
         )}
 
-        {/* Step: Payment */}
+        {/* Step: Payment — payments not yet available */}
         {step === 'payment' && (
           <div>
-            <h3 style={{ marginBottom: '1rem' }}>Payment Information</h3>
-            <form className="mobile-form">
-              <div className="mobile-form-group">
-                <label className="mobile-form-label">Cardholder Name *</label>
-                <input
-                  type="text"
-                  name="cardholderName"
-                  className="mobile-form-input"
-                  value={paymentInfo.cardholderName}
-                  onChange={handlePaymentChange}
-                  placeholder="John Doe"
-                />
-              </div>
-
-              <div className="mobile-form-group">
-                <label className="mobile-form-label">Card Number *</label>
-                <input
-                  type="text"
-                  name="cardNumber"
-                  className="mobile-form-input"
-                  value={paymentInfo.cardNumber}
-                  onChange={handlePaymentChange}
-                  placeholder="1234 5678 9012 3456"
-                  maxLength="19"
-                />
-              </div>
-
-              <div className="mobile-grid-2">
-                <div className="mobile-form-group">
-                  <label className="mobile-form-label">Expiry Date *</label>
-                  <input
-                    type="text"
-                    name="expiryDate"
-                    className="mobile-form-input"
-                    value={paymentInfo.expiryDate}
-                    onChange={handlePaymentChange}
-                    placeholder="MM/YY"
-                    maxLength="5"
-                  />
-                </div>
-
-                <div className="mobile-form-group">
-                  <label className="mobile-form-label">CVV *</label>
-                  <input
-                    type="text"
-                    name="cvv"
-                    className="mobile-form-input"
-                    value={paymentInfo.cvv}
-                    onChange={handlePaymentChange}
-                    placeholder="123"
-                    maxLength="4"
-                  />
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* Step: Confirmation */}
-        {step === 'confirmation' && (
-          <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-            <div style={{ fontSize: '48px', marginBottom: '1rem' }}>✓</div>
-            <h3 style={{ marginBottom: '0.5rem' }}>Order Confirmed!</h3>
-            <p style={{ color: 'var(--text-muted, #6b7280)', marginBottom: '1.5rem' }}>
-              Your order has been placed successfully.
-            </p>
-            <div className="mobile-card" style={{ marginBottom: '1.5rem', textAlign: 'left' }}>
-              <div style={{ marginBottom: '0.75rem' }}>
-                <strong>Order ID:</strong> ORD-{Date.now()}
-              </div>
-              <div style={{ marginBottom: '0.75rem' }}>
-                <strong>Total:</strong> ${total.toFixed(2)}
-              </div>
-              <div>
-                <strong>Estimated Delivery:</strong> 5-7 business days
-              </div>
+            <h3 style={{ marginBottom: '1rem' }}>Payment</h3>
+            <div className="mobile-card" style={{ textAlign: 'center', padding: '1.5rem' }}>
+              <div style={{ fontSize: '40px', marginBottom: '0.75rem' }}>🔒</div>
+              <h4 style={{ margin: '0 0 0.5rem' }}>Secure payments are coming soon</h4>
+              <p style={{ color: 'var(--text-muted, #6b7280)', fontSize: '14px', margin: 0 }}>
+                Card details will be entered through our payment provider&rsquo;s
+                secure, PCI-compliant fields. CardSparky never stores your card
+                information.
+              </p>
             </div>
           </div>
         )}
 
         {/* Action Buttons */}
         <div className="mobile-form" style={{ gap: '0.75rem', marginTop: '1.5rem' }}>
-          {step !== 'confirmation' && (
-            <>
-              {step !== 'review' && (
-                <button
-                  className="mobile-btn mobile-btn-secondary"
-                  onClick={handlePreviousStep}
-                >
-                  ← Back
-                </button>
-              )}
-              <button
-                className="mobile-btn mobile-btn-primary"
-                onClick={handleNextStep}
-                disabled={isProcessing}
-                style={{ opacity: isProcessing ? 0.6 : 1 }}
-              >
-                {isProcessing ? '⏳ Processing...' : step === 'payment' ? '💳 Complete Purchase' : 'Continue →'}
-              </button>
-            </>
+          {step !== 'review' && (
+            <button
+              className="mobile-btn mobile-btn-secondary"
+              onClick={handlePreviousStep}
+            >
+              ← Back
+            </button>
           )}
-          {step === 'confirmation' && (
+          {step === 'payment' ? (
+            <button className="mobile-btn mobile-btn-primary" disabled style={{ opacity: 0.6 }}>
+              💳 Complete Purchase (coming soon)
+            </button>
+          ) : (
             <button
               className="mobile-btn mobile-btn-primary"
-              onClick={onCancel}
+              onClick={handleNextStep}
             >
-              ✓ Done
+              Continue →
             </button>
           )}
         </div>

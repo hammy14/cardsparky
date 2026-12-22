@@ -4,9 +4,12 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import './ListingManager.css'
 
 const ListingManager = () => {
+  const { currentUser } = useAuth()
+  const owner = currentUser?.owner ?? currentUser?.name ?? ''
   const [listings, setListings] = useState([])
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(false)
@@ -43,10 +46,11 @@ const ListingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/listings/drafts')
+      if (!owner) { setListings([]); return }
+      const response = await fetch(`/api/ebay/listings/drafts?owner=${encodeURIComponent(owner)}`)
       if (!response.ok) throw new Error('Failed to fetch listings')
-      // Note: This endpoint doesn't exist yet, using mock data
-      setListings([])
+      const data = await response.json()
+      setListings(data.drafts || [])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -108,7 +112,7 @@ const ListingManager = () => {
       const response = await fetch('/api/ebay/listings/drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({ ...formData, owner })
       })
       if (!response.ok) throw new Error('Failed to create listing')
       
@@ -169,9 +173,14 @@ const ListingManager = () => {
     setError(null)
     try {
       const response = await fetch(`/api/ebay/listings/drafts/${draftId}/publish`, {
-        method: 'POST'
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner })
       })
-      if (!response.ok) throw new Error('Failed to publish listing')
+      if (!response.ok) {
+        const d = await response.json().catch(() => ({}))
+        throw new Error(d.error || 'Failed to publish listing')
+      }
       
       fetchListings()
     } catch (err) {
@@ -188,7 +197,7 @@ const ListingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/ebay/listings/drafts/${draftId}`, {
+      const response = await fetch(`/api/ebay/listings/drafts/${draftId}?owner=${encodeURIComponent(owner)}`, {
         method: 'DELETE'
       })
       if (!response.ok) throw new Error('Failed to delete listing')

@@ -4,9 +4,12 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import './PricingManager.css'
 
 const PricingManager = () => {
+  const { currentUser } = useAuth()
+  const owner = currentUser?.owner ?? currentUser?.name ?? ''
   const [priceRules, setPriceRules] = useState([])
   const [promotions, setPromotions] = useState([])
   const [loading, setLoading] = useState(false)
@@ -38,7 +41,8 @@ const PricingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/pricing/rules')
+      if (!owner) { setPriceRules([]); return }
+      const response = await fetch(`/api/ebay/pricing/rules?owner=${encodeURIComponent(owner)}`)
       if (!response.ok) throw new Error('Failed to fetch price rules')
       const data = await response.json()
       setPriceRules(data.rules || [])
@@ -54,7 +58,8 @@ const PricingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/pricing/promotions')
+      if (!owner) { setPromotions([]); return }
+      const response = await fetch(`/api/ebay/pricing/promotions?owner=${encodeURIComponent(owner)}`)
       if (!response.ok) throw new Error('Failed to fetch promotions')
       const data = await response.json()
       setPromotions(data.promotions || [])
@@ -101,7 +106,7 @@ const PricingManager = () => {
       const response = await fetch('/api/ebay/pricing/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(ruleForm)
+        body: JSON.stringify({ ...ruleForm, owner })
       })
       if (!response.ok) throw new Error('Failed to create price rule')
 
@@ -131,7 +136,7 @@ const PricingManager = () => {
       const response = await fetch('/api/ebay/pricing/promotions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(promoForm)
+        body: JSON.stringify({ ...promoForm, owner })
       })
       if (!response.ok) throw new Error('Failed to create promotion')
 
@@ -159,7 +164,7 @@ const PricingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/ebay/pricing/rules/${ruleName}`, {
+      const response = await fetch(`/api/ebay/pricing/rules/${encodeURIComponent(ruleName)}?owner=${encodeURIComponent(owner)}`, {
         method: 'DELETE'
       })
       if (!response.ok) throw new Error('Failed to delete price rule')
@@ -179,7 +184,7 @@ const PricingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/ebay/pricing/promotions/${promoName}`, {
+      const response = await fetch(`/api/ebay/pricing/promotions/${encodeURIComponent(promoName)}?owner=${encodeURIComponent(owner)}`, {
         method: 'DELETE'
       })
       if (!response.ok) throw new Error('Failed to delete promotion')

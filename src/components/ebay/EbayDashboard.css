@@ -153,3 +153,29 @@
     border-bottom: 2px solid #e5e7eb;
   }
 }
+
+/* Overview summary (task #2365) */
+.ebay-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.9rem;
+  margin: 1rem 0 1.4rem;
+}
+.ebay-kpi { padding: 1rem 1.1rem; text-align: left; }
+.ebay-kpi-value { font-size: 1.5rem; font-weight: 700; color: var(--text, #0b1f3a); }
+.ebay-kpi-label { font-size: 0.8rem; color: var(--text-muted, #6b7280); margin-top: 0.2rem; }
+.ebay-dash-section { margin-top: 1.2rem; }
+.ebay-dash-section h3 { font-size: 1rem; margin: 0 0 0.6rem; }
+.ebay-attention-list { list-style: none; padding: 0; margin: 0; }
+.ebay-attention-list li {
+  display: flex; justify-content: space-between;
+  padding: 0.45rem 0.6rem; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 7px; margin-bottom: 0.4rem; font-size: 0.86rem;
+}
+.ebay-attention-list .attn-qty { color: var(--orange, #a86a0c); font-weight: 600; }
+.ebay-dash-empty, .ebay-dash-error {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted, #6b7280);
+}
+.ebay-dash-empty-icon { font-size: 40px; margin-bottom: 0.5rem; }
+.ebay-dash-error { color: #b32020; }
+.ebay-dash-foot { margin-top: 1.2rem; font-size: 0.8rem; color: var(--text-muted, #6b7280); }

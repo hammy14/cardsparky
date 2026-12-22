@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardSparky — Admin &gt; Advanced: Description &amp; Status</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; margin: 0; background: #f4f6fa; line-height: 1.5; }
+  header { background: #0b1f3a; color: #fff; padding: 22px 26px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; color: #4da3ff; }
+  header p { margin: 0; color: #c3cedd; font-size: 13px; }
+  .wrap { padding: 20px 26px 48px; max-width: 1080px; margin: 0 auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 22px; font-size: 12px; align-items: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .st-Live { background: #e3f6ec; color: #107a46; }
+  .st-Partial { background: #fdf0d9; color: #a86a0c; }
+  .st-Mock { background: #fde3e3; color: #b32020; }
+  .summary { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+  .summary h2 { margin: 0 0 8px; font-size: 15px; color: #0b1f3a; }
+  .summary p { margin: 0 0 8px; font-size: 13px; color: #44505f; }
+  .tab { background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .tab-head { padding: 12px 18px; background: #eef4fe; border-bottom: 2px solid #0271eb; display: flex; align-items: center; gap: 10px; }
+  .tab-head .ico { font-size: 20px; }
+  .tab-head h3 { margin: 0; font-size: 15px; color: #0b1f3a; }
+  .tab-head .pill { margin-left: auto; }
+  .tab-body { padding: 12px 18px 16px; }
+  .row { margin: 0 0 10px; }
+  .row .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #8a93a3; font-weight: 700; margin-bottom: 2px; }
+  .row .v { font-size: 13px; color: #33404f; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .chip { font-size: 11px; background: #f0f4fa; border: 1px solid #dde4ee; border-radius: 6px; padding: 1px 7px; color: #30455f; }
+  .rec { background: #f0f7ff; border-left: 3px solid #0271eb; border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 12.5px; color: #214a7a; }
+  .rec strong { color: #0b1f3a; }
+  code { background: #eef1f5; border-radius: 4px; padding: 1px 5px; font-size: 12px; color: #33404f; }
+  .foot { margin-top: 26px; font-size: 11px; color: #5b6472; border-top: 1px solid #d9dfe8; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Admin &gt; Advanced — Description &amp; Status</h1>
+  <p>The three Advanced sections, their intended behavior, and current wiring. Source: <code>src/pages/Phase8AdvancedPage.jsx</code>, <code>routes/phase8.js</code>, <code>routes/advanced-analytics.js</code>.</p>
+</header>
+<div class="wrap">
+
+  <div class="legend">
+    <strong style="font-size:12px;">Status:</strong>
+    <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real data/backend</span>
+    <span class="pill st-Partial">Partial</span> <span style="color:#5b6472;">backend exists, not wired</span>
+    <span class="pill st-Mock">Mock</span> <span style="color:#5b6472;">static UI</span>
+  </div>
+
+  <div class="summary">
+    <h2>At a glance</h2>
+    <p>The Advanced page has three tabs: <strong>Marketplace</strong>, <strong>AI Features</strong>, and <strong>Products</strong>. All three render from hardcoded arrays set in a <code>useEffect</code> labeled <em>"Simulate fetching data"</em> — no API calls from the frontend.</p>
+    <p>There <em>is</em> a substantial backend behind this feature: <code>routes/phase8.js</code> (~24 endpoints: auctions, best-offer, combined shipping, fulfillment, authentication, regions, and six AI endpoints) plus <code>routes/advanced-analytics.js</code> and three service classes (~940 lines) that write to tables like <code>auctions</code>, <code>auction_bids</code>, <code>best_offers</code>. <strong>None of it is mounted in <code>server.js</code></strong> — it is dead code, and the backing tables are not created by any migration.</p>
+    <p>This is aspirational scaffolding from an earlier roadmap (the service files reference tasks 1318–1323). The whole feature is disconnected on both ends: mock frontend, unmounted backend, no tables.</p>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🏪</span><h3>1. Marketplace</h3><span class="pill st-Partial">Partial</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">Six feature blocks:</div>
+        <div class="chips"><span class="chip">Auction Format (3 fake auctions)</span><span class="chip">Best Offer Negotiation</span><span class="chip">Combined Shipping</span><span class="chip">Fulfillment Centers</span><span class="chip">Authentication Center</span><span class="chip">International Marketplace</span></div>
+      </div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">A full transactional marketplace: run auctions with live bids, accept/counter best offers, bundle shipping, store cards in fulfillment centers, authenticate cards, and localize per region.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Frontend: hardcoded <code>auctions</code>, every button is a no-op. Backend: <code>routes/phase8.js</code> implements the endpoints and <code>advancedMarketplaceService.js</code> the SQL, but the route is never <code>app.use()</code>'d and tables (<code>auctions</code>, <code>auction_bids</code>, <code>best_offers</code>, etc.) do not exist.</div></div>
+      <div class="rec"><strong>Recommend:</strong> This describes a different business than CardSparky is today (a research/tracking tool, not a marketplace/escrow operator). Running auctions and fulfillment carries payments, custody, and liability obligations well beyond current scope. For launch: <strong>remove the tab</strong>. Keep <code>routes/phase8.js</code> and the service in the repo as a future-roadmap reference, but mark it clearly as unmounted.</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">🤖</span><h3>2. AI Features</h3><span class="pill st-Partial">Partial</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">Five AI cards plus a "How Our AI Works" panel claiming ML models "trained on millions of card sales," "real-time analysis," and "daily model updates."</div>
+        <div class="chips"><span class="chip">Card Identification</span><span class="chip">Price Prediction</span><span class="chip">Deal Scoring</span><span class="chip">Counterfeit Detection</span><span class="chip">Recommendations</span></div>
+      </div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Photo-based card ID, ML price forecasting, deal scoring, counterfeit analysis, and personalized recommendations.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Frontend: static cards, "Try Now" buttons do nothing. Backend <code>phase8.js</code> has <code>/ai/*</code> endpoints backed by <code>advancedAIService.js</code>, but there is no actual ML model — the service stores/returns placeholder records, and the route is unmounted.</div></div>
+      <div class="rec"><strong>Recommend:</strong> The "trained on millions of sales / updated daily" copy is <strong>unsubstantiated and should be removed</strong> — it is a trust and advertising risk. Of the five, only <strong>Price Prediction</strong> has a real, shippable version: the live Portfolio predictions endpoint (project #102/#107) already does statistical forecasting with low/expected/high ranges. Point users there and drop the rest, or reframe them as "planned."</div>
+    </div>
+  </div>
+
+  <div class="tab">
+    <div class="tab-head"><span class="ico">📦</span><h3>3. Products</h3><span class="pill st-Mock">Mock</span></div>
+    <div class="tab-body">
+      <div class="row"><div class="k">What it shows</div><div class="v">Six non-card collectible categories with fabricated "items tracked" counts, plus a "Why Expand Beyond Cards?" rationale panel.</div>
+        <div class="chips"><span class="chip">Sealed Products</span><span class="chip">Memorabilia</span><span class="chip">Ticket Stubs</span><span class="chip">Comic Books</span><span class="chip">Funko Pops</span><span class="chip">Video Games</span></div>
+      </div>
+      <div class="row"><div class="k">Intended behavior</div><div class="v">Track and trade collectibles beyond sports cards.</div></div>
+      <div class="row"><div class="k">Current wiring</div><div class="v">Entirely static. Counts ("3,500 Funko Pops tracked") are invented. No data model for non-card products exists.</div></div>
+      <div class="rec"><strong>Recommend:</strong> <strong>Remove before launch.</strong> Showing fabricated inventory counts for product lines that don't exist misrepresents the platform. Product-category expansion is a strategic decision, not a UI task — revisit only after the core card experience is solid.</div>
+    </div>
+  </div>
+
+  <div class="summary" style="margin-top:22px;">
+    <h2>Recommended disposition</h2>
+    <p><strong>Remove all three tabs for public launch.</strong> Advanced is end-to-end aspirational: the frontend is mock, the backend is unmounted dead code, and the backing tables don't exist. Shipping it implies auctions, AI, and multi-category inventory that CardSparky does not provide.</p>
+    <p><strong>Salvage:</strong> Price Prediction already exists for real in Portfolio — link there. Keep <code>routes/phase8.js</code> / <code>advanced-analytics.js</code> as a documented future-roadmap reference, clearly flagged as unmounted, rather than deleting the engineering work.</p>
+    <p><strong>Cleanup:</strong> either mount and finish these routes or move them to an <code>_unmounted/</code> folder so they are not mistaken for live code; strip unverifiable AI claims from any surviving copy.</p>
+  </div>
+
+  <div class="foot">CardSparky — Admin &gt; Advanced description &amp; status. Generated for Project Tracker task #2336 (project #107, Phase 9).</div>
+</div>
+</body>
+</html>

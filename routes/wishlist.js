@@ -54,7 +54,7 @@ export const WISHLIST_NOTIFS_CREATE_SQL = `CREATE TABLE IF NOT EXISTS wishlist_n
 const SELECT_COLS =
   'ID, Owner, Sport, Year, Card, Name, Number, Type, ImageUrl, ' +
   'sportscardspro_id, pricecharting_id, target_price, current_price, ' +
-  'alert_enabled, notes, created_at, updated_at'
+  'alert_enabled, alert_pct, notes, created_at, updated_at'
 
 const clamp = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n))
 const num = v => {
@@ -70,6 +70,8 @@ export async function ensureCardWishlistTable(pool) {
   if (ensuredPools.has(pool)) return
   await pool.query(CARD_WISHLIST_CREATE_SQL)
   await pool.query(WISHLIST_NOTIFS_CREATE_SQL)
+  // alert_pct: percent-drop alert threshold (e.g. 15 = alert on a 15% drop).
+  await pool.query('ALTER TABLE card_wishlist ADD COLUMN alert_pct DECIMAL(5,2) NULL').catch(() => {})
   ensuredPools.add(pool)
 }
 
@@ -229,10 +231,14 @@ export function createWishlistRouter(pools) {
         try {
           await pool().query('UPDATE card_wishlist SET current_price = ? WHERE ID = ?', [price, item.ID])
           updated++
-          // Fire only on a downward cross of the target (was unset/above, now at/below),
+          // Fire on a downward cross of the target (was unset/above, now at/below),
           // so we don't re-alert every run while it stays below target.
           const crossed = item.alert_enabled && target != null && price <= target && (prev == null || prev > target)
-          if (crossed) {
+          // Or on a percent drop from the previous recorded price (alert_pct set).
+          const pctThresh = item.alert_pct == null ? null : Number(item.alert_pct)
+          const pctDrop = item.alert_enabled && pctThresh != null && pctThresh > 0 &&
+            prev != null && prev > 0 && price <= prev * (1 - pctThresh / 100)
+          if (crossed || pctDrop) {
             await pool().query(
               `INSERT INTO wishlist_notifications (Owner, wishlist_id, Name, old_price, new_price, target_price)
                VALUES (?, ?, ?, ?, ?, ?)`,
@@ -268,6 +274,9 @@ export function createWishlistRouter(pools) {
     }
     if ('alertEnabled' in req.body || 'alert_enabled' in req.body) {
       sets.push('alert_enabled = ?'); params.push((req.body.alertEnabled ?? req.body.alert_enabled) ? 1 : 0)
+    }
+    if ('alertPct' in req.body || 'alert_pct' in req.body) {
+      sets.push('alert_pct = ?'); params.push(num(req.body.alertPct ?? req.body.alert_pct))
     }
     if (!sets.length) return res.status(400).json({ error: 'No updatable fields provided' })
 
