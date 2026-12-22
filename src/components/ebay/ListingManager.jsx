@@ -5,11 +5,13 @@
 
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import { useToast } from '../Toast'
 import './ListingManager.css'
 
 const ListingManager = () => {
   const { currentUser } = useAuth()
   const owner = currentUser?.owner ?? currentUser?.name ?? ''
+  const showToast = useToast()
   const [listings, setListings] = useState([])
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(false)
@@ -181,10 +183,12 @@ const ListingManager = () => {
         const d = await response.json().catch(() => ({}))
         throw new Error(d.error || 'Failed to publish listing')
       }
-      
+
+      showToast('Listing published to eBay', 'success')
       fetchListings()
     } catch (err) {
       setError(err.message)
+      showToast(err.message, 'error')
     } finally {
       setLoading(false)
     }

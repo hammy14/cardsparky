@@ -4,9 +4,11 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useToast } from './Toast';
 import '../styles/shippingLabelGenerator.css';
 
 export default function ShippingLabelGenerator({ orderId, orderData }) {
+  const showToast = useToast();
   // Single-label mode needs an order to ship. When this tab is opened
   // standalone (no order context), show an empty state instead of a dead form.
   const hasOrder = Boolean(orderId && orderData?.shippingAddress);
@@ -100,8 +102,10 @@ export default function ShippingLabelGenerator({ orderId, orderData }) {
 
       const labelData = await response.json();
       setLabel(labelData);
+      showToast('Shipping label generated', 'success');
     } catch (err) {
       setError(err.message);
+      showToast(err.message, 'error');
       console.error(err);
     } finally {
       setLoading(false);
@@ -159,8 +163,10 @@ export default function ShippingLabelGenerator({ orderId, orderData }) {
 
       setLabel(null);
       setTracking(null);
+      showToast('Label voided', 'success');
     } catch (err) {
       setError(err.message);
+      showToast(err.message, 'error');
       console.error(err);
     } finally {
       setLoading(false);
@@ -189,10 +195,11 @@ export default function ShippingLabelGenerator({ orderId, orderData }) {
 
       const batchData = await response.json();
       setError(null);
-      alert(`Batch created: ${batchData.batchNumber}`);
+      showToast(`Batch created: ${batchData.batchNumber}`, 'success');
       setSelectedOrders([]);
     } catch (err) {
       setError(err.message);
+      showToast(err.message, 'error');
       console.error(err);
     } finally {
       setLoading(false);
