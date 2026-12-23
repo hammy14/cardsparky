@@ -32,11 +32,13 @@ export const ALL_TABS = [
 // Ordered low→high. 'admin' is a role override (full access, $0, internal only)
 // and is intentionally NOT a public plan.
 export const TIERS = ['explorer', 'collector', 'premier', 'elite']
+// priceAnnual = 10x monthly (two months free). Keep pricing here, not in the
+// component (task #2478), so cadence changes never require touching the UI.
 export const TIER_META = {
-  explorer:  { label: 'Explorer',  price: 0,     blurb: 'Learn, look up cards, and start your collection.' },
-  collector: { label: 'Collector', price: 5.99,  blurb: 'Track your collection, cost basis, and ROI.' },
-  premier:   { label: 'Premier',   price: 12.99, blurb: 'Research, trends, and buy/sell with other collectors.' },
-  elite:     { label: 'Elite',     price: 27.99, blurb: 'eBay selling, advanced analytics, and power tools.' },
+  explorer:  { label: 'Explorer',  price: 0,     priceAnnual: 0,      blurb: 'Learn, look up cards, and start your collection.' },
+  collector: { label: 'Collector', price: 5.99,  priceAnnual: 59.90,  blurb: 'Track your collection, cost basis, and ROI.' },
+  premier:   { label: 'Premier',   price: 12.99, priceAnnual: 129.90, blurb: 'Research, trends, and buy/sell with other collectors.' },
+  elite:     { label: 'Elite',     price: 27.99, priceAnnual: 279.90, blurb: 'eBay selling, advanced analytics, and power tools.' },
 }
 
 // Minimum tier required to access each tab.

@@ -44,6 +44,12 @@
 </header>
 <div class="wrap">
 
+  <div class="summary" style="border-left: 4px solid #10b981;">
+    <h2>Update — Dec 23, 2026 (project #116)</h2>
+    <p>Shipped: the admin CTA now reads <strong>"Included"</strong> (dropped "(admin)"). <strong>Annual pricing</strong> added to <code>TIER_META</code> with a monthly/annual toggle (2 months free). <strong>Tier enforcement extended</strong> — Portfolio &amp; P&amp;L are now gated server-side at Collector (<code>requireTierMw</code>); see <code>TIER_ENFORCEMENT_AUDIT.md</code> (enforcement already partly existed: <code>requireTier</code>, <code>maxCards</code>, daily-lookup 429). <code>GET /api/auth/plan-requests</code> is now <strong>admin-only</strong> (was unauthenticated). Payments remain deferred to project #110 (<strong>Paddle</strong> recommended over GoDaddy).</p>
+  </div>
+
+
   <div class="legend">
     <strong style="font-size:12px;">Status:</strong>
     <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real data/backend</span>

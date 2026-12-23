@@ -1,53 +1,54 @@
-import { useState } from 'react'
+/**
+ * Custom Reports — guided report builder (task #2457).
+ *
+ * Replaces the old raw-SQL textarea (which sent client SQL to /api/:db/query and
+ * exposed internal DB/table names). The user now picks a Sport and a report
+ * type; the query is a safe, whitelisted template built server-side
+ * (/api/analysis/report). No SQL, no DB names.
+ */
+import { useState, useEffect } from 'react'
 import { sports } from '../../config/sports'
 import { API } from '../../config/api'
 
-const PRESET_QUERIES = [
-  { label: 'Sets with no Price Info',    sql: 'SELECT SetName, Category, Year FROM `{table}` WHERE PriceInfo = 0 ORDER BY SetName LIMIT 100' },
-  { label: 'Sets with no Card List',     sql: 'SELECT SetName, Category, Year FROM `{table}` WHERE CardList = 0 ORDER BY SetName LIMIT 100' },
-  { label: 'Top 20 by Total Value',      sql: 'SELECT SetName, TotalValue, TotalCards FROM `{table}` ORDER BY TotalValue DESC LIMIT 20' },
-  { label: 'Sets by Year',               sql: 'SELECT Year, COUNT(*) AS Sets, SUM(TotalCards) AS Cards FROM `{table}` GROUP BY Year ORDER BY Year DESC' },
-  { label: 'Category Summary',           sql: 'SELECT Category, COUNT(*) AS Sets, SUM(TotalCards) AS Cards, SUM(TotalValue) AS Value FROM `{table}` GROUP BY Category ORDER BY Sets DESC' },
-  { label: 'PassFail Summary',           sql: 'SELECT PassFail, COUNT(*) AS Sets FROM `{table}` GROUP BY PassFail ORDER BY Sets DESC' },
-]
-
 export default function CustomReports() {
+  const [reportTypes, setReportTypes] = useState([])
   const [selectedSport, setSelectedSport] = useState('')
-  const [sql, setSql]                     = useState('')
-  const [results, setResults]             = useState(null)
-  const [loading, setLoading]             = useState(false)
-  const [error, setError]                 = useState(null)
+  const [selectedReport, setSelectedReport] = useState('')
+  const [results, setResults] = useState(null)
+  const [reportLabel, setReportLabel] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
 
-  const sport = sports[selectedSport]
+  useEffect(() => {
+    fetch(`${API.BASE}/api/analysis/report-types`)
+      .then(r => r.json())
+      .then(d => setReportTypes(d.reports || []))
+      .catch(() => setReportTypes([]))
+  }, [])
 
-  function applyPreset(preset) {
-    if (!sport) return
-    setSql(preset.sql.replace('{table}', sport.table))
-  }
-
-  async function runQuery() {
-    if (!selectedSport || !sql.trim()) return
-    setLoading(true)
-    setError(null)
-    setResults(null)
+  async function runReport() {
+    if (!selectedSport || !selectedReport) return
+    setLoading(true); setError(null); setResults(null)
     try {
-      const res = await fetch(`${API.BASE}/api/${sport.db}/query?sql=${encodeURIComponent(sql)}`)
+      const res = await fetch(`${API.BASE}/api/analysis/report?sport=${encodeURIComponent(selectedSport)}&report=${encodeURIComponent(selectedReport)}`)
       const data = await res.json()
-      if (data.error) throw new Error(data.error)
-      setResults(data)
+      if (!res.ok || data.error) throw new Error(data.error || `Report failed (${res.status})`)
+      setResults(data.rows || [])
+      setReportLabel(data.report || '')
     } catch (e) {
       setError(e.message)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   function exportCSV() {
     if (!results?.length) return
     const headers = Object.keys(results[0])
-    const csv = [headers, ...results.map(r => headers.map(h => `"${r[h] ?? ''}"`))].map(r => r.join(',')).join('\n')
+    const csv = [headers, ...results.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`))].map(r => r.join(',')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = `report_${selectedSport}_${Date.now()}.csv`
+    a.download = `report_${selectedSport}_${selectedReport}_${Date.now()}.csv`
     a.click()
   }
 
@@ -56,85 +57,78 @@ export default function CustomReports() {
       <div className="opp-section" style={{ marginBottom: '1.5rem' }}>
         <div className="opp-header"><h3>🔧 Custom Reports</h3></div>
         <div style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-
-          {/* Sport selector */}
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: 1, minWidth: 200 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Sport / Database</label>
-              <select className="opp-filter" style={{ width: '100%' }} value={selectedSport} onChange={e => { setSelectedSport(e.target.value); setResults(null); setError(null) }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Sport</label>
+              <select className="opp-filter" style={{ width: '100%' }} value={selectedSport}
+                onChange={e => { setSelectedSport(e.target.value); setResults(null); setError(null) }}>
                 <option value="">Select a sport...</option>
                 {Object.entries(sports).map(([key, s]) => (
-                  <option key={key} value={key}>{s.icon} {s.label} ({s.db})</option>
+                  <option key={key} value={key}>{s.icon} {s.label}</option>
                 ))}
               </select>
             </div>
-            {selectedSport && (
-              <div style={{ flex: 2, minWidth: 200 }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Preset Queries</label>
-                <select className="opp-filter" style={{ width: '100%' }} onChange={e => applyPreset(PRESET_QUERIES[e.target.value])} defaultValue="">
-                  <option value="">Select a preset...</option>
-                  {PRESET_QUERIES.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
-                </select>
-              </div>
-            )}
-          </div>
-
-          {/* SQL editor */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-              SQL Query {sport && <span style={{ fontWeight: 400 }}>— Database: <strong>{sport.db}</strong>, Table: <strong>{sport.table}</strong></span>}
-            </label>
-            <textarea
-              className="opp-search"
-              rows={4}
-              value={sql}
-              onChange={e => setSql(e.target.value)}
-              placeholder={`SELECT * FROM \`${sport?.table ?? 'TableName'}\` LIMIT 10`}
-              style={{ width: '100%', fontFamily: 'monospace', fontSize: '0.85rem', resize: 'vertical' }}
-            />
+            <div style={{ flex: 2, minWidth: 200 }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Report</label>
+              <select className="opp-filter" style={{ width: '100%' }} value={selectedReport}
+                onChange={e => { setSelectedReport(e.target.value); setResults(null); setError(null) }}>
+                <option value="">Select a report...</option>
+                {reportTypes.map(rt => <option key={rt.id} value={rt.id}>{rt.label}</option>)}
+              </select>
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button className="btn-save" onClick={runQuery} disabled={!selectedSport || !sql.trim() || loading}>
-              {loading ? '⏳ Running...' : '▶ Run Query'}
+            <button className="btn-save" onClick={runReport} disabled={!selectedSport || !selectedReport || loading}>
+              {loading ? '⏳ Running...' : '▶ Run Report'}
             </button>
-            {results?.length > 0 && (
-              <button className="btn-cancel" onClick={exportCSV}>⬇ Export CSV</button>
-            )}
+            {results?.length > 0 && <button className="btn-cancel" onClick={exportCSV}>⬇ Export CSV</button>}
           </div>
         </div>
       </div>
 
-      {/* Results */}
       {error && <div className="opp-error">⚠️ {error}</div>}
+
       {results && (
         <div className="opp-section">
           <div className="opp-header">
-            <h3>Results</h3>
-            <span className="record-count">{results.length} rows</span>
+            <h3>{reportLabel || 'Results'}</h3>
+            <span className="record-count">{results.length} row{results.length !== 1 ? 's' : ''}</span>
           </div>
           {results.length === 0 ? (
-            <div className="opp-empty">No results returned.</div>
-          ) : (
-            <div className="opp-table-wrap" style={{ maxHeight: '60vh' }}>
-              <table className="opp-table">
-                <thead className="sticky-header">
-                  <tr>
-                    {Object.keys(results[0]).map(col => <th key={col}>{col}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((row, i) => (
-                    <tr key={i} className="opp-row-clickable">
-                      {Object.values(row).map((val, j) => (
-                        <td key={j}>{val ?? '—'}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+            <div className="opp-empty">No results for this report.</div>
+          ) : (() => {
+            const cols = Object.keys(results[0])
+            const numericCol = col => results.every(r => r[col] == null || r[col] === '' || !isNaN(Number(r[col])))
+            const fmt = (col, val) => {
+              if (val == null || val === '') return '—'
+              if (!isNaN(Number(val))) {
+                const n = Number(val)
+                return /value/i.test(col)
+                  ? '$' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                  : n.toLocaleString()
+              }
+              return val
+            }
+            return (
+              <div className="opp-table-wrap" style={{ maxHeight: '60vh' }}>
+                <table className="opp-table">
+                  <thead className="sticky-header">
+                    <tr>{cols.map(col => <th key={col} style={{ textAlign: numericCol(col) ? 'right' : 'left' }}>{col}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {results.map((row, i) => (
+                      <tr key={i}>
+                        {cols.map(col => (
+                          <td key={col} style={{ textAlign: numericCol(col) ? 'right' : 'left' }}>{fmt(col, row[col])}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          })()}
         </div>
       )}
     </div>

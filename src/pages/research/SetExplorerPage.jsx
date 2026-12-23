@@ -55,7 +55,10 @@ export default function SetExplorerPage({ onNavigateToTab }) {
   const { currentUser } = useAuth()
   const owner = currentUser?.owner ?? currentUser?.name ?? ''
 
-  const [sportKey, setSportKey] = useState('baseball')
+  const [sportKey, setSportKey] = useState(() => {
+    try { const saved = localStorage.getItem('cs_setexplorer_sport'); if (saved && sports[saved]) return saved } catch { /* ignore */ }
+    return 'baseball'
+  })
   const [sets, setSets]         = useState([])
   const [years, setYears]       = useState([])
   const [brands, setBrands]     = useState([])
@@ -121,6 +124,12 @@ export default function SetExplorerPage({ onNavigateToTab }) {
 
   useEffect(() => { if (openSet) loadCards() }, [loadCards, openSet])
 
+  // Switch sport, reset filters, and remember the choice across sessions (#2453).
+  function selectSport(key) {
+    setSportKey(key); setOpenSet(null); setFyear(''); setFbrand(''); setDirSearch('')
+    try { localStorage.setItem('cs_setexplorer_sport', key) } catch { /* ignore */ }
+  }
+
   function openSetView(s) {
     setPage(1); setCardSearch(''); setApplied('')
     setOpenSet({ id: s.id, SetName: s.SetName, Year: s.Year, Category: s.Category })
@@ -142,25 +151,33 @@ export default function SetExplorerPage({ onNavigateToTab }) {
 
       <UpsellBanner viewerTier={meta.viewerTier} onUpgrade={() => onNavigateToTab?.('premium')} />
 
-      {/* sport chips */}
-      <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.25rem', marginBottom: '1rem' }}>
-        {Object.entries(categories).flatMap(([, keys]) => keys).map(key => {
-          const s = sports[key]
-          return (
-            <button
-              key={key}
-              onClick={() => { setSportKey(key); setOpenSet(null); setFyear(''); setFbrand(''); setDirSearch('') }}
-              style={{
-                flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0.45rem 0.85rem',
-                borderRadius: 20, border: '1px solid var(--border)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer',
-                background: sportKey === key ? 'var(--blue)' : 'var(--card)',
-                color: sportKey === key ? '#fff' : 'var(--text)',
-              }}
-            >
-              {s.icon} {s.label}
-            </button>
-          )
-        })}
+      {/* sport chips — grouped by category, wrapping (no horizontal scrollbar) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1rem' }}>
+        {Object.entries(categories).map(([cat, keys]) => (
+          <div key={cat}>
+            <div style={{ fontSize: '0.62rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>{cat}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {keys.map(key => {
+                const s = sports[key]
+                if (!s) return null
+                return (
+                  <button
+                    key={key}
+                    onClick={() => selectSport(key)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6, padding: '0.45rem 0.85rem',
+                      borderRadius: 20, border: '1px solid var(--border)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer',
+                      background: sportKey === key ? 'var(--blue)' : 'var(--card)',
+                      color: sportKey === key ? '#fff' : 'var(--text)',
+                    }}
+                  >
+                    {s.icon} {s.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       {error && <div className="opp-error">⚠️ {error}</div>}
@@ -194,9 +211,19 @@ export default function SetExplorerPage({ onNavigateToTab }) {
             </div>
           </div>
           {loading ? <div className="opp-loading">⏳ Loading…</div> : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.75rem' }}>
-              {sets.length === 0 && <div className="opp-empty">No populated sets for {sport.label} yet.</div>}
-              {sets.map(s => (
+            <>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '0.6rem' }}>
+                {Number(sets.length).toLocaleString()} set{sets.length !== 1 ? 's' : ''} in {sport.label}{dirSearch ? ` matching “${dirSearch}”` : ''}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.75rem' }}>
+                {sets.length === 0 && (
+                  <div className="opp-empty" style={{ gridColumn: '1 / -1' }}>
+                    {dirSearch || fyear || fbrand
+                      ? 'No sets match your filters. Try clearing them.'
+                      : `No populated sets for ${sport.label} yet.`}
+                  </div>
+                )}
+                {sets.map(s => (
                 <div key={s.id} className="card" style={{ padding: '0.9rem 1rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)' }}>
                   <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>{s.Year || '—'} · {sport.label}</div>
                   <div style={{ fontWeight: 700, fontSize: '0.95rem', margin: '2px 0 8px' }}>{s.SetName || `Set #${s.id}`}</div>
@@ -207,7 +234,8 @@ export default function SetExplorerPage({ onNavigateToTab }) {
                   <button className="btn-save" style={{ marginTop: 10, width: '100%', fontSize: '0.78rem' }} onClick={() => openSetView(s)}>Open Set →</button>
                 </div>
               ))}
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}

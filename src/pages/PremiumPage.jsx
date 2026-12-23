@@ -40,6 +40,7 @@ export default function PremiumPage() {
   const { currentUser } = useAuth()
   const showToast = useToast()
   const [requesting, setRequesting] = useState(null)
+  const [billing, setBilling] = useState('monthly') // 'monthly' | 'annual' (task #2478)
 
   const isAdmin = currentUser?.role === 'admin'
   const currentPlan = isAdmin ? 'elite' : (currentUser?.plan || 'explorer')
@@ -56,11 +57,12 @@ export default function PremiumPage() {
           email: currentUser?.email,
           owner: currentUser?.owner,
           requestedPlan: plan,
+          billingCadence: billing,
         }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Request failed')
-      track('plan_request', { requested_plan: plan })
+      track('plan_request', { requested_plan: plan, billing_cadence: billing })
       showToast(data.message || 'Request received — an admin will review it shortly.', 'success')
     } catch (err) {
       showToast(`❌ ${err.message}`, 'error')
@@ -78,6 +80,16 @@ export default function PremiumPage() {
             ? 'You have full admin access to every feature.'
             : <>You're on the <strong>{TIER_META[currentPlan]?.label}</strong> plan. Upgrade any time to unlock more.</>}
         </p>
+        <div className="premium-billing-toggle" role="group" aria-label="Billing cadence">
+          <button
+            className={`premium-billing-opt${billing === 'monthly' ? ' active' : ''}`}
+            onClick={() => setBilling('monthly')}
+          >Monthly</button>
+          <button
+            className={`premium-billing-opt${billing === 'annual' ? ' active' : ''}`}
+            onClick={() => setBilling('annual')}
+          >Annual <span className="premium-billing-save">2 months free</span></button>
+        </div>
       </div>
 
       <div className="premium-plans-grid">
@@ -92,7 +104,10 @@ export default function PremiumPage() {
               <div className="premium-plan-head">
                 <h3>{meta.label}</h3>
                 <div className="premium-plan-price">
-                  {meta.price === 0 ? 'Free' : <>${meta.price}<span>/mo</span></>}
+                  {meta.price === 0 ? 'Free'
+                    : billing === 'annual'
+                      ? <>${meta.priceAnnual}<span>/yr</span></>
+                      : <>${meta.price}<span>/mo</span></>}
                 </div>
                 <p className="premium-plan-blurb">{meta.blurb}</p>
               </div>
@@ -103,7 +118,7 @@ export default function PremiumPage() {
                 {isCurrent ? (
                   <button className="btn-current" disabled>✓ Current Plan</button>
                 ) : isAdmin ? (
-                  <button className="btn-current" disabled>Included (admin)</button>
+                  <button className="btn-current" disabled>Included</button>
                 ) : (
                   <button
                     className={isUpgrade ? 'btn-upgrade' : 'btn-downgrade'}

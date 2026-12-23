@@ -16,7 +16,7 @@ import ShoppingCart from './components/ShoppingCart';
 import CheckoutFlow from './components/CheckoutFlow';
 import MarketplacePage from './pages/MarketplacePage';
 import ShippingLabelGenerator from './components/ShippingLabelGenerator';
-import AdvancedSearch from './components/AdvancedSearch';
+import AdvancedSearchPage from './pages/AdvancedSearchPage';
 import Wishlist from './components/Wishlist';
 import LoginPage from './pages/LoginPage';
 import PremiumPage from './pages/PremiumPage';
@@ -150,12 +150,12 @@ function AppContent() {
       {activeTab === 'cart'      && <div key="cart"      className="page-transition"><ShoppingCart onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'checkout'  && <div key="checkout"  className="page-transition"><CheckoutFlow /></div>}
       {activeTab === 'shipping'  && <div key="shipping"  className="page-transition"><ShippingLabelGenerator /></div>}
-      {activeTab === 'search'    && <div key="search"    className="page-transition"><AdvancedSearch /></div>}
+      {activeTab === 'search'    && <div key="search"    className="page-transition"><AdvancedSearchPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'wishlist'  && <div key="wishlist"  className="page-transition"><Wishlist /></div>}
       {activeTab === 'premium'   && <div key="premium"   className="page-transition"><PremiumPage /></div>}
       {activeTab === 'portfolio' && <div key="portfolio" className="page-transition"><PortfolioPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'community' && <div key="community" className="page-transition"><CommunityForumPage /></div>}
-      {activeTab === 'tools'     && <div key="tools"     className="page-transition"><ToolsPage /></div>}
+      {activeTab === 'tools'     && <div key="tools"     className="page-transition"><ToolsPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'phase8'    && <div key="phase8"    className="page-transition"><Phase8AdvancedPage /></div>}
 
       <LiveChatWidget />

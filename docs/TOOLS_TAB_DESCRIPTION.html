@@ -41,6 +41,15 @@
 </header>
 <div class="wrap">
 
+  <div class="summary" style="border-left: 4px solid #10b981;">
+    <h2>Update — Dec 23, 2026 (project #116)</h2>
+    <p><strong>Removed</strong> (mock/duplicate or implied a non-existent marketplace): Portfolio Tracker, Price Tracker, Buyer Protection, Dispute Resolution. The dead <code>GET /api/tools/dashboard</code> fetch was removed.</p>
+    <p><strong>Reworked:</strong> Counterfeit Detection dropped the unsubstantiated "AI-powered" claim and links to Learn Hub; Card Database now links to <strong>Set Explorer</strong> (live per-sport DBs).</p>
+    <p><strong>Now built on real data:</strong> Tax Reporting (<code>/api/tools/tax-report</code> — realized gains from sold cards + CSV export, labeled "estimate, not tax advice"); Data Export (<code>/api/tools/export</code> — CSV/JSON download); Deal Finder (<code>/api/tools/deal-finder</code> — scans your Wishlist vs active eBay listings, ranked by discount); Certificate Verification (<code>/api/tools/verify-cert</code> — PSA public-API-ready, deep-links for BGS/SGC/CGC); Release Calendar (<code>/api/release-calendar</code> — admin-curated table, table + calendar views, sport filter).</p>
+    <p>Remaining dependencies: Deal Finder needs a valid eBay app token + a populated Wishlist; live PSA lookup needs <code>PSA_API_TOKEN</code> (else deep-link); Release Calendar needs admin-entered rows.</p>
+  </div>
+
+
   <div class="legend">
     <strong style="font-size:12px;">Status:</strong>
     <span class="pill st-Live">Live</span> <span style="color:#5b6472;">real data/backend</span>

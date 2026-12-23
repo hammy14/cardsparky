@@ -14,9 +14,9 @@ export default function CrossSportAnalytics() {
   const [sortDir, setSortDir] = useState('desc')
   const [lastUpdated, setLastUpdated] = useState(null)
 
-  const fetchData = useCallback(() => {
+  const fetchData = useCallback((force = false) => {
     setLoading(true)
-    fetch(`${API.ANALYSIS}/crosssport`)
+    fetch(`${API.ANALYSIS}/crosssport${force ? '?refresh=1' : ''}`)
       .then(r => r.json())
       .then(d => {
         if (d.error) throw new Error(d.error)
@@ -85,12 +85,25 @@ export default function CrossSportAnalytics() {
         </div>
       )}
 
+      {/* Top sports by value (task #2455) */}
+      {!loading && data.length > 0 && (
+        <div className="opp-section" style={{ marginBottom: 'var(--sp-4)', padding: 'var(--sp-4) var(--sp-6)' }}>
+          <div style={{ fontWeight: 700, marginBottom: 'var(--sp-3)', fontSize: 'var(--text-md)' }}>Top Sports by Total Value</div>
+          {[...data].sort((a, b) => b.totalValue - a.totalValue).slice(0, 8).map(r => (
+            <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.4rem' }}>
+              <div style={{ width: 130, fontSize: '0.8rem', flexShrink: 0 }}>{r.icon} {r.label}</div>
+              <div style={{ flex: 1 }}><Bar value={r.totalValue} max={maxValue} color="var(--orange)" /></div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="opp-section" style={{ marginBottom: 'var(--sp-4)' }}>
         <div className="opp-toolbar-sticky">
           <div style={{ flex: 1 }} />
           {lastUpdated && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Updated: {lastUpdated.toLocaleTimeString()}</span>}
-          <button className="icon-btn" onClick={fetchData}>🔄 Refresh</button>
+          <button className="icon-btn" onClick={() => fetchData(true)}>🔄 Refresh</button>
         </div>
 
         {/* Table */}

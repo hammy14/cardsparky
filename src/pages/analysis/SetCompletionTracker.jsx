@@ -95,6 +95,11 @@ export default function SetCompletionTracker() {
 
   return (
     <div>
+      {/* Scope note (task #2456): distinguish catalog data completeness from a
+          user's own collection completion (Portfolio > My Set Completion). */}
+      <div style={{ background: 'var(--brand-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.7rem 1rem', marginBottom: 'var(--sp-4)', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+        This measures how complete <strong>our card catalog data</strong> is per sport (PriceInfo and CardList coverage) — <strong>not</strong> your personal collection. For how complete <em>your</em> sets are, see <strong>Portfolio → My Set Completion</strong>.
+      </div>
       {loading ? <SkeletonKpis count={4} /> : (
         <div className="kpi-grid" style={{ marginBottom: 'var(--sp-6)' }}>
           <AnimatedKpiCard label="Total Sets"      rawValue={totals.total}    accent="var(--blue)" />

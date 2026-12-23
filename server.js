@@ -1208,6 +1208,19 @@ async function requireTier(owner, minTier, res) {
   return true
 }
 
+// Express middleware form of requireTier (task #2479): gate a whole route group
+// by minimum plan. Owner comes from the auth token (set by requireAuth), so it
+// can't be spoofed. Admins always pass (planMeetsTier). Used to close the
+// direct-API hole on tier-restricted features the frontend already hides.
+function requireTierMw(minTier) {
+  return async (req, res, next) => {
+    const owner = req.auth?.owner || req.query?.owner || req.body?.owner
+    if (!owner) return res.status(401).json({ error: 'Sign in required.', code: 'AUTH_REQUIRED' })
+    const ok = await requireTier(owner, minTier, res) // writes the 403 itself when below tier
+    if (ok) next()
+  }
+}
+
 // Daily per-user usage counter (for lookups/day). Best-effort; never blocks the
 // main flow if the table can't be created.
 let _usageTableReady = false
@@ -1377,7 +1390,9 @@ app.post('/api/auth/plan-request', async (req, res) => {
   }
 })
 
-app.get('/api/auth/plan-requests', async (req, res) => {
+// Admin-only (task #2477): previously unauthenticated, so anyone could read
+// every requester's email. requireAdmin enforces a signed-in admin token.
+app.get('/api/auth/plan-requests', requireAdmin, async (req, res) => {
   try {
     await ensurePlanRequestTable()
     const [rows] = await pools['Auth'].query('SELECT * FROM plan_requests ORDER BY created_at DESC LIMIT 200')
@@ -2302,44 +2317,29 @@ app.post('/api/mycards/alerts/:id/dismiss', async (req, res) => {
 })
 
 // ── Analysis ─────────────────────────────────────────────────────────────────
+// Cross-Sport aggregation hits ~23 sport DBs, so cache the result briefly
+// (task #2455) to avoid re-scanning every set table on each page load/refresh.
+let crosssportCache = { ts: 0, data: null }
+const CROSSSPORT_TTL = 2 * 60 * 1000
 app.get('/api/analysis/crosssport', async (req, res) => {
-  const sportMap = [
-    { key: 'baseball',   db: 'Baseball',   table: 'BaseballSets',   label: 'Baseball',    icon: '⚾' },
-    { key: 'basketball', db: 'Basketball', table: 'BKSets',         label: 'Basketball',  icon: '🏀' },
-    { key: 'football',   db: 'Football',   table: 'FootballSets',   label: 'Football',    icon: '🏈' },
-    { key: 'soccer',     db: 'Soccer',     table: 'Sets',           label: 'Soccer',      icon: '⚽' },
-    { key: 'hockey',     db: 'Hockey',     table: 'HockeySets',     label: 'Hockey',      icon: '🏒' },
-    { key: 'mma',        db: 'MMA',        table: 'MMASets',        label: 'MMA',         icon: '🥊' },
-    { key: 'wrestling',  db: 'Wrestling',  table: 'WrestlingSets',  label: 'Wrestling',   icon: '🤼' },
-    { key: 'racing',     db: 'Racing',     table: 'RCSets',         label: 'Racing',      icon: '🏎️' },
-    { key: 'miscSports', db: 'MiscSports', table: 'MiscSportsSets', label: 'Misc Sports', icon: '🏅' },
-    { key: 'multiSport', db: 'MultiSport', table: 'MultiSportSets', label: 'Multi Sport', icon: '🎽' },
-    { key: 'boxing',     db: 'Boxing',     table: 'BXSets',         label: 'Boxing',      icon: '🥋' },
-    { key: 'cricket',    db: 'Cricket',    table: 'CricketSets',    label: 'Cricket',     icon: '🏏' },
-    { key: 'formula1',   db: 'Formula1',   table: 'F1Sets',         label: 'Formula 1',   icon: '🏁' },
-    { key: 'golf',       db: 'Golf',       table: 'GolfSets',       label: 'Golf',        icon: '⛳' },
-    { key: 'rugby',      db: 'Rugby',      table: 'RugbySets',      label: 'Rugby',       icon: '🏉' },
-    { key: 'softball',   db: 'Softball',   table: 'SoftballSets',   label: 'Softball',    icon: '🥎' },
-    { key: 'tennis',     db: 'Tennis',     table: 'TennisSets',     label: 'Tennis',      icon: '🎾' },
-    { key: 'gaming',     db: 'Gaming',     table: 'GamingSets',     label: 'Gaming',      icon: '🎮' },
-    { key: 'magic',      db: 'Magic',      table: 'MagicSets',      label: 'Magic',       icon: '🧙' },
-    { key: 'pokemon',    db: 'Pokemon',    table: 'PokemonSets',    label: 'Pokemon',     icon: '⚡' },
-    { key: 'nonsports',  db: 'NonSports',  table: 'NonSportsSets',  label: 'Non-Sports',  icon: '🃏' },
-    { key: 'yugioh',     db: 'Yugioh',     table: 'YugiohSets',     label: 'Yu-Gi-Oh',    icon: '👁️' },
-    { key: 'funko',      db: 'Funko',      table: 'FunkoSets',      label: 'Funko',       icon: '🧸' },
-  ]
+  const now = Date.now()
+  if (crosssportCache.data && now - crosssportCache.ts < CROSSSPORT_TTL && req.query.refresh !== '1') {
+    return res.json(crosssportCache.data)
+  }
+  const sportMap = SPORT_MAP
   try {
     const results = await Promise.all(
       sportMap.map(async s => {
-        if (!pools[s.db]) return { ...s, totalSets: 0, totalCards: 0, totalValue: 0, cardListCount: 0, error: 'Not configured' }
+        if (!pools[s.db]) return { key: s.key, label: s.label, icon: s.icon, totalSets: 0, totalCards: 0, totalValue: 0, cardListCount: 0, error: 'Not configured' }
         try {
           const [[row]] = await pools[s.db].query(`SELECT COUNT(*) AS totalSets, SUM(TotalCards) AS totalCards, SUM(TotalValue) AS totalValue, SUM(CardList) AS cardListCount FROM \`${s.table}\``)
-          return { ...s, totalSets: Number(row.totalSets ?? 0), totalCards: Number(row.totalCards ?? 0), totalValue: Number(row.totalValue ?? 0), cardListCount: Number(row.cardListCount ?? 0) }
+          return { key: s.key, label: s.label, icon: s.icon, totalSets: Number(row.totalSets ?? 0), totalCards: Number(row.totalCards ?? 0), totalValue: Number(row.totalValue ?? 0), cardListCount: Number(row.cardListCount ?? 0) }
         } catch {
-          return { ...s, totalSets: 0, totalCards: 0, totalValue: 0, cardListCount: 0, error: true }
+          return { key: s.key, label: s.label, icon: s.icon, totalSets: 0, totalCards: 0, totalValue: 0, cardListCount: 0, error: true }
         }
       })
     )
+    crosssportCache = { ts: now, data: results }
     res.json(results)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -2348,35 +2348,11 @@ app.get('/api/analysis/crosssport', async (req, res) => {
 
 // ── PriceInfo Analysis ───────────────────────────────────────────────────────
 app.get('/api/analysis/priceinfo', async (req, res) => {
-  const sportMap = [
-    { key: 'baseball',   db: 'Baseball',   table: 'BaseballSets',   label: 'Baseball',    icon: '⚾' },
-    { key: 'basketball', db: 'Basketball', table: 'BKSets',         label: 'Basketball',  icon: '🏀' },
-    { key: 'football',   db: 'Football',   table: 'FootballSets',   label: 'Football',    icon: '🏈' },
-    { key: 'soccer',     db: 'Soccer',     table: 'Sets',           label: 'Soccer',      icon: '⚽' },
-    { key: 'hockey',     db: 'Hockey',     table: 'HockeySets',     label: 'Hockey',      icon: '🏒' },
-    { key: 'mma',        db: 'MMA',        table: 'MMASets',        label: 'MMA',         icon: '🥊' },
-    { key: 'wrestling',  db: 'Wrestling',  table: 'WrestlingSets',  label: 'Wrestling',   icon: '🤼' },
-    { key: 'racing',     db: 'Racing',     table: 'RCSets',         label: 'Racing',      icon: '🏎️' },
-    { key: 'miscSports', db: 'MiscSports', table: 'MiscSportsSets', label: 'Misc Sports', icon: '🏅' },
-    { key: 'multiSport', db: 'MultiSport', table: 'MultiSportSets', label: 'Multi Sport', icon: '🎽' },
-    { key: 'boxing',     db: 'Boxing',     table: 'BXSets',         label: 'Boxing',      icon: '🥋' },
-    { key: 'cricket',    db: 'Cricket',    table: 'CricketSets',    label: 'Cricket',     icon: '🏏' },
-    { key: 'formula1',   db: 'Formula1',   table: 'F1Sets',         label: 'Formula 1',   icon: '🏁' },
-    { key: 'golf',       db: 'Golf',       table: 'GolfSets',       label: 'Golf',        icon: '⛳' },
-    { key: 'rugby',      db: 'Rugby',      table: 'RugbySets',      label: 'Rugby',       icon: '🏉' },
-    { key: 'softball',   db: 'Softball',   table: 'SoftballSets',   label: 'Softball',    icon: '🥎' },
-    { key: 'tennis',     db: 'Tennis',     table: 'TennisSets',     label: 'Tennis',      icon: '🎾' },
-    { key: 'gaming',     db: 'Gaming',     table: 'GamingSets',     label: 'Gaming',      icon: '🎮' },
-    { key: 'magic',      db: 'Magic',      table: 'MagicSets',      label: 'Magic',       icon: '🧙' },
-    { key: 'pokemon',    db: 'Pokemon',    table: 'PokemonSets',    label: 'Pokemon',     icon: '⚡' },
-    { key: 'nonsports',  db: 'NonSports',  table: 'NonSportsSets',  label: 'Non-Sports',  icon: '🃏' },
-    { key: 'yugioh',     db: 'Yugioh',     table: 'YugiohSets',     label: 'Yu-Gi-Oh',    icon: '👁️' },
-    { key: 'funko',      db: 'Funko',      table: 'FunkoSets',      label: 'Funko',       icon: '🧸' },
-  ]
+  const sportMap = SPORT_MAP
   try {
     const results = await Promise.all(
       sportMap.map(async s => {
-        if (!pools[s.db]) return { ...s, total: 0, priced: 0, unpriced: 0, pct: 0, error: 'Not configured' }
+        if (!pools[s.db]) return { key: s.key, label: s.label, icon: s.icon, total: 0, priced: 0, unpriced: 0, pct: 0, error: 'Not configured' }
         try {
           const [rows] = await pools[s.db].query(
             `SELECT PriceInfo, COUNT(*) AS cnt FROM \`${s.table}\` GROUP BY PriceInfo`
@@ -2384,9 +2360,9 @@ app.get('/api/analysis/priceinfo', async (req, res) => {
           const priced   = rows.find(r => r.PriceInfo == 1)?.cnt ?? 0
           const unpriced = rows.find(r => r.PriceInfo == 0)?.cnt ?? 0
           const total    = Number(priced) + Number(unpriced)
-          return { ...s, total, priced: Number(priced), unpriced: Number(unpriced), pct: total > 0 ? Math.round((priced / total) * 100) : 0 }
+          return { key: s.key, label: s.label, icon: s.icon, total, priced: Number(priced), unpriced: Number(unpriced), pct: total > 0 ? Math.round((priced / total) * 100) : 0 }
         } catch {
-          return { ...s, total: 0, priced: 0, unpriced: 0, pct: 0, error: true }
+          return { key: s.key, label: s.label, icon: s.icon, total: 0, priced: 0, unpriced: 0, pct: 0, error: true }
         }
       })
     )
@@ -2398,35 +2374,11 @@ app.get('/api/analysis/priceinfo', async (req, res) => {
 
 // ── CardList Analysis ───────────────────────────────────────────────────────
 app.get('/api/analysis/cardlist', async (req, res) => {
-  const sportMap = [
-    { key: 'baseball',   db: 'Baseball',   table: 'BaseballSets',   label: 'Baseball',    icon: '⚾' },
-    { key: 'basketball', db: 'Basketball', table: 'BKSets',         label: 'Basketball',  icon: '🏀' },
-    { key: 'football',   db: 'Football',   table: 'FootballSets',   label: 'Football',    icon: '🏈' },
-    { key: 'soccer',     db: 'Soccer',     table: 'Sets',           label: 'Soccer',      icon: '⚽' },
-    { key: 'hockey',     db: 'Hockey',     table: 'HockeySets',     label: 'Hockey',      icon: '🏒' },
-    { key: 'mma',        db: 'MMA',        table: 'MMASets',        label: 'MMA',         icon: '🥊' },
-    { key: 'wrestling',  db: 'Wrestling',  table: 'WrestlingSets',  label: 'Wrestling',   icon: '🤼' },
-    { key: 'racing',     db: 'Racing',     table: 'RCSets',         label: 'Racing',      icon: '🏎️' },
-    { key: 'miscSports', db: 'MiscSports', table: 'MiscSportsSets', label: 'Misc Sports', icon: '🏅' },
-    { key: 'multiSport', db: 'MultiSport', table: 'MultiSportSets', label: 'Multi Sport', icon: '🎽' },
-    { key: 'boxing',     db: 'Boxing',     table: 'BXSets',         label: 'Boxing',      icon: '🥋' },
-    { key: 'cricket',    db: 'Cricket',    table: 'CricketSets',    label: 'Cricket',     icon: '🏏' },
-    { key: 'formula1',   db: 'Formula1',   table: 'F1Sets',         label: 'Formula 1',   icon: '🏁' },
-    { key: 'golf',       db: 'Golf',       table: 'GolfSets',       label: 'Golf',        icon: '⛳' },
-    { key: 'rugby',      db: 'Rugby',      table: 'RugbySets',      label: 'Rugby',       icon: '🏉' },
-    { key: 'softball',   db: 'Softball',   table: 'SoftballSets',   label: 'Softball',    icon: '🥎' },
-    { key: 'tennis',     db: 'Tennis',     table: 'TennisSets',     label: 'Tennis',      icon: '🎾' },
-    { key: 'gaming',     db: 'Gaming',     table: 'GamingSets',     label: 'Gaming',      icon: '🎮' },
-    { key: 'magic',      db: 'Magic',      table: 'MagicSets',      label: 'Magic',       icon: '🧙' },
-    { key: 'pokemon',    db: 'Pokemon',    table: 'PokemonSets',    label: 'Pokemon',     icon: '⚡' },
-    { key: 'nonsports',  db: 'NonSports',  table: 'NonSportsSets',  label: 'Non-Sports',  icon: '🃏' },
-    { key: 'yugioh',     db: 'Yugioh',     table: 'YugiohSets',     label: 'Yu-Gi-Oh',    icon: '👁️' },
-    { key: 'funko',      db: 'Funko',      table: 'FunkoSets',      label: 'Funko',       icon: '🧸' },
-  ]
+  const sportMap = SPORT_MAP
   try {
     const results = await Promise.all(
       sportMap.map(async s => {
-        if (!pools[s.db]) return { ...s, total: 0, listed: 0, unlisted: 0, pct: 0, error: 'Not configured' }
+        if (!pools[s.db]) return { key: s.key, label: s.label, icon: s.icon, total: 0, listed: 0, unlisted: 0, pct: 0, error: 'Not configured' }
         try {
           const [rows] = await pools[s.db].query(
             `SELECT CardList, COUNT(*) AS cnt FROM \`${s.table}\` GROUP BY CardList`
@@ -2434,15 +2386,91 @@ app.get('/api/analysis/cardlist', async (req, res) => {
           const listed   = rows.find(r => r.CardList == 1)?.cnt ?? 0
           const unlisted = rows.find(r => r.CardList == 0)?.cnt ?? 0
           const total    = Number(listed) + Number(unlisted)
-          return { ...s, total, listed: Number(listed), unlisted: Number(unlisted), pct: total > 0 ? Math.round((listed / total) * 100) : 0 }
+          return { key: s.key, label: s.label, icon: s.icon, total, listed: Number(listed), unlisted: Number(unlisted), pct: total > 0 ? Math.round((listed / total) * 100) : 0 }
         } catch {
-          return { ...s, total: 0, listed: 0, unlisted: 0, pct: 0, error: true }
+          return { key: s.key, label: s.label, icon: s.icon, total: 0, listed: 0, unlisted: 0, pct: 0, error: true }
         }
       })
     )
     res.json(results)
   } catch (err) {
     res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Advanced Search: cross-sport set search (task #2449) ──────────────────────
+// Backs the Discover > Advanced Search page. Searches the <Sport>Sets catalog
+// across all sports (or one chosen sport) by keyword/year/brand/category.
+// Internal DB/table names are never returned (public page).
+app.get('/api/analysis/search-sets', async (req, res) => {
+  const q = String(req.query.q || '').trim()
+  const sport = String(req.query.sport || '').trim()
+  const year = String(req.query.year || '').trim()
+  const brand = String(req.query.brand || '').trim()
+  const category = String(req.query.category || '').trim()
+  if (!q && !sport && !year && !brand && !category) {
+    return res.json({ results: [], count: 0, hint: 'Enter at least one search criterion.' })
+  }
+  const targets = sport
+    ? SPORT_MAP.filter(s => s.key === sport || s.label.toLowerCase() === sport.toLowerCase())
+    : SPORT_MAP
+  const perSportLimit = sport ? 300 : 25 // cap per sport when scanning all sports
+  try {
+    const nested = await Promise.all(targets.map(async s => {
+      if (!pools[s.db]) return []
+      const where = []
+      const params = []
+      if (q) { where.push('SetName LIKE ?'); params.push(`%${q}%`) }
+      if (year) { where.push('Year = ?'); params.push(year) }
+      if (brand) { where.push('Brand = ?'); params.push(brand) }
+      if (category) { where.push('Category = ?'); params.push(category) }
+      const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+      try {
+        const [rows] = await pools[s.db].query(
+          `SELECT id, SetName, Year, Brand, Category, TotalCards FROM \`${s.table}\` ${whereSql} ORDER BY TotalCards DESC LIMIT ?`,
+          [...params, perSportLimit]
+        )
+        return rows.map(r => ({
+          id: r.id, sport: s.label, sportKey: s.key, icon: s.icon,
+          setName: r.SetName, year: r.Year, brand: r.Brand, category: r.Category,
+          totalCards: Number(r.TotalCards ?? 0),
+        }))
+      } catch { return [] }
+    }))
+    const results = nested.flat().sort((a, b) => b.totalCards - a.totalCards).slice(0, 500)
+    res.json({ results, count: results.length })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Custom Reports: guided report builder (task #2457) ────────────────────────
+// Replaces the old raw-SQL path (client-supplied SQL to /api/:db/query). The
+// client now picks a sport + a whitelisted report id; the query is a fixed,
+// safe template built server-side. The table name comes from SPORT_MAP, never
+// from the client, so there is no SQL injection or DB-name exposure.
+const REPORT_DEFS = {
+  no_price:         { label: 'Sets missing price info', sql: t => `SELECT SetName, Category, Year FROM \`${t}\` WHERE PriceInfo = 0 ORDER BY SetName LIMIT 200` },
+  no_cardlist:      { label: 'Sets missing a card list', sql: t => `SELECT SetName, Category, Year FROM \`${t}\` WHERE CardList = 0 ORDER BY SetName LIMIT 200` },
+  top_value:        { label: 'Top 20 sets by total value', sql: t => `SELECT SetName, Year, TotalValue, TotalCards FROM \`${t}\` ORDER BY TotalValue DESC LIMIT 20` },
+  by_year:          { label: 'Set counts by year', sql: t => `SELECT Year, COUNT(*) AS Sets, SUM(TotalCards) AS Cards FROM \`${t}\` GROUP BY Year ORDER BY Year DESC LIMIT 200` },
+  category_summary: { label: 'Summary by category', sql: t => `SELECT Category, COUNT(*) AS Sets, SUM(TotalCards) AS Cards, SUM(TotalValue) AS Value FROM \`${t}\` GROUP BY Category ORDER BY Sets DESC LIMIT 200` },
+}
+app.get('/api/analysis/report-types', (req, res) => {
+  res.json({ reports: Object.entries(REPORT_DEFS).map(([id, d]) => ({ id, label: d.label })) })
+})
+app.get('/api/analysis/report', async (req, res) => {
+  const sport = String(req.query.sport || '').trim()
+  const report = String(req.query.report || '').trim()
+  const s = SPORT_MAP.find(x => x.key === sport || x.label.toLowerCase() === sport.toLowerCase())
+  if (!s || !pools[s.db]) return res.status(400).json({ error: 'Unknown or unconfigured sport' })
+  const def = REPORT_DEFS[report]
+  if (!def) return res.status(400).json({ error: 'Unknown report type' })
+  try {
+    const [rows] = await pools[s.db].query(def.sql(s.table))
+    res.json({ rows, report: def.label })
+  } catch (err) {
+    res.status(500).json({ error: 'Report failed' })
   }
 })
 
@@ -2808,6 +2836,65 @@ app.post('/api/mycards/record-card-price/:cardId', async (req, res) => {
       [cardId, req.body.owner || null, price]
     )
     res.json({ ok: true, recorded: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── Price Tracking (task #2454) ───────────────────────────────────────────────
+// card_price_history lives in IndCards and is owner-scoped, so Price Tracking
+// needs no per-sport DB lookup (unlike the older sport-keyed endpoints). First
+// endpoint: the caller's cards that have accrued >=2 price points, with change.
+// Second: a single card's clean time series.
+app.get('/api/mycards/price-tracked', async (req, res) => {
+  const owner = req.query.owner
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureCardPriceHistory()
+    const [rows] = await pools['IndCards'].query(
+      `SELECT h.card_id,
+              COUNT(*) AS points,
+              SUBSTRING_INDEX(MIN(CONCAT(h.recorded_at, '|', h.ungraded_price)), '|', -1) AS firstPrice,
+              SUBSTRING_INDEX(MAX(CONCAT(h.recorded_at, '|', h.ungraded_price)), '|', -1) AS lastPrice,
+              MAX(h.recorded_at) AS lastAt,
+              c.Name, c.Card, c.Year, c.Number, c.Sport
+         FROM card_price_history h
+         JOIN CardValue c ON c.ID = h.card_id
+        WHERE LOWER(h.owner) = LOWER(?)
+        GROUP BY h.card_id, c.Name, c.Card, c.Year, c.Number, c.Sport
+       HAVING points >= 2
+        ORDER BY lastAt DESC
+        LIMIT 200`,
+      [owner]
+    )
+    const cards = rows.map(r => {
+      const first = Number(r.firstPrice) || 0
+      const last = Number(r.lastPrice) || 0
+      const changePct = first > 0 ? Math.round(((last - first) / first) * 1000) / 10 : 0
+      return {
+        cardId: r.card_id, name: r.Name, set: r.Card, year: r.Year, number: r.Number, sport: r.Sport,
+        points: Number(r.points), firstPrice: first, lastPrice: last, changePct, lastAt: r.lastAt,
+      }
+    })
+    res.json({ cards })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/mycards/price-tracking/:cardId', async (req, res) => {
+  const owner = req.query.owner
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureCardPriceHistory()
+    const [points] = await pools['IndCards'].query(
+      `SELECT ungraded_price AS price, recorded_at FROM card_price_history
+        WHERE card_id = ? AND LOWER(owner) = LOWER(?) ORDER BY recorded_at ASC LIMIT 500`,
+      [req.params.cardId, owner]
+    )
+    res.json({ points: points.map(p => ({ price: Number(p.price), recorded_at: p.recorded_at })) })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -3736,21 +3823,30 @@ const QUERY_DENIED_DBS = new Set([
   'Auth', 'IndCards', 'tex7275_Auth', 'tex7275_IndCards', 'tex7275_Affiliates',
   'tex7275_ProjectTracker', 'tex7275_true_crime_db', 'tex7275_PitchPassport',
 ])
-app.get('/api/:db/query', async (req, res) => {
+// SECURITY (task #2450): this ad-hoc SELECT endpoint was previously
+// unauthenticated and reachable by anyone on the public site. It is now gated
+// behind requireAuth, and an implicit row cap is enforced so a single query
+// can't scan/return unbounded rows. The raw-SQL client path (Custom Reports) is
+// being replaced by a parameterized guided-report API (task #2457); after that
+// this endpoint can be locked down further or removed.
+const QUERY_ROW_CAP = 1000
+app.get('/api/:db/query', requireAuth, async (req, res) => {
   const { db } = req.params
   const { sql } = req.query
   if (!pools[db]) return res.status(400).json({ error: 'Unknown database' })
   if (QUERY_DENIED_DBS.has(db)) return res.status(403).json({ error: 'Queries not allowed on this database' })
-  const q = String(sql || '').trim()
+  let q = String(sql || '').trim()
   const lc = q.toLowerCase()
   if (!lc.startsWith('select')) return res.status(400).json({ error: 'Only SELECT queries are allowed' })
   // Reject stacked statements and any write/DDL/file keywords (defense in depth)
   if (/;\s*\S/.test(q) || /\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|replace|call|set)\b/i.test(lc) || /into\s+(outfile|dumpfile)/i.test(lc)) {
     return res.status(400).json({ error: 'Query not allowed' })
   }
+  // Enforce a row cap: if the author didn't bound the result, append a LIMIT.
+  if (!/\blimit\b/i.test(lc)) q = `${q.replace(/;+\s*$/, '')} LIMIT ${QUERY_ROW_CAP}`
   try {
     const [rows] = await pools[db].query(q)
-    res.json(rows)
+    res.json(Array.isArray(rows) ? rows.slice(0, QUERY_ROW_CAP) : rows)
   } catch (err) {
     res.status(500).json({ error: 'Query failed' })
   }
@@ -4975,8 +5071,207 @@ const forceOwner = (req, res, next) => {
   }
   next()
 }
-app.use('/api/portfolio', requireAuth, forceOwner)
-app.use('/api/pnl', requireAuth, forceOwner)
+// Portfolio & P&L are the Collector-tier features (see TAB_MIN_TIER). Enforce
+// the tier server-side (task #2479) — the frontend already hides these tabs
+// below Collector, so this only closes the direct-API hole. Admins pass.
+app.use('/api/portfolio', requireAuth, forceOwner, requireTierMw('collector'))
+app.use('/api/pnl', requireAuth, forceOwner, requireTierMw('collector'))
+
+// ── Tools endpoints (project #116 Phase 4) ───────────────────────────────────
+// Owner forced from the auth token (forceOwner). Reads only.
+app.use('/api/tools', requireAuth, forceOwner)
+const round2 = n => Math.round((Number(n) || 0) * 100) / 100
+
+// Tax Reporting (#2488): realized gains from sold cards by tax year.
+// CardValue has Sold, Cost, Profit; sale date is proxied by LastUpdated (the
+// app has no explicit sold-date column). Estimate only, not tax advice.
+app.get('/api/tools/tax-report', async (req, res) => {
+  const owner = req.query.owner
+  const year = req.query.year ? parseInt(req.query.year) : null
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    const where = ['LOWER(Owner) = LOWER(?)', 'Sold = 1']
+    const params = [owner]
+    if (year) { where.push('YEAR(LastUpdated) = ?'); params.push(year) }
+    const [rows] = await pools['IndCards'].query(
+      `SELECT ID, Year, Card, Name, Number, GradingCompany, Grade, Cost, UngradedPrice, Profit, LastUpdated
+       FROM CardValue WHERE ${where.join(' AND ')} ORDER BY LastUpdated DESC LIMIT 2000`, params)
+    let totalCost = 0, totalGain = 0
+    const items = rows.map(r => {
+      const cost = Number(r.Cost) || 0, gain = Number(r.Profit) || 0
+      totalCost += cost; totalGain += gain
+      return {
+        id: r.ID, soldDate: r.LastUpdated,
+        card: [r.Year, r.Card, r.Name, r.Number ? `#${r.Number}` : ''].filter(Boolean).join(' '),
+        grade: r.GradingCompany && r.Grade ? `${r.GradingCompany} ${r.Grade}` : 'Raw',
+        cost: round2(cost), gain: round2(gain), proceeds: round2(cost + gain),
+      }
+    })
+    const [years] = await pools['IndCards'].query(
+      `SELECT DISTINCT YEAR(LastUpdated) AS y FROM CardValue WHERE LOWER(Owner)=LOWER(?) AND Sold=1 AND LastUpdated IS NOT NULL ORDER BY y DESC`, [owner])
+    res.json({
+      summary: { year: year || 'all', soldCount: items.length, totalCost: round2(totalCost), totalGain: round2(totalGain), estProceeds: round2(totalCost + totalGain) },
+      years: years.map(r => r.y).filter(Boolean),
+      items,
+    })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
+// Data Export (#2489): the caller's full collection as a CSV or JSON download.
+app.get('/api/tools/export', async (req, res) => {
+  const owner = req.query.owner
+  const format = String(req.query.format || 'csv').toLowerCase()
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    const [rows] = await pools['IndCards'].query(
+      `SELECT ID, Sport, Year, Card, Name, Number, Type, GradingCompany, Grade, Qty, Cost, UngradedPrice, Profit, Sold, RookieCard, SerielNumbered
+       FROM CardValue WHERE LOWER(Owner) = LOWER(?) ORDER BY Sport, Card, Name LIMIT 50000`, [owner])
+    const stamp = new Date().toISOString().slice(0, 10)
+    if (format === 'json') {
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('Content-Disposition', `attachment; filename="cardsparky_collection_${stamp}.json"`)
+      return res.send(JSON.stringify(rows, null, 2))
+    }
+    const cols = rows.length ? Object.keys(rows[0]) : ['ID']
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const csv = [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n')
+    res.setHeader('Content-Type', 'text/csv')
+    res.setHeader('Content-Disposition', `attachment; filename="cardsparky_collection_${stamp}.csv"`)
+    res.send(csv)
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
+// Deal Finder (#2490): scan the caller's card_wishlist against active eBay
+// listings (Browse API, app-level token) and surface listings priced below the
+// card's known market value, ranked by discount. Scoped to the wishlist so it
+// scans only cards the user follows. Capped to keep eBay calls bounded.
+app.get('/api/tools/deal-finder', async (req, res) => {
+  const owner = req.query.owner
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    const [wl] = await pools['IndCards'].query(
+      `SELECT ID, Year, Card, Name, Number, target_price, current_price
+       FROM card_wishlist WHERE LOWER(Owner) = LOWER(?) ORDER BY updated_at DESC LIMIT 15`, [owner]
+    )
+    if (!wl.length) return res.json({ deals: [], scanned: 0, hint: 'Add cards to your Wishlist to scan them for deals.' })
+    const { default: EbayBrowseService } = await import('./src/services/ebayBrowse.js')
+    const oauth = await getEbayOAuth()
+    const browse = new EbayBrowseService(oauth)
+    const deals = []
+    for (const w of wl) {
+      const term = [w.Year, w.Card, w.Name, w.Number ? `#${w.Number}` : ''].filter(Boolean).join(' ').trim()
+      if (!term) continue
+      let lowest = null
+      try {
+        const r = await browse.searchItems(term, { limit: 10, sort: 'price' })
+        for (const it of (r.items || [])) {
+          const p = Number(it.price?.value)
+          if (p > 0 && (lowest == null || p < lowest.price)) lowest = { price: p, title: it.title, url: it.itemWebUrl }
+        }
+      } catch { /* skip this card on an eBay error, keep scanning the rest */ }
+      const market = Number(w.current_price) || Number(w.target_price) || 0
+      if (lowest && market > 0 && lowest.price < market) {
+        deals.push({
+          wishlistId: w.ID, card: term, listingTitle: lowest.title, url: lowest.url,
+          listingPrice: round2(lowest.price), marketPrice: round2(market),
+          discountPct: Math.round((1 - lowest.price / market) * 1000) / 10,
+        })
+      }
+    }
+    deals.sort((a, b) => b.discountPct - a.discountPct)
+    res.json({ deals, scanned: wl.length })
+  } catch (err) {
+    if (err.code === 'EBAY_NOT_CONNECTED' || err.code === 'EBAY_SELLER_NOT_READY') {
+      return res.status(503).json({ error: 'eBay market data is unavailable right now.', code: err.code })
+    }
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Certificate Verification (#2491): PSA has a free public API (needs a token in
+// PSA_API_TOKEN; Manual to register). When present we proxy a PSA cert lookup;
+// otherwise, and for BGS/SGC/CGC (no open API), we return a deep-link to the
+// grader's own verification page. We never claim in-app verification we can't do.
+const GRADER_CERT_URL = {
+  PSA: cert => `https://www.psacard.com/cert/${encodeURIComponent(cert)}`,
+  CGC: cert => `https://www.cgccards.com/certlookup/${encodeURIComponent(cert)}/`,
+  BGS: () => 'https://www.beckett.com/grading/card-lookup',
+  SGC: () => 'https://gosgc.com/card-lookup',
+}
+app.get('/api/tools/verify-cert', async (req, res) => {
+  const grader = String(req.query.grader || '').toUpperCase()
+  const cert = String(req.query.cert || '').trim()
+  if (!GRADER_CERT_URL[grader]) return res.status(400).json({ error: 'Unsupported grader. Choose PSA, BGS, SGC, or CGC.' })
+  if (!cert) return res.status(400).json({ error: 'Enter a certificate number.' })
+  const verifyUrl = GRADER_CERT_URL[grader](cert)
+  // PSA public API proxy (only when a token is configured).
+  if (grader === 'PSA' && process.env.PSA_API_TOKEN) {
+    try {
+      const r = await fetch(`https://api.psacard.com/publicapi/cert/GetByCertNumber/${encodeURIComponent(cert)}`, {
+        headers: { Authorization: `bearer ${process.env.PSA_API_TOKEN}` },
+      })
+      if (r.ok) {
+        const data = await r.json()
+        return res.json({ grader, cert, verifyUrl, verified: data?.PSACert || data || null })
+      }
+    } catch { /* fall through to deep-link */ }
+  }
+  res.json({
+    grader, cert, verifyUrl, verified: null,
+    note: grader === 'PSA'
+      ? 'Live PSA lookup is not configured yet — use the official PSA page to verify.'
+      : `${grader} has no public verification API — use the official ${grader} page to verify.`,
+  })
+})
+
+// Release Calendar (#2492): admin-curated table (no free official manufacturer
+// API exists). Public read with a sport filter; admin-only write.
+let _releaseCalReady = false
+async function ensureReleaseCalendar() {
+  if (_releaseCalReady || !pools['IndCards']) return
+  await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS release_calendar (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sport VARCHAR(64) NULL,
+    product VARCHAR(255) NOT NULL,
+    manufacturer VARCHAR(128) NULL,
+    release_date DATE NULL,
+    notes TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_date (release_date),
+    KEY idx_sport (sport)
+  )`).catch(() => {})
+  _releaseCalReady = true
+}
+app.get('/api/release-calendar', async (req, res) => {
+  if (!pools['IndCards']) return res.json({ releases: [] })
+  try {
+    await ensureReleaseCalendar()
+    const sport = req.query.sport
+    const where = []; const params = []
+    if (sport && sport !== 'All') { where.push('sport = ?'); params.push(sport) }
+    const [rows] = await pools['IndCards'].query(
+      `SELECT id, sport, product, manufacturer, release_date, notes FROM release_calendar
+       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY release_date ASC, product ASC LIMIT 500`, params
+    )
+    res.json({ releases: rows })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+app.post('/api/release-calendar', requireAdmin, async (req, res) => {
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  const { sport, product, manufacturer, releaseDate, notes } = req.body || {}
+  if (!product) return res.status(400).json({ error: 'product is required' })
+  try {
+    await ensureReleaseCalendar()
+    const [r] = await pools['IndCards'].query(
+      `INSERT INTO release_calendar (sport, product, manufacturer, release_date, notes) VALUES (?, ?, ?, ?, ?)`,
+      [sport || null, product, manufacturer || null, releaseDate || null, notes || null]
+    )
+    res.json({ ok: true, id: r.insertId })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
 
 app.get('/api/portfolio/dashboard', async (req, res) => {
   const owner = req.query.owner

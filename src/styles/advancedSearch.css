@@ -589,3 +589,10 @@
     width: 100%;
   }
 }
+
+/* Advanced Search page (task #2449) */
+.as-label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.25rem; }
+.as-preset { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 1px 4px 1px 10px; font-size: 0.78rem; }
+.as-preset button { background: none; border: none; cursor: pointer; color: var(--text); font-weight: 600; font-size: 0.78rem; padding: 2px 2px; }
+.as-preset .as-preset-del { color: var(--text-muted); font-weight: 400; }
+.as-preset .as-preset-del:hover { color: var(--red); }

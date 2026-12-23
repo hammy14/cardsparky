@@ -534,3 +534,19 @@
     width: 100%;
   }
 }
+
+/* Redirect panel for tabs that now link to the real feature (task #2486) */
+.tools-redirect { text-align: center; padding: 2rem 1rem; max-width: 520px; margin: 0 auto; }
+.tools-redirect p { color: var(--text-muted, #6b7280); margin-bottom: 1rem; }
+
+/* Release Calendar (task #2492) */
+.rc-view-toggle { display: inline-flex; border: 1px solid var(--border, #e5e7eb); border-radius: 8px; overflow: hidden; }
+.rc-view-toggle button { border: none; background: var(--card, #fff); padding: 0.4rem 0.8rem; cursor: pointer; font-weight: 600; font-size: 0.82rem; color: var(--text-muted, #6b7280); }
+.rc-view-toggle button.active { background: var(--brand, #1b2a6b); color: #fff; }
+.rc-calendar { display: flex; flex-direction: column; gap: 1.25rem; }
+.rc-month h3 { margin: 0 0 0.5rem; font-size: 1rem; border-bottom: 2px solid var(--border, #e5e7eb); padding-bottom: 0.3rem; }
+.rc-entry { display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border, #eef1f5); }
+.rc-entry:last-child { border-bottom: none; }
+.rc-day { flex-shrink: 0; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--brand-subtle, rgba(27,42,107,0.08)); color: var(--brand, #1b2a6b); font-weight: 700; font-size: 0.85rem; }
+.rc-product { flex: 1; font-weight: 500; }
+.rc-mfg { color: var(--text-muted, #6b7280); font-size: 0.85rem; }

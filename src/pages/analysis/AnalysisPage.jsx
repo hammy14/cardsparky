@@ -3,11 +3,12 @@ import { PageHeader, Breadcrumb } from '../../components/MainLayout'
 import CrossSportAnalytics from './CrossSportAnalytics'
 import CustomReports from './CustomReports'
 import SetCompletionTracker from './SetCompletionTracker'
+import PriceTracking from './PriceTracking'
 
 const TABS = [
   { key: 'crosssport', label: 'Cross-Sport Analytics', icon: '📊' },
   { key: 'pricetrack', label: 'Price Tracking',        icon: '📈' },
-  { key: 'completion', label: 'Set Completion',        icon: '✅' },
+  { key: 'completion', label: 'Catalog Completeness',  icon: '✅' },
   { key: 'custom',     label: 'Custom Reports',        icon: '🔧' },
 ]
 
@@ -35,7 +36,7 @@ export default function AnalysisPage() {
       </nav>
 
       {active === 'crosssport' && <CrossSportAnalytics />}
-      {active === 'pricetrack' && <ComingSoon title="Price Tracking" description="Track value changes over time for your IndCards collection." />}
+      {active === 'pricetrack' && <PriceTracking />}
       {active === 'completion' && <SetCompletionTracker />}
       {active === 'custom'     && <CustomReports />}
     </div>
