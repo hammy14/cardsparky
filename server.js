@@ -8,6 +8,7 @@ import ebayAdvancedRoutes from './routes/ebayAdvanced.js'
 import ebayTasks888_895Routes from './routes/ebayTasks888_895.js'
 import mobileRoutes, { setMobileWishlistPool } from './routes/mobile.js'
 import { createWishlistRouter } from './routes/wishlist.js'
+import { createMarketplaceRouter } from './routes/marketplace.js'
 
 // sport label (lowercased) -> { db, table } for the per-sport set catalogs,
 // used to compute real set-completion % from the research databases.
@@ -4829,6 +4830,22 @@ app.use('/api/wishlist', requireAuth, (req, res, next) => {
   next()
 })
 app.use('/api/wishlist', createWishlistRouter(pools))
+
+// ── Marketplace (native C2C foundation — project #112) ────────────────────────
+// Same owner-from-token guard as wishlist: the acting user's `owner` is forced
+// from the auth token, never trusted from the client. Seller profiles, listings,
+// browse, cart, and reputation. No payments/shipping (those are gated #110).
+app.use('/api/marketplace', requireAuth, (req, res, next) => {
+  if (req.auth.role === 'admin') {
+    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
+    if (req.body && typeof req.body === 'object' && req.body.owner == null) req.body.owner = req.auth.owner
+  } else {
+    if (req.query) req.query.owner = req.auth.owner
+    if (req.body && typeof req.body === 'object') req.body.owner = req.auth.owner
+  }
+  next()
+})
+app.use('/api/marketplace', createMarketplaceRouter(pools))
 
 // ── Learn Hub progress (server-backed, per-user) ──────────────────────────────
 // Per-account learning completion + daily streak, scoped by owner from the token

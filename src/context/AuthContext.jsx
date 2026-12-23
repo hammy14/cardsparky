@@ -15,6 +15,7 @@ export const ALL_TABS = [
   { key: 'mycards',  label: 'My Cards',        icon: '🃏', locked: [] },
   { key: 'ebay',     label: 'eBay Manager',    icon: '🛍️', locked: [] },
   { key: 'data',     label: 'Analysis',        icon: '📊', locked: [] },
+  { key: 'marketplace', label: 'Marketplace',  icon: '🏪', locked: [] },
   { key: 'cart',     label: 'Shopping Cart',   icon: '🛒', locked: [] },
   { key: 'checkout', label: 'Checkout',        icon: '💳', locked: [] },
   { key: 'shipping', label: 'Shipping',        icon: '📦', locked: [] },
@@ -91,7 +92,7 @@ export function getUserLimits(user) {
 export const NAV_GROUPS = [
   { label: 'Collect',  keys: ['home', 'learn', 'mycards', 'wishlist', 'portfolio'] },
   { label: 'Discover', keys: ['setexplorer', 'search', 'data'] },
-  { label: 'Sell',     keys: ['cart', 'checkout', 'shipping', 'ebay'] },
+  { label: 'Sell',     keys: ['marketplace', 'cart', 'checkout', 'shipping', 'ebay'] },
   { label: 'Account',  keys: ['premium', 'community', 'tools'] },
   { label: 'Admin',    keys: ['research', 'phase8'] },
 ]
@@ -118,8 +119,8 @@ export function getNavGroups(user) {
 
 const DEFAULT_ROLE_TABS = {
   guest: ['home', 'learn'],
-  user:  ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools', 'phase8'],
-  admin: ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools', 'phase8'],
+  user:  ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools', 'phase8'],
+  admin: ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools', 'phase8'],
 }
 
 function loadRoleTabs() {

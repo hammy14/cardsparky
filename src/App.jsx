@@ -14,6 +14,7 @@ import HomePage from './pages/HomePage';
 import EbayManagementPage from './pages/EbayManagementPage';
 import ShoppingCart from './components/ShoppingCart';
 import CheckoutFlow from './components/CheckoutFlow';
+import MarketplacePage from './pages/MarketplacePage';
 import ShippingLabelGenerator from './components/ShippingLabelGenerator';
 import AdvancedSearch from './components/AdvancedSearch';
 import Wishlist from './components/Wishlist';
@@ -145,7 +146,8 @@ function AppContent() {
       {activeTab === 'mycards'   && <div key="mycards"   className="page-transition"><MyCardsSection /></div>}
       {activeTab === 'ebay'      && <div key="ebay"      className="page-transition"><EbayManagementPage /></div>}
       {activeTab === 'data'      && <div key="data"      className="page-transition"><AnalysisPage /></div>}
-      {activeTab === 'cart'      && <div key="cart"      className="page-transition"><ShoppingCart /></div>}
+      {activeTab === 'marketplace' && <div key="marketplace" className="page-transition"><MarketplacePage onNavigateToTab={setActiveTab} /></div>}
+      {activeTab === 'cart'      && <div key="cart"      className="page-transition"><ShoppingCart onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'checkout'  && <div key="checkout"  className="page-transition"><CheckoutFlow /></div>}
       {activeTab === 'shipping'  && <div key="shipping"  className="page-transition"><ShippingLabelGenerator /></div>}
       {activeTab === 'search'    && <div key="search"    className="page-transition"><AdvancedSearch /></div>}

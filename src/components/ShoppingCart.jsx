@@ -1,246 +1,173 @@
 /**
- * Shopping Cart Component
- * Task 1194: Multi-seller shopping cart with localStorage persistence
+ * Shopping Cart — server-backed, multi-seller (task #2423).
+ *
+ * Reads the cart from the Marketplace API (owner forced from the auth token).
+ * On first load it migrates any legacy localStorage cart (from before the
+ * server cart existed) then clears that key. Payments/checkout are gated (#110).
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { API } from '../config/api';
+import { useToast } from './Toast';
 import '../styles/shoppingCart.css';
 
-export default function ShoppingCart() {
-  const [cartItems, setCartItems] = useState([]);
-  const [expandedSellers, setExpandedSellers] = useState({});
+const mkt = p => `${API.BASE}/api/marketplace${p}`;
+const fcur = n => '$' + Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // Load cart from localStorage on mount
-  useEffect(() => {
-    const savedCart = localStorage.getItem('cardsparky_cart');
-    if (savedCart) {
-      try {
-        setCartItems(JSON.parse(savedCart));
-      } catch (error) {
-        console.error('Error loading cart:', error);
-      }
+async function send(path, method, body) {
+  const r = await fetch(mkt(path), {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Request failed (${r.status})`);
+  return r.json();
+}
+
+export default function ShoppingCart({ onNavigateToTab } = {}) {
+  const showToast = useToast();
+  const [cart, setCart] = useState({ sellers: [], total: 0, itemCount: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const r = await fetch(mkt('/cart'));
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Failed to load cart');
+      setCart(await r.json());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  // Save cart to localStorage whenever it changes
+  // One-time migration of any legacy localStorage cart, then load from server.
   useEffect(() => {
-    localStorage.setItem('cardsparky_cart', JSON.stringify(cartItems));
-  }, [cartItems]);
+    (async () => {
+      const legacy = localStorage.getItem('cardsparky_cart');
+      if (legacy) {
+        try {
+          const items = JSON.parse(legacy);
+          for (const it of (Array.isArray(items) ? items : [])) {
+            if (it && Number.isFinite(Number(it.listingId))) {
+              await send('/cart', 'POST', { listingId: Number(it.listingId), quantity: Number(it.quantity) || 1 }).catch(() => {});
+            }
+          }
+        } catch { /* ignore malformed legacy cart */ }
+        localStorage.removeItem('cardsparky_cart');
+      }
+      load();
+    })();
+  }, [load]);
 
-  // Group items by seller
-  const groupedBySeller = cartItems.reduce((acc, item) => {
-    const sellerId = item.sellerId || 'unknown';
-    if (!acc[sellerId]) {
-      acc[sellerId] = {
-        sellerId,
-        sellerName: item.sellerName || 'Unknown Seller',
-        items: [],
-        shippingCost: item.shippingCost || 0
-      };
-    }
-    acc[sellerId].items.push(item);
-    return acc;
-  }, {});
+  async function updateQty(itemId, quantity) {
+    if (quantity <= 0) return removeItem(itemId);
+    try { await send(`/cart/${itemId}`, 'PUT', { quantity }); load(); }
+    catch (err) { showToast(err.message, 'error'); }
+  }
+  async function removeItem(itemId) {
+    try { await send(`/cart/${itemId}`, 'DELETE'); load(); }
+    catch (err) { showToast(err.message, 'error'); }
+  }
+  async function clearCart() {
+    if (!window.confirm('Clear your entire cart?')) return;
+    try { await send('/cart', 'DELETE'); load(); showToast('Cart cleared', 'success'); }
+    catch (err) { showToast(err.message, 'error'); }
+  }
 
-  const sellers = Object.values(groupedBySeller);
-
-  // Calculate totals
-  const calculateSellerTotal = (seller) => {
-    const itemsTotal = seller.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    return itemsTotal + seller.shippingCost;
-  };
-
-  const cartTotal = sellers.reduce((sum, seller) => sum + calculateSellerTotal(seller), 0);
-  const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-
-  // Remove item from cart
-  const removeItem = (itemId) => {
-    setCartItems(cartItems.filter(item => item.id !== itemId));
-  };
-
-  // Update item quantity
-  const updateQuantity = (itemId, newQuantity) => {
-    if (newQuantity <= 0) {
-      removeItem(itemId);
-    } else {
-      setCartItems(cartItems.map(item =>
-        item.id === itemId ? { ...item, quantity: newQuantity } : item
-      ));
-    }
-  };
-
-  // Toggle seller expansion
-  const toggleSeller = (sellerId) => {
-    setExpandedSellers(prev => ({
-      ...prev,
-      [sellerId]: !prev[sellerId]
-    }));
-  };
-
-  // Clear entire cart
-  const clearCart = () => {
-    if (window.confirm('Are you sure you want to clear your cart?')) {
-      setCartItems([]);
-    }
-  };
-
-  if (cartItems.length === 0) {
+  if (loading) {
+    return <div className="shopping-cart"><div className="cart-header"><h1>Shopping Cart</h1></div><p style={{ padding: '1rem', color: 'var(--text-muted)' }}>Loading your cart…</p></div>;
+  }
+  if (error) {
+    return <div className="shopping-cart"><div className="cart-header"><h1>Shopping Cart</h1></div><div className="error-message" style={{ margin: '1rem' }}>⚠️ {error}</div></div>;
+  }
+  if (!cart.sellers.length) {
     return (
       <div className="shopping-cart">
-        <div className="cart-header">
-          <h1>Shopping Cart</h1>
-        </div>
+        <div className="cart-header"><h1>Shopping Cart</h1></div>
         <div className="empty-cart">
           <div className="empty-cart-icon">🛒</div>
           <h3>Your cart is empty</h3>
-          <p>Start adding cards to your cart to get started</p>
+          <p>Browse the Marketplace to find cards from other collectors.</p>
+          {onNavigateToTab && <button className="btn-primary" onClick={() => onNavigateToTab('marketplace')}>Browse Marketplace</button>}
         </div>
       </div>
     );
   }
 
+  const shippingNote = 'Shipping is calculated at checkout.';
+
   return (
     <div className="shopping-cart">
       <div className="cart-header">
         <h1>Shopping Cart</h1>
-        <p className="cart-subtitle">{itemCount} item{itemCount !== 1 ? 's' : ''} from {sellers.length} seller{sellers.length !== 1 ? 's' : ''}</p>
+        <p className="cart-subtitle">{cart.itemCount} item{cart.itemCount !== 1 ? 's' : ''} from {cart.sellers.length} seller{cart.sellers.length !== 1 ? 's' : ''}</p>
       </div>
 
       <div className="cart-container">
-        {/* Cart Items by Seller */}
         <div className="cart-items-section">
-          {sellers.map(seller => (
-            <div key={seller.sellerId} className="seller-group">
-              <div className="seller-header" onClick={() => toggleSeller(seller.sellerId)}>
+          {cart.sellers.map(seller => (
+            <div key={seller.sellerOwner} className="seller-group">
+              <div className="seller-header">
                 <div className="seller-info">
-                  <span className="seller-toggle">
-                    {expandedSellers[seller.sellerId] ? '▼' : '▶'}
-                  </span>
                   <div className="seller-details">
                     <h3>{seller.sellerName}</h3>
                     <p className="seller-item-count">{seller.items.length} item{seller.items.length !== 1 ? 's' : ''}</p>
                   </div>
                 </div>
-                <div className="seller-total">
-                  ${calculateSellerTotal(seller).toFixed(2)}
-                </div>
+                <div className="seller-total">{fcur(seller.subtotal)}</div>
               </div>
 
-              {expandedSellers[seller.sellerId] && (
-                <div className="seller-items">
-                  {seller.items.map(item => (
-                    <div key={item.id} className="cart-item">
-                      <div className="item-image">
-                        {item.imageUrl ? (
-                          <img src={item.imageUrl} alt={item.name} />
-                        ) : (
-                          <div className="image-placeholder">📷</div>
-                        )}
-                      </div>
-
-                      <div className="item-details">
-                        <h4>{item.name}</h4>
-                        <p className="item-meta">
-                          {item.year && <span>{item.year}</span>}
-                          {item.set && <span>{item.set}</span>}
-                          {item.cardNumber && <span>#{item.cardNumber}</span>}
-                        </p>
-                        <p className="item-condition">
-                          Condition: <span className="condition-badge">{item.condition}</span>
-                        </p>
-                      </div>
-
-                      <div className="item-quantity">
-                        <button
-                          className="qty-btn"
-                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                        >
-                          −
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          value={item.quantity}
-                          onChange={(e) => updateQuantity(item.id, parseInt(e.target.value) || 1)}
-                          className="qty-input"
-                        />
-                        <button
-                          className="qty-btn"
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      <div className="item-price">
-                        <div className="price-per-unit">${item.price.toFixed(2)}</div>
-                        <div className="price-total">${(item.price * item.quantity).toFixed(2)}</div>
-                      </div>
-
-                      <button
-                        className="item-remove"
-                        onClick={() => removeItem(item.id)}
-                        title="Remove item"
-                      >
-                        ✕
-                      </button>
+              <div className="seller-items">
+                {seller.items.map(item => (
+                  <div key={item.cart_item_id} className="cart-item">
+                    <div className="item-image">
+                      {item.image_url ? <img src={item.image_url} alt={item.title} /> : <div className="image-placeholder">📷</div>}
                     </div>
-                  ))}
-
-                  {/* Seller Shipping */}
-                  <div className="seller-shipping">
-                    <div className="shipping-label">Shipping</div>
-                    <div className="shipping-cost">${seller.shippingCost.toFixed(2)}</div>
+                    <div className="item-details">
+                      <h4>{item.title}</h4>
+                      {item.condition && <p className="item-condition">Condition: <span className="condition-badge">{item.condition}</span></p>}
+                    </div>
+                    <div className="item-quantity">
+                      <button className="qty-btn" onClick={() => updateQty(item.cart_item_id, item.quantity - 1)}>−</button>
+                      <input type="number" min="1" max={item.available} value={item.quantity}
+                        onChange={e => updateQty(item.cart_item_id, parseInt(e.target.value) || 1)} className="qty-input" />
+                      <button className="qty-btn" onClick={() => updateQty(item.cart_item_id, item.quantity + 1)}>+</button>
+                    </div>
+                    <div className="item-price">
+                      <div className="price-per-unit">{fcur(item.price)}</div>
+                      <div className="price-total">{fcur(item.lineTotal)}</div>
+                    </div>
+                    <button className="item-remove" onClick={() => removeItem(item.cart_item_id)} title="Remove item">✕</button>
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
           ))}
         </div>
 
-        {/* Cart Summary */}
         <div className="cart-summary">
           <div className="summary-card">
             <h3>Order Summary</h3>
-
-            <div className="summary-row">
-              <span>Subtotal</span>
-              <span>${(cartTotal - sellers.reduce((sum, s) => sum + s.shippingCost, 0)).toFixed(2)}</span>
-            </div>
-
-            <div className="summary-row">
-              <span>Shipping</span>
-              <span>${sellers.reduce((sum, s) => sum + s.shippingCost, 0).toFixed(2)}</span>
-            </div>
-
+            <div className="summary-row"><span>Subtotal</span><span>{fcur(cart.total)}</span></div>
+            <div className="summary-row"><span>Shipping</span><span>—</span></div>
             <div className="summary-divider"></div>
-
-            <div className="summary-row total">
-              <span>Total</span>
-              <span>${cartTotal.toFixed(2)}</span>
-            </div>
-
-            <button className="btn-checkout">
-              Proceed to Checkout
-            </button>
-
-            <button className="btn-continue-shopping">
-              Continue Shopping
-            </button>
-
-            <button className="btn-clear-cart" onClick={clearCart}>
-              Clear Cart
-            </button>
+            <div className="summary-row total"><span>Total</span><span>{fcur(cart.total)}</span></div>
+            <button className="btn-checkout" onClick={() => onNavigateToTab?.('checkout')}>Proceed to Checkout</button>
+            {onNavigateToTab && <button className="btn-continue-shopping" onClick={() => onNavigateToTab('marketplace')}>Continue Shopping</button>}
+            <button className="btn-clear-cart" onClick={clearCart}>Clear Cart</button>
           </div>
 
-          {/* Seller Breakdown */}
           <div className="seller-breakdown">
             <h4>Seller Breakdown</h4>
             <div className="breakdown-list">
-              {sellers.map(seller => (
-                <div key={seller.sellerId} className="breakdown-item">
-                  <div className="breakdown-seller">{seller.sellerName}</div>
-                  <div className="breakdown-amount">${calculateSellerTotal(seller).toFixed(2)}</div>
+              {cart.sellers.map(s => (
+                <div key={s.sellerOwner} className="breakdown-item">
+                  <div className="breakdown-seller">{s.sellerName}</div>
+                  <div className="breakdown-amount">{fcur(s.subtotal)}</div>
                 </div>
               ))}
             </div>
@@ -248,16 +175,8 @@ export default function ShoppingCart() {
         </div>
       </div>
 
-      {/* Cart Tips */}
       <div className="cart-tips">
-        <div className="tip">
-          <span className="tip-icon">💡</span>
-          <p>Items are grouped by seller. Each seller has separate shipping costs.</p>
-        </div>
-        <div className="tip">
-          <span className="tip-icon">📦</span>
-          <p>You can proceed to checkout and pay for each seller separately.</p>
-        </div>
+        <div className="tip"><span className="tip-icon">💡</span><p>Items are grouped by seller. {shippingNote}</p></div>
       </div>
     </div>
   );

@@ -1,0 +1,58 @@
+.marketplace-page { padding: var(--sp-6, 24px); max-width: 1100px; margin: 0 auto; }
+.mkt-header h1 { margin: 0 0 4px; }
+.mkt-header p { margin: 0 0 var(--sp-4, 16px); color: var(--text-muted); }
+
+.mkt-tabs { display: flex; gap: var(--sp-2, 8px); flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: var(--sp-4, 16px); }
+.mkt-tab { background: none; border: none; padding: 0.6rem 0.9rem; cursor: pointer; color: var(--text-muted); font-weight: 600; border-bottom: 2px solid transparent; }
+.mkt-tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+.mkt-tab-cart { margin-left: auto; }
+
+.mkt-section { margin-top: var(--sp-2, 8px); }
+.mkt-muted { color: var(--text-muted); }
+
+.mkt-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); }
+.mkt-empty-icon { font-size: 44px; margin-bottom: 0.5rem; }
+.mkt-empty h3 { color: var(--text); margin: 0 0 0.4rem; }
+
+.mkt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-4, 16px); }
+.mkt-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.mkt-card-img { height: 150px; display: flex; align-items: center; justify-content: center; background: var(--bg-secondary, #f4f6fa); font-size: 32px; }
+.mkt-card-img img { width: 100%; height: 100%; object-fit: contain; }
+.mkt-card-body { padding: var(--sp-3, 12px); display: flex; flex-direction: column; gap: 3px; }
+.mkt-card-body h4 { margin: 0; font-size: 0.9rem; line-height: 1.25; }
+.mkt-card-seller { font-size: 0.78rem; color: var(--text-muted); }
+.mkt-card-price { font-weight: 700; color: var(--green); margin: 2px 0; }
+
+.mkt-btn { padding: 0.45rem 0.8rem; border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+.mkt-btn:hover { filter: brightness(0.98); }
+.mkt-btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+.mkt-btn-danger { color: var(--red); border-color: var(--red); background: transparent; }
+.mkt-btn-sm { padding: 0.3rem 0.55rem; font-size: 0.78rem; }
+
+.mkt-create { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: var(--sp-4, 16px); margin-bottom: var(--sp-4, 16px); }
+.mkt-create h3 { margin: 0 0 var(--sp-3, 12px); }
+.mkt-picker-row { display: flex; gap: var(--sp-2, 8px); }
+.mkt-picker-row input { flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--text); }
+.mkt-picker-results { margin-top: var(--sp-2, 8px); border: 1px solid var(--border); border-radius: 7px; max-height: 240px; overflow: auto; }
+.mkt-picker-item { display: flex; justify-content: space-between; padding: 0.5rem 0.7rem; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+.mkt-picker-item:last-child { border-bottom: none; }
+.mkt-picker-item:hover { background: var(--brand-subtle); }
+.mkt-newlisting-title { font-weight: 600; margin-bottom: var(--sp-2, 8px); }
+.mkt-newlisting-fields { display: flex; gap: var(--sp-3, 12px); flex-wrap: wrap; }
+.mkt-newlisting-fields label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--text-muted); gap: 3px; }
+.mkt-newlisting-fields input { padding: 0.4rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); width: 120px; }
+.mkt-newlisting-actions { display: flex; gap: var(--sp-2, 8px); margin-top: var(--sp-3, 12px); }
+
+.mkt-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.mkt-table th, .mkt-table td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+.mkt-table th { color: var(--text-muted); font-weight: 600; }
+.mkt-row-actions { display: flex; gap: var(--sp-2, 8px); justify-content: flex-end; }
+.mkt-status { font-size: 0.72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.mkt-status-active { background: rgba(16,185,129,0.12); color: var(--green); }
+.mkt-status-draft { background: var(--bg-secondary, #eef1f5); color: var(--text-muted); }
+
+.mkt-profile { max-width: 560px; }
+.mkt-badge { display: inline-block; background: rgba(16,185,129,0.12); color: var(--green); font-weight: 700; font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; margin-bottom: var(--sp-3, 12px); }
+.mkt-form { display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
+.mkt-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.85rem; }
+.mkt-form input, .mkt-form textarea { padding: 0.55rem; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; }
