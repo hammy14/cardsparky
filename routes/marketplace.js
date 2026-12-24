@@ -70,12 +70,45 @@ async function ensureTables(pool) {
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_seller (seller_owner)
   )`).catch(() => {})
+
+  // ── Auctions (project #124): additive, idempotent columns on listings.
+  // Existing rows read back as listing_type='fixed'. ──
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN listing_type VARCHAR(20) NOT NULL DEFAULT 'fixed'`).catch(() => {})
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN starting_bid DECIMAL(10,2) NULL`).catch(() => {})
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN current_bid DECIMAL(10,2) NULL`).catch(() => {})
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN min_increment DECIMAL(10,2) NULL`).catch(() => {})
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN bid_count INT NOT NULL DEFAULT 0`).catch(() => {})
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN auction_ends_at DATETIME NULL`).catch(() => {})
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN highest_bidder_owner VARCHAR(25) NULL`).catch(() => {})
+  await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_bids (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    listing_id INT NOT NULL,
+    bidder_owner VARCHAR(25) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_listing (listing_id),
+    KEY idx_bidder (bidder_owner)
+  )`).catch(() => {})
+
   _ready = true
 }
 
 const vStr = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null)
 const vNum = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v))
 const vInt = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null }
+// Parse a client-supplied date (ISO) into a UTC MySQL DATETIME string, or null.
+const vDate = v => {
+  if (!v) return null
+  const d = new Date(v)
+  if (isNaN(d.getTime())) return null
+  return d.toISOString().slice(0, 19).replace('T', ' ')
+}
+// Compare a stored UTC DATETIME string to now.
+const isPast = (mysqlDatetimeUtc) => {
+  if (!mysqlDatetimeUtc) return false
+  const t = new Date(String(mysqlDatetimeUtc).replace(' ', 'T') + 'Z').getTime()
+  return Number.isFinite(t) && t <= Date.now()
+}
 
 // Derive simple reputation badges from feedback metrics.
 function deriveBadges({ avgRating, count, verified }) {
@@ -140,9 +173,22 @@ export function createMarketplaceRouter(pools) {
 
   router.post('/listings', async (req, res) => {
     const owner = needOwner(req, res); if (!owner) return
+    const listingType = (vStr(req.body?.listingType, 20) || 'fixed').toLowerCase()
+    const isAuction = listingType === 'auction'
     const price = vNum(req.body?.price)
+    const startingBid = vNum(req.body?.startingBid)
+    const minIncrement = vNum(req.body?.minIncrement) || 1
+    const auctionEndsAt = vDate(req.body?.auctionEndsAt)
     const cardId = vInt(req.body?.cardId)
-    if (price == null || price <= 0) return res.status(400).json({ error: 'A price greater than 0 is required' })
+
+    if (isAuction) {
+      if (startingBid == null || startingBid <= 0) return res.status(400).json({ error: 'A starting bid greater than 0 is required for an auction' })
+      if (minIncrement <= 0) return res.status(400).json({ error: 'The minimum bid increment must be greater than 0' })
+      if (!auctionEndsAt) return res.status(400).json({ error: 'A valid auction end date/time is required' })
+      if (isPast(auctionEndsAt)) return res.status(400).json({ error: 'The auction end time must be in the future' })
+    } else {
+      if (price == null || price <= 0) return res.status(400).json({ error: 'A price greater than 0 is required' })
+    }
     try {
       await ready()
       const seller = await getSeller(owner)
@@ -160,14 +206,23 @@ export function createMarketplaceRouter(pools) {
       }
       const title = vStr(req.body?.title, 120) || (card ? buildCardTitle(card) : null)
       if (!title) return res.status(400).json({ error: 'title is required' })
+      // For auctions, price holds the opening (starting) bid and quantity is 1.
+      const effectivePrice = isAuction ? startingBid : price
+      const quantity = isAuction ? 1 : (vInt(req.body?.quantity) || 1)
       const [r] = await pool().query(
         `INSERT INTO marketplace_listings
-          (owner, card_id, title, description, price, quantity, \`condition\`, image_url, sport, year, card_set, player, card_number, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
-        [owner, cardId, title, vStr(req.body?.description, 4000), price,
-         vInt(req.body?.quantity) || 1, vStr(req.body?.condition, 40),
+          (owner, card_id, title, description, price, quantity, \`condition\`, image_url, sport, year, card_set, player, card_number, status,
+           listing_type, starting_bid, current_bid, min_increment, bid_count, auction_ends_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, 0, ?)`,
+        [owner, cardId, title, vStr(req.body?.description, 4000), effectivePrice,
+         quantity, vStr(req.body?.condition, 40),
          card && /^https?:\/\//i.test(card.ImageUrl || '') ? card.ImageUrl : vStr(req.body?.imageUrl, 500),
-         card?.Sport || null, card?.Year || null, card?.Card || null, card?.Name || null, card?.Number || null]
+         card?.Sport || null, card?.Year || null, card?.Card || null, card?.Name || null, card?.Number || null,
+         isAuction ? 'auction' : 'fixed',
+         isAuction ? startingBid : null,
+         isAuction ? startingBid : null,
+         isAuction ? minIncrement : null,
+         isAuction ? auctionEndsAt : null]
       )
       res.json({ ok: true, id: r.insertId })
     } catch (err) { res.status(500).json({ error: err.message }) }
@@ -184,16 +239,37 @@ export function createMarketplaceRouter(pools) {
     const owner = needOwner(req, res); if (!owner) return
     try {
       await ready()
-      if (!(await ownsListing(req.params.id, owner))) return res.status(404).json({ error: 'Listing not found' })
+      const listing = await ownsListing(req.params.id, owner)
+      if (!listing) return res.status(404).json({ error: 'Listing not found' })
+
+      // Auction terms (starting bid, increment, end time) may only be changed
+      // while the auction has no bids; once bidding starts they are locked.
+      const canEditAuction = listing.listing_type === 'auction' && Number(listing.bid_count) === 0
+      const newStartingBid = canEditAuction ? vNum(req.body?.startingBid) : null
+      const newMinIncrement = canEditAuction ? vNum(req.body?.minIncrement) : null
+      const newEndsAt = canEditAuction ? vDate(req.body?.auctionEndsAt) : null
+      if (canEditAuction && req.body?.auctionEndsAt != null && !newEndsAt) {
+        return res.status(400).json({ error: 'A valid auction end date/time is required' })
+      }
+      if (newEndsAt && isPast(newEndsAt)) {
+        return res.status(400).json({ error: 'The auction end time must be in the future' })
+      }
+
       await pool().query(
         `UPDATE marketplace_listings SET
           title = COALESCE(?, title), description = COALESCE(?, description),
           price = COALESCE(?, price), quantity = COALESCE(?, quantity),
-          \`condition\` = COALESCE(?, \`condition\`), image_url = COALESCE(?, image_url)
+          \`condition\` = COALESCE(?, \`condition\`), image_url = COALESCE(?, image_url),
+          starting_bid = COALESCE(?, starting_bid),
+          current_bid = CASE WHEN ? IS NOT NULL THEN ? ELSE current_bid END,
+          min_increment = COALESCE(?, min_increment),
+          auction_ends_at = COALESCE(?, auction_ends_at)
          WHERE id = ? AND LOWER(owner) = LOWER(?)`,
         [vStr(req.body?.title, 120), vStr(req.body?.description, 4000), vNum(req.body?.price),
          req.body?.quantity != null ? vInt(req.body.quantity) : null, vStr(req.body?.condition, 40),
-         vStr(req.body?.imageUrl, 500), req.params.id, owner]
+         vStr(req.body?.imageUrl, 500),
+         newStartingBid, newStartingBid, newStartingBid, newMinIncrement, newEndsAt,
+         req.params.id, owner]
       )
       res.json({ ok: true })
     } catch (err) { res.status(500).json({ error: err.message }) }
@@ -228,11 +304,144 @@ export function createMarketplaceRouter(pools) {
     } catch (err) { res.status(500).json({ error: err.message }) }
   })
 
+  // ── Auction bidding (project #124, task #2542) ────────────────────────────
+  // Mask a bidder's owner id for public bid history (privacy).
+  const maskOwner = (o) => {
+    if (!o) return null
+    const s = String(o)
+    return s.length <= 2 ? s[0] + '*' : s.slice(0, 2) + '*'.repeat(Math.max(1, s.length - 2))
+  }
+
+  router.post('/listings/:id/bids', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return // bidder, forced from token
+    const amount = vNum(req.body?.amount)
+    if (amount == null || amount <= 0) return res.status(400).json({ error: 'A bid amount greater than 0 is required' })
+    try {
+      await ready()
+      const [[listing]] = await pool().query(`SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [req.params.id])
+      if (!listing) return res.status(404).json({ error: 'Listing not found' })
+      if (listing.listing_type !== 'auction') return res.status(400).json({ error: 'This listing is not an auction' })
+      if (listing.status !== 'active') return res.status(400).json({ error: 'This auction is not open for bidding' })
+      if (isPast(listing.auction_ends_at)) return res.status(400).json({ error: 'This auction has ended' })
+      if (listing.owner.toLowerCase() === owner.toLowerCase()) return res.status(400).json({ error: 'You cannot bid on your own auction' })
+
+      // Race-safe apply: the WHERE re-checks state and the minimum, so a bid
+      // that lost a race (someone bid higher first, or the auction ended) makes
+      // zero rows change and we report the real reason from a fresh read.
+      const [r] = await pool().query(
+        `UPDATE marketplace_listings
+           SET current_bid = ?, highest_bidder_owner = ?, bid_count = bid_count + 1
+         WHERE id = ? AND status = 'active' AND listing_type = 'auction'
+           AND auction_ends_at > UTC_TIMESTAMP()
+           AND ( (bid_count = 0 AND ? >= starting_bid)
+                 OR (bid_count > 0 AND ? >= current_bid + min_increment) )`,
+        [amount, owner, req.params.id, amount, amount]
+      )
+      if (!r.affectedRows) {
+        const [[fresh]] = await pool().query(`SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [req.params.id])
+        if (!fresh || fresh.status !== 'active' || isPast(fresh.auction_ends_at)) {
+          return res.status(409).json({ error: 'This auction has ended' })
+        }
+        const minNext = Number(fresh.bid_count) === 0
+          ? Number(fresh.starting_bid)
+          : Number(fresh.current_bid) + Number(fresh.min_increment)
+        return res.status(409).json({ error: `Your bid is too low. The minimum bid is ${minNext}.`, minNextBid: minNext, currentBid: Number(fresh.current_bid) })
+      }
+      await pool().query(
+        `INSERT INTO marketplace_bids (listing_id, bidder_owner, amount) VALUES (?, ?, ?)`,
+        [req.params.id, owner, amount]
+      )
+      const [[updated]] = await pool().query(
+        `SELECT current_bid, bid_count, min_increment, auction_ends_at FROM marketplace_listings WHERE id = ? LIMIT 1`, [req.params.id]
+      )
+      res.json({
+        ok: true,
+        currentBid: Number(updated.current_bid),
+        bidCount: Number(updated.bid_count),
+        minNextBid: Number(updated.current_bid) + Number(updated.min_increment),
+        youAreHighBidder: true,
+      })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  router.get('/listings/:id/bids', async (req, res) => {
+    try {
+      await ready()
+      const [rows] = await pool().query(
+        `SELECT bidder_owner, amount, created_at FROM marketplace_bids
+         WHERE listing_id = ? ORDER BY created_at DESC, id DESC LIMIT 100`, [req.params.id]
+      )
+      res.json({ bids: rows.map(b => ({ bidder: maskOwner(b.bidder_owner), amount: Number(b.amount), createdAt: b.created_at })) })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // ── Lazy auction settlement (project #124, task #2543) ────────────────────
+  // No cron: the first read after the end time settles the lot. Transition the
+  // status with a conditional UPDATE so only one settlement wins, then (if there
+  // was a winner) drop the item into the winner's cart at the final price. The
+  // cart's unique (owner, listing_id) key makes the add idempotent on re-reads.
+  async function settleIfEnded(listing) {
+    if (!listing || listing.listing_type !== 'auction' || listing.status !== 'active') return listing
+    if (!isPast(listing.auction_ends_at)) return listing
+    const hasWinner = !!listing.highest_bidder_owner
+    const newStatus = hasWinner ? 'sold' : 'ended'
+    const [r] = await pool().query(
+      `UPDATE marketplace_listings SET status = ?${hasWinner ? ', price = current_bid' : ''}
+       WHERE id = ? AND status = 'active'`,
+      [newStatus, listing.id]
+    )
+    if (r.affectedRows && hasWinner) {
+      await pool().query(
+        `INSERT INTO marketplace_cart_items (owner, listing_id, quantity) VALUES (?, ?, 1)
+         ON DUPLICATE KEY UPDATE quantity = quantity`,
+        [listing.highest_bidder_owner, listing.id]
+      )
+    }
+    const [[fresh]] = await pool().query(`SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [listing.id])
+    return fresh || listing
+  }
+
+  // Settle any ended-but-still-active auctions (used by browse so stale lots
+  // don't linger as active until individually opened).
+  async function settleEndedSweep() {
+    const [rows] = await pool().query(
+      `SELECT * FROM marketplace_listings
+       WHERE listing_type = 'auction' AND status = 'active' AND auction_ends_at <= UTC_TIMESTAMP() LIMIT 100`
+    )
+    for (const row of rows) await settleIfEnded(row)
+  }
+
+  // Public single-listing fetch. Triggers lazy settlement first. Drafts are
+  // visible only to their owner; active/ended/sold listings are public.
+  router.get('/listings/:id', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    try {
+      await ready()
+      const [[row]] = await pool().query(`SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [req.params.id])
+      if (!row) return res.status(404).json({ error: 'Listing not found' })
+      const listing = await settleIfEnded(row)
+      const isOwner = listing.owner.toLowerCase() === owner.toLowerCase()
+      if (listing.status === 'draft' && !isOwner) return res.status(404).json({ error: 'Listing not found' })
+      const [[seller]] = await pool().query(
+        `SELECT seller_name, verified FROM marketplace_sellers WHERE LOWER(owner) = LOWER(?) LIMIT 1`, [listing.owner]
+      )
+      res.json({ listing: {
+        ...listing,
+        seller_name: seller?.seller_name || null,
+        verified: Boolean(seller?.verified),
+        is_owner: isOwner,
+        winner: listing.highest_bidder_owner ? maskOwner(listing.highest_bidder_owner) : null,
+        you_won: !!listing.highest_bidder_owner && listing.highest_bidder_owner.toLowerCase() === owner.toLowerCase(),
+      } })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
   // ── Browse & buy (task #2421) ─────────────────────────────────────────────
   router.get('/browse', async (req, res) => {
     const owner = needOwner(req, res); if (!owner) return
     try {
       await ready()
+      await settleEndedSweep()
       const where = [`l.status = 'active'`, `l.quantity > 0`, `LOWER(l.owner) <> LOWER(?)`]
       const params = [owner]
       if (req.query.sport) { where.push('l.sport = ?'); params.push(req.query.sport) }
@@ -289,6 +498,12 @@ export function createMarketplaceRouter(pools) {
         `SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [listingId]
       )
       if (!listing || listing.status !== 'active') return res.status(404).json({ error: 'Listing not available' })
+      // Auctions are not directly addable: a won lot is placed in the winner's
+      // cart automatically at settlement (status becomes 'sold'), so an open
+      // auction must never go through the buy-now cart path.
+      if (listing.listing_type === 'auction') {
+        return res.status(400).json({ error: 'This is an auction — place a bid instead. Won auctions are added to your cart automatically.' })
+      }
       if (listing.owner.toLowerCase() === owner.toLowerCase()) return res.status(400).json({ error: 'You cannot buy your own listing' })
       if (quantity > listing.quantity) return res.status(400).json({ error: 'Not enough quantity available' })
       await pool().query(

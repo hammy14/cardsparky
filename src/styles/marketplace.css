@@ -56,3 +56,37 @@
 .mkt-form { display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
 .mkt-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.85rem; }
 .mkt-form input, .mkt-form textarea { padding: 0.55rem; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; }
+
+/* ── Auctions (project #124) ───────────────────────────────── */
+.mkt-card-img { position: relative; }
+.mkt-auction-badge {
+  position: absolute; top: 6px; left: 6px; z-index: 1;
+  background: var(--orange, #e05c4b); color: #fff;
+  font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+}
+.mkt-auction-timer { font-size: 0.8rem; font-weight: 600; color: var(--orange, #e05c4b); margin: 2px 0; }
+.mkt-type-toggle { display: flex; gap: 8px; margin-bottom: var(--sp-3, 12px); }
+
+.mkt-modal-overlay {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center; padding: 1rem;
+}
+.mkt-modal {
+  position: relative; background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem;
+  width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto;
+  box-shadow: var(--shadow, 0 10px 40px rgba(0,0,0,0.3));
+}
+.mkt-modal-close { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--text-muted); }
+.mkt-modal-img { height: 180px; display: flex; align-items: center; justify-content: center; background: var(--bg-secondary, #f4f6fa); border-radius: 8px; font-size: 40px; margin-bottom: 0.75rem; }
+.mkt-modal-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.mkt-modal-bid { margin: 0.6rem 0; }
+.mkt-bid-form { display: flex; align-items: flex-end; gap: 10px; margin: 0.75rem 0; }
+.mkt-bid-form label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--text-muted); gap: 4px; flex: 1; }
+.mkt-bid-form input { padding: 0.5rem; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; }
+.mkt-auction-result { margin: 0.75rem 0; }
+.mkt-won { color: var(--green, #2e9e5b); font-weight: 600; }
+.mkt-bid-history { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.mkt-bid-history h4 { margin: 0 0 0.5rem; font-size: 0.85rem; }
+.mkt-bid-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mkt-bid-history li { display: flex; justify-content: space-between; font-size: 0.82rem; padding: 3px 0; border-bottom: 1px dashed var(--border); }
