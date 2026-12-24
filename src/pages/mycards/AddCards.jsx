@@ -413,7 +413,7 @@ export default function AddCards() {
   ), [errors])
 
   const SectionHeader = useCallback(({ title, cols = '1 / -1' }) => (
-    <div style={{ gridColumn: cols, borderBottom: '2px solid var(--blue)', paddingBottom: '0.25rem', marginTop: '0.5rem' }}>
+    <div style={{ gridColumn: cols, borderBottom: '2px solid var(--blue)', paddingBottom: '0.2rem', marginTop: '0.1rem' }}>
       <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--blue)' }}>{title}</span>
     </div>
   ), [])
@@ -423,11 +423,41 @@ export default function AddCards() {
       <div className="opp-section">
         <div className="opp-header" style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--card)' }}>
           <h3>{editingId ? '✏️ Edit Card' : '➕ Add a Card'}</h3>
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            {!editingId && (
-              <button type="button" className="btn-cancel" onClick={() => setWizardOpen(true)} style={{ fontSize: '0.78rem', padding: '0.3rem 0.7rem' }} title="Guided step-by-step add with set autocomplete from the catalog">🪄 Wizard</button>
-            )}
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {/* Mode switch — determines the whole panel, kept first */}
+            <div className="toggle-group">
+              <button className={`toggle-btn ${mode === 'single' ? 'toggle-active' : ''}`} onClick={() => setMode('single')}>Single</button>
+              <button className={`toggle-btn ${mode === 'bulk' ? 'toggle-active' : ''}`} onClick={() => setMode('bulk')}>Bulk</button>
+            </div>
+
+            {/* Secondary tools group */}
             {mode === 'single' && !editingId && (
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', paddingLeft: '0.75rem', borderLeft: '1px solid var(--border)' }}>
+                <button type="button" className="btn-cancel" onClick={() => setWizardOpen(true)} style={{ fontSize: '0.78rem', padding: '0.3rem 0.7rem' }} title="Guided step-by-step add with set autocomplete from the catalog">🪄 Wizard</button>
+                <button
+                  type="button"
+                  onClick={handleDuplicateLast}
+                  className="btn-cancel"
+                  style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }}
+                  title="Prefill the form from your most recently added card"
+                >
+                  ⧉ Duplicate Last
+                </button>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', cursor: 'pointer', userSelect: 'none' }} title="Automatically create card after selecting price">
+                  <input 
+                    type="checkbox" 
+                    checked={quickAdd} 
+                    onChange={e => setQuickAdd(e.target.checked)}
+                    style={{ width: '14px', height: '14px', cursor: 'pointer', margin: '0' }}
+                  />
+                  <span style={{ fontWeight: '500', color: 'var(--text-muted)' }}>Quick-add</span>
+                </label>
+              </div>
+            )}
+
+            {/* Primary action group: quantity + price search + add */}
+            {mode === 'single' && !editingId && (
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', paddingLeft: '0.75rem', borderLeft: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }} title="How many copies (separate rows) to create">
                 <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Qty rows</label>
                 <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
@@ -442,19 +472,6 @@ export default function AddCards() {
                     style={{ padding: '0.35rem 0.6rem', border: 'none', background: 'var(--card)', color: 'var(--text)', cursor: 'pointer', fontSize: '1rem', lineHeight: 1 }} aria-label="Increase quantity">+</button>
                 </div>
               </div>
-            )}
-            {mode === 'single' && !editingId && (
-              <button 
-                type="submit" 
-                form="add-card-form"
-                className="btn-save" 
-                style={{ padding: '0.5rem 1.5rem', fontSize: '0.9rem', minWidth: '120px' }}
-                disabled={submitting}
-              >
-                {submitting ? '⏳ Adding...' : (copies > 1 ? `➕ Add ${copies} Cards` : '➕ Add Card')}
-              </button>
-            )}
-            {mode === 'single' && !editingId && (
               <PriceSearchButton
                 year={form[CARD_FIELDS.YEAR]}
                 card={form[CARD_FIELDS.CARD_SET]}
@@ -474,26 +491,15 @@ export default function AddCards() {
                   showToast('🔗 Product linked (no price applied)', 'success')
                 }}
                 onPriceApplied={(price, productId, apiType) => {
-                  console.log('Price Applied:', { price, productId, apiType, sport: form[CARD_FIELDS.SPORT] })
                   set(CARD_FIELDS.UNGRADED_PRICE, price.toString())
                   
                   // Determine which ID field to update based on sport
                   const isSportsCard = form[CARD_FIELDS.SPORT] && SPORTS_CARDPRO.includes(form[CARD_FIELDS.SPORT])
                   
                   if (isSportsCard) {
-                    console.log('Setting sportscardspro_id:', productId)
-                    setForm(f => {
-                      const updated = { ...f, [CARD_FIELDS.SPORTSCARDSPRO_ID]: productId, [CARD_FIELDS.PRICECHARTING_ID]: '' }
-                      console.log('Form updated:', { [CARD_FIELDS.SPORTSCARDSPRO_ID]: updated[CARD_FIELDS.SPORTSCARDSPRO_ID], [CARD_FIELDS.PRICECHARTING_ID]: updated[CARD_FIELDS.PRICECHARTING_ID] })
-                      return updated
-                    })
+                    setForm(f => ({ ...f, [CARD_FIELDS.SPORTSCARDSPRO_ID]: productId, [CARD_FIELDS.PRICECHARTING_ID]: '' }))
                   } else {
-                    console.log('Setting pricecharting_id:', productId)
-                    setForm(f => {
-                      const updated = { ...f, [CARD_FIELDS.PRICECHARTING_ID]: productId, [CARD_FIELDS.SPORTSCARDSPRO_ID]: '' }
-                      console.log('Form updated:', { [CARD_FIELDS.SPORTSCARDSPRO_ID]: updated[CARD_FIELDS.SPORTSCARDSPRO_ID], [CARD_FIELDS.PRICECHARTING_ID]: updated[CARD_FIELDS.PRICECHARTING_ID] })
-                      return updated
-                    })
+                    setForm(f => ({ ...f, [CARD_FIELDS.PRICECHARTING_ID]: productId, [CARD_FIELDS.SPORTSCARDSPRO_ID]: '' }))
                   }
                   
                   // Show post-price confirmation modal (unless quick-add is enabled)
@@ -534,22 +540,17 @@ export default function AddCards() {
                   }
                 }}
               />
-            )}
-            {mode === 'single' && !editingId && (
-              <button
-                type="button"
-                onClick={handleDuplicateLast}
-                className="btn-cancel"
-                style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
-                title="Prefill the form from your most recently added card"
+              <button 
+                type="submit" 
+                form="add-card-form"
+                className="btn-save" 
+                style={{ padding: '0.5rem 1.5rem', fontSize: '0.9rem', minWidth: '120px' }}
+                disabled={submitting}
               >
-                ⧉ Duplicate Last
+                {submitting ? '⏳ Adding...' : (copies > 1 ? `➕ Add ${copies} Cards` : '➕ Add Card')}
               </button>
+              </div>
             )}
-            <div className="toggle-group">
-              <button className={`toggle-btn ${mode === 'single' ? 'toggle-active' : ''}`} onClick={() => setMode('single')}>Single</button>
-              <button className={`toggle-btn ${mode === 'bulk' ? 'toggle-active' : ''}`} onClick={() => setMode('bulk')}>Bulk</button>
-            </div>
             {mode === 'bulk' && (
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                 <button 
@@ -563,17 +564,6 @@ export default function AddCards() {
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Download template for bulk import</span>
               </div>
             )}
-            {mode === 'single' && !editingId && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', cursor: 'pointer', userSelect: 'none' }} title="Automatically create card after selecting price">
-                <input 
-                  type="checkbox" 
-                  checked={quickAdd} 
-                  onChange={e => setQuickAdd(e.target.checked)}
-                  style={{ width: '14px', height: '14px', cursor: 'pointer', margin: '0' }}
-                />
-                <span style={{ fontWeight: '500', color: 'var(--text-muted)' }}>Quick-add</span>
-              </label>
-            )}
             {editingId && (
               <button className="btn-cancel" onClick={() => { setEditingId(null); setForm(EMPTY) }}>Cancel Edit</button>
             )}
@@ -581,7 +571,7 @@ export default function AddCards() {
         </div>
 
         {mode === 'single' && (
-          <form id="add-card-form" onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '1rem' }}>
+          <form id="add-card-form" onSubmit={handleSubmit} style={{ padding: '1rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', rowGap: '0.6rem', columnGap: '1rem' }}>
             <SectionHeader title="Card Identity" />
 
             <Field label="Sport" field="Sport" required>

@@ -19,7 +19,7 @@ import '../styles/wishlist.css';
 
 const money = v => Number(v ?? 0);
 const fmt = v => `$${money(v).toFixed(2)}`;
-const EMPTY_ADD = { name: '', card: '', year: '', sport: '', targetPrice: '' };
+const EMPTY_ADD = { name: '', card: '', year: '', sport: '', targetPrice: '', pricecharting_id: null, currentPrice: null, linkedName: '' };
 
 export default function Wishlist() {
   const [items, setItems] = useState([]);
@@ -38,6 +38,12 @@ export default function Wishlist() {
   const [form, setForm] = useState(EMPTY_ADD);
   const [adding, setAdding] = useState(false);
   const searchSeq = useRef(0);
+
+  // Optional catalog link for manual entries (so they qualify for price alerts)
+  const [linkQuery, setLinkQuery] = useState('');
+  const [linkResults, setLinkResults] = useState([]);
+  const [linkSearching, setLinkSearching] = useState(false);
+  const linkSeq = useRef(0);
 
   // Price-alert notifications
   const [notifs, setNotifs] = useState([]);
@@ -90,7 +96,47 @@ export default function Wishlist() {
     return () => clearTimeout(t);
   }, [query, mode, showAdd]);
 
+  // Debounced catalog search for the optional manual-entry link.
+  useEffect(() => {
+    if (mode !== 'manual' || !showAdd) return;
+    const q = linkQuery.trim();
+    if (q.length < 3) { setLinkResults([]); return; }
+    const seq = ++linkSeq.current;
+    setLinkSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API.BASE}/api/pricecharting/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json().catch(() => []);
+        if (seq === linkSeq.current) setLinkResults(Array.isArray(data) ? data.slice(0, 10) : []);
+      } catch {
+        if (seq === linkSeq.current) setLinkResults([]);
+      } finally {
+        if (seq === linkSeq.current) setLinkSearching(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [linkQuery, mode, showAdd]);
+
   const prepend = (row) => setItems(prev => [row, ...prev]);
+
+  // Attach a catalog product to the manual entry so it gets price refreshes/alerts.
+  const linkCatalogProduct = (p) => {
+    setForm(f => ({
+      ...f,
+      pricecharting_id: p.id != null ? String(p.id) : null,
+      currentPrice: p['loose-price'] != null ? Number(p['loose-price']) / 100 : null,
+      linkedName: `${p['product-name'] || 'Card'}${p['console-name'] ? ` — ${p['console-name']}` : ''}`,
+      // prefill blank fields from the matched product for convenience
+      name: f.name.trim() || (p['product-name'] || ''),
+      card: f.card.trim() || (p['console-name'] || ''),
+    }));
+    setLinkQuery('');
+    setLinkResults([]);
+  };
+
+  const unlinkCatalogProduct = () => {
+    setForm(f => ({ ...f, pricecharting_id: null, currentPrice: null, linkedName: '' }));
+  };
 
   const addFromSearch = async (p) => {
     setAdding(true);
@@ -131,12 +177,17 @@ export default function Wishlist() {
           year: form.year.trim() || null,
           sport: form.sport.trim() || null,
           targetPrice: form.targetPrice === '' ? null : Number(form.targetPrice),
+          // Optional catalog link: when present the entry qualifies for price alerts.
+          pricecharting_id: form.pricecharting_id || null,
+          currentPrice: form.currentPrice != null ? Number(form.currentPrice) : null,
         }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error || 'Failed to add card');
       prepend(await res.json());
-      track('add_to_wishlist', { method: 'manual', card_name: form.name.trim() });
+      track('add_to_wishlist', { method: 'manual', card_name: form.name.trim(), linked: !!form.pricecharting_id });
       setForm(EMPTY_ADD);
+      setLinkQuery('');
+      setLinkResults([]);
       setShowAdd(false);
     } catch (err) {
       setError(err.message || 'Failed to add card');
@@ -302,9 +353,49 @@ export default function Wishlist() {
                 onChange={e => setForm(f => ({ ...f, year: e.target.value }))} />
               <input type="number" step="0.01" min="0" value={form.targetPrice} placeholder="Target price"
                 onChange={e => setForm(f => ({ ...f, targetPrice: e.target.value }))} />
+
+              {/* Optional catalog link — required for price-drop alerts */}
+              {form.pricecharting_id ? (
+                <div className="wishlist-linked-badge" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.5rem 0.75rem', background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.35)', borderRadius: 'var(--radius)' }}>
+                  <span style={{ fontSize: '0.8rem' }}>
+                    🔗 Linked to catalog: <strong>{form.linkedName}</strong>
+                    {form.currentPrice != null && <span style={{ color: 'var(--text-muted)' }}> · {fmt(form.currentPrice)}</span>}
+                  </span>
+                  <button type="button" className="btn-cancel" style={{ padding: '0.2rem 0.6rem', fontSize: '0.75rem' }} onClick={unlinkCatalogProduct}>Unlink</button>
+                </div>
+              ) : (
+                <div className="wishlist-link-catalog">
+                  <input
+                    type="text" value={linkQuery}
+                    placeholder="Optional: link to catalog for price alerts"
+                    onChange={e => setLinkQuery(e.target.value)}
+                  />
+                  {linkSearching && <p className="wishlist-hint">Searching…</p>}
+                  {!linkSearching && linkQuery.trim().length >= 3 && linkResults.length === 0 && (
+                    <p className="wishlist-hint">No catalog matches. You can still add it manually (no price alerts).</p>
+                  )}
+                  {linkResults.length > 0 && (
+                    <div className="wishlist-search-results">
+                      {linkResults.map(p => (
+                        <div key={p.id} className="wishlist-search-row">
+                          <div className="wishlist-search-info">
+                            <div className="wishlist-search-name">{p['product-name']}</div>
+                            <div className="wishlist-search-set">{p['console-name']}</div>
+                          </div>
+                          <div className="wishlist-search-price">
+                            {p['loose-price'] != null ? fmt(Number(p['loose-price']) / 100) : '—'}
+                          </div>
+                          <button type="button" className="btn-save" onClick={() => linkCatalogProduct(p)}>🔗 Link</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="form-actions">
                 <button type="submit" className="btn-save" disabled={adding}>{adding ? 'Adding…' : 'Add to wishlist'}</button>
-                <button type="button" className="btn-cancel" onClick={() => { setShowAdd(false); setForm(EMPTY_ADD); }}>Cancel</button>
+                <button type="button" className="btn-cancel" onClick={() => { setShowAdd(false); setForm(EMPTY_ADD); setLinkQuery(''); setLinkResults([]); }}>Cancel</button>
               </div>
             </form>
           )}

@@ -94,21 +94,23 @@ export default function PlayerSummary() {
 
   return (
     <div>
-      {/* Sport Filter & Search */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-        <label style={{ fontWeight: 600, fontSize: '0.9rem' }}>Sport:</label>
-        <select
-          value={sport}
-          onChange={e => { setSport(e.target.value); setPage(1); setAppliedName(''); setNameSearch('') }}
-          style={{ padding: '0.4rem 0.8rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)', color: 'var(--text)', fontSize: '0.85rem', minWidth: 160 }}
-        >
-          <option value="">— Select Sport —</option>
-          <option value="All">All Sports</option>
-          {SPORTS.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+      {/* Sport Filter & Search — kept on one row; each group stays intact and wraps as a unit on narrow screens */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+          <label style={{ fontWeight: 600, fontSize: '0.9rem' }}>Sport:</label>
+          <select
+            value={sport}
+            onChange={e => { setSport(e.target.value); setPage(1); setAppliedName(''); setNameSearch('') }}
+            style={{ padding: '0.4rem 0.8rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)', color: 'var(--text)', fontSize: '0.85rem', minWidth: 160 }}
+          >
+            <option value="">— Select Sport —</option>
+            <option value="All">All Sports</option>
+            {SPORTS.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
         {sport && (
-          <>
-            <label style={{ fontWeight: 600, fontSize: '0.9rem', marginLeft: '0.5rem' }}>Search:</label>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+            <label style={{ fontWeight: 600, fontSize: '0.9rem' }}>Search:</label>
             <input
               type="text"
               placeholder="Player name..."
@@ -131,7 +133,7 @@ export default function PlayerSummary() {
                 Clear
               </button>
             )}
-          </>
+          </div>
         )}
       </div>
 
