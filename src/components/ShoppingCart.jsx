@@ -9,6 +9,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { API } from '../config/api';
 import { useToast } from './Toast';
+import { track } from '../utils/track';
 import '../styles/shoppingCart.css';
 
 const mkt = p => `${API.BASE}/api/marketplace${p}`;
@@ -156,7 +157,7 @@ export default function ShoppingCart({ onNavigateToTab } = {}) {
             <div className="summary-row"><span>Shipping</span><span>—</span></div>
             <div className="summary-divider"></div>
             <div className="summary-row total"><span>Total</span><span>{fcur(cart.total)}</span></div>
-            <button className="btn-checkout" onClick={() => onNavigateToTab?.('checkout')}>Proceed to Checkout</button>
+            <button className="btn-checkout" onClick={() => { track('begin_checkout', { value: cart.total, item_count: cart.itemCount }); onNavigateToTab?.('checkout'); }}>Proceed to Checkout</button>
             {onNavigateToTab && <button className="btn-continue-shopping" onClick={() => onNavigateToTab('marketplace')}>Continue Shopping</button>}
             <button className="btn-clear-cart" onClick={clearCart}>Clear Cart</button>
           </div>

@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { API } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/Toast';
+import { track } from '../utils/track';
 import '../styles/marketplace.css';
 
 const fcur = n => '$' + Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -150,6 +151,7 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
     try {
       await sendJson(`/listings/${detail.id}/bids`, 'POST', { amount });
       showToast('Bid placed — you are the high bidder', 'success');
+      track('place_bid', { listing_id: detail.id, amount });
       await openDetail(detail.id);
       loadBrowse();
     } catch (err) { showToast(err.message, 'error'); }
@@ -161,6 +163,7 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
     try {
       await sendJson(`/listings/${detail.id}/offers`, 'POST', { amount });
       showToast('Offer sent to the seller', 'success');
+      track('make_offer', { listing_id: detail.id, amount });
       setOfferAmount(''); setDetail(null);
     } catch (err) { showToast(err.message, 'error'); }
   }
@@ -177,10 +180,12 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
   async function saveProfile(e) {
     e.preventDefault();
     if (!profileForm.sellerName.trim()) { showToast('Seller name is required', 'error'); return; }
+    const wasSeller = Boolean(seller);
     try {
       const { seller } = await sendJson('/seller', 'POST', profileForm);
       setSeller(seller);
       showToast('Seller profile saved', 'success');
+      if (!wasSeller) track('become_seller');
     } catch (err) { showToast(err.message, 'error'); }
   }
 
@@ -233,6 +238,7 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
       if (action === 'delete') await sendJson(`/listings/${id}`, 'DELETE');
       else await sendJson(`/listings/${id}/${action}`, 'POST');
       showToast(`Listing ${action === 'delete' ? 'deleted' : action + 'ed'}`, 'success');
+      if (action === 'publish') track('publish_listing', { listing_id: id });
       loadListings();
     } catch (err) { showToast(err.message, 'error'); }
   }
