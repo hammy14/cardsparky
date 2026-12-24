@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { track } from './utils/track';
 import { ToastProvider } from './components/Toast';
 import MainLayout from './components/MainLayout';
 import CardSparkyLogo from './components/CardSparkyLogo';
@@ -84,7 +85,8 @@ function AppContent() {
     localStorage.setItem('theme', dark ? 'dark' : 'light');
   }, [dark]);
 
-  // Update URL when tab changes
+  // Update URL when tab changes, and fire an SPA page_view so GTM/GA4 can count
+  // tab navigations (GTM's built-in pageview only fires on the initial load).
   useEffect(() => {
     const url = new URL(window.location)
     if (activeTab === 'home') {
@@ -93,6 +95,12 @@ function AppContent() {
       url.searchParams.set('tab', activeTab)
     }
     window.history.replaceState({}, '', url.toString())
+    track('page_view', {
+      page_location: url.toString(),
+      page_path: url.pathname + url.search,
+      page_title: document.title,
+      tab: activeTab,
+    })
   }, [activeTab])
 
   // Allow any component (e.g. Learn Hub guides) to navigate to a top-level tab
