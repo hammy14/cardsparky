@@ -4053,28 +4053,46 @@ app.post('/api/newsletter/subscribe', async (req, res) => {
 // ── Public New & Recent Releases (cached) ──────────────────────────────────────
 // Sets from the most recent release years in the catalog, so collectors have a
 // reason to check back. Aggregate (set + year + count), no owner data.
-let releasesCache = { ts: 0, data: null }
+// Cache keyed by sport ('all' or a sport name) so filtered results aren't
+// cross-served. (#2563)
+const releasesCache = {}
 const RELEASES_TTL = 10 * 60 * 1000
 
 app.get('/api/public/releases', async (req, res) => {
   res.set('Cache-Control', 'public, max-age=300')
   if (!pools['IndCards']) return res.json({ releases: [] })
+  const sport = typeof req.query.sport === 'string' ? req.query.sport.trim().slice(0, 64) : ''
+  const cacheKey = sport || 'all'
   const now = Date.now()
-  if (releasesCache.data && now - releasesCache.ts < RELEASES_TTL) return res.json(releasesCache.data)
+  const cached = releasesCache[cacheKey]
+  if (cached && now - cached.ts < RELEASES_TTL) return res.json(cached.data)
   try {
+    const where = [`Year REGEXP '^[0-9]{4}$'`, `Card IS NOT NULL`, `Card <> ''`]
+    const params = []
+    if (sport) { where.push('Sport = ?'); params.push(sport) } // parameterized — never interpolated
     const [rows] = await pools['IndCards'].query(
       `SELECT Card AS setName, Sport AS sport, Year AS year, COUNT(*) AS count
          FROM CardValue
-        WHERE Year REGEXP '^[0-9]{4}$' AND Card IS NOT NULL AND Card <> ''
+        WHERE ${where.join(' AND ')}
         GROUP BY Card, Sport, Year
         ORDER BY CAST(Year AS UNSIGNED) DESC, count DESC
-        LIMIT 12`
+        LIMIT 12`,
+      params
     )
     const data = {
       releases: (rows || []).map(r => ({ setName: r.setName, sport: r.sport, year: r.year, count: Number(r.count) })),
+      sport: sport || null,
       asOf: new Date().toISOString(),
     }
-    releasesCache = { ts: now, data }
+    // On the unfiltered call, also return the distinct sports present so the UI
+    // picklist offers exactly the values that will match the Sport filter.
+    if (!sport) {
+      const [srows] = await pools['IndCards'].query(
+        `SELECT DISTINCT Sport FROM CardValue WHERE Sport IS NOT NULL AND Sport <> '' ORDER BY Sport`
+      ).catch(() => [[]])
+      data.sports = (srows || []).map(r => r.Sport)
+    }
+    releasesCache[cacheKey] = { ts: now, data }
     res.json(data)
   } catch (err) {
     res.status(500).json({ error: err.message })

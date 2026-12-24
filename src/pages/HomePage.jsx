@@ -93,9 +93,9 @@ function AnnouncementsSection({ announcements = [] }) {
 }
 
 function QuickAccessSection({ onNavigate }) {
-  const { favorites, recentlyViewed } = useUserPrefs()
+  const { favorites } = useUserPrefs()
 
-  if (!favorites.length && !recentlyViewed.length) return null
+  if (!favorites.length) return null
 
   function SportCard({ sportKey }) {
     const sport = sports[sportKey]
@@ -122,14 +122,6 @@ function QuickAccessSection({ onNavigate }) {
           <h3 style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.75rem', color: 'var(--text-muted)' }}>⭐ Favorites</h3>
           <div className="home-grid" style={{ marginBottom: '1rem' }}>
             {favorites.map(key => <SportCard key={key} sportKey={key} />)}
-          </div>
-        </>
-      )}
-      {recentlyViewed.length > 0 && (
-        <>
-          <h3 style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.75rem', color: 'var(--text-muted)' }}>🕐 Recently Viewed</h3>
-          <div className="home-grid">
-            {recentlyViewed.map(key => <SportCard key={key} sportKey={key} />)}
           </div>
         </>
       )}
@@ -288,11 +280,33 @@ function NewsletterSection() {
 }
 
 function NewReleasesSection({ onNavigate }) {
-  const { releases, loading } = useNewReleases()
-  if (loading || !releases.length) return null
+  const [sport, setSport] = useState('')
+  const { releases, sports, loading } = useNewReleases(sport)
+  // Hide only on the very first load with nothing yet; once we know the sports
+  // list, keep the card (with the picklist) even if a filter yields no sets.
+  if (loading && !releases.length && !sports.length) return null
+  if (!releases.length && !sports.length) return null
   return (
     <div className="home-card" style={{ marginBottom: '1.5rem' }}>
-      <div className="home-card-header"><h3>🆕 New &amp; Recent Sets</h3></div>
+      <div className="home-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <h3>🆕 New &amp; Recent Sets</h3>
+        {sports.length > 0 && (
+          <select
+            value={sport}
+            onChange={e => setSport(e.target.value)}
+            aria-label="Filter new & recent sets by sport"
+            style={{ padding: '0.3rem 0.6rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)', color: 'var(--text)', fontSize: '0.8rem' }}
+          >
+            <option value="">All sports</option>
+            {sports.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
+      </div>
+      {releases.length === 0 ? (
+        <div style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+          No recent sets{sport ? ` for ${sport}` : ''}.
+        </div>
+      ) : (
       <div className="home-tile-grid">
         {releases.map((r, i) => (
           <div key={r.setName + i} className="home-tile">
@@ -307,6 +321,7 @@ function NewReleasesSection({ onNavigate }) {
           </div>
         ))}
       </div>
+      )}
     </div>
   )
 }
@@ -361,7 +376,7 @@ function TrendingPlayersSection() {
   if (loading || !(trendingPlayers?.length)) return null
   return (
     <div className="home-card" style={{ marginBottom: '1.5rem' }}>
-      <div className="home-card-header"><h3>🔥 Trending Players</h3></div>
+      <div className="home-card-header"><h3>🔥 Most Collected Players</h3></div>
       <div style={{ padding: '1.25rem' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {trendingPlayers.slice(0, 12).map((p, i) => (
@@ -445,31 +460,117 @@ function cleanText(s = '') {
     .trim()
 }
 
+const newsFmtDate = d => { try { return d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '' } catch { return '' } }
+
+function NewsTile({ n }) {
+  const title = cleanText(n.title)
+  const summary = cleanText(n.summary)
+  return (
+    <a href={n.url || '#'} target="_blank" rel="noopener noreferrer" className="home-tile">
+      <div className="home-tile-body">
+        <div className="home-tile-meta">
+          {n.source && <span className="badge" style={{ background: 'rgba(2,113,235,0.1)', color: 'var(--blue)' }}>{n.source}</span>}
+          {n.published_at && <span className="home-tile-date">{newsFmtDate(n.published_at)}</span>}
+        </div>
+        <div className="home-tile-title">{title}</div>
+        {summary && <p className="home-tile-summary">{summary}</p>}
+      </div>
+    </a>
+  )
+}
+
+// Expandable/collapsible year groups for the "View all" By-Year view.
+function NewsYearGroups({ items }) {
+  const groups = useMemo(() => {
+    const m = new Map()
+    for (const n of items) {
+      const y = n.published_at ? String(new Date(n.published_at).getFullYear()) : 'Undated'
+      if (!m.has(y)) m.set(y, [])
+      m.get(y).push(n)
+    }
+    return [...m.entries()] // items are pre-sorted newest-first, so year order is desc
+  }, [items])
+  const [open, setOpen] = useState(() => new Set(groups.length ? [groups[0][0]] : []))
+  const toggle = y => setOpen(prev => { const s = new Set(prev); s.has(y) ? s.delete(y) : s.add(y); return s })
+  return (
+    <div style={{ padding: '0 1.25rem' }}>
+      {groups.map(([year, list]) => (
+        <div key={year} style={{ borderTop: '1px solid var(--border)' }}>
+          <button
+            onClick={() => toggle(year)}
+            aria-expanded={open.has(year)}
+            style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: '0.7rem 0', color: 'var(--text)', fontWeight: 600, fontSize: '0.9rem' }}
+          >
+            <span>{open.has(year) ? '▼' : '▶'} {year}</span>
+            <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{list.length}</span>
+          </button>
+          {open.has(year) && (
+            <div className="home-tile-grid" style={{ paddingBottom: '1rem' }}>
+              {list.map(n => <NewsTile key={n.id} n={n} />)}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const NEWS_PER_PAGE = 10
+
 function NewsSection({ news = [] }) {
+  const sorted = useMemo(
+    () => [...news].sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0)),
+    [news]
+  )
+  const [viewAll, setViewAll] = useState(false)
+  const [mode, setMode] = useState('list') // 'list' | 'year'
+  const [page, setPage] = useState(0)
   if (!news.length) return null
-  const fmtDate = d => { try { return d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '' } catch { return '' } }
-  const items = news.slice(0, 6)
+
+  const inline = sorted.slice(0, 10)
+  const pageCount = Math.ceil(sorted.length / NEWS_PER_PAGE)
+  const pageItems = sorted.slice(page * NEWS_PER_PAGE, page * NEWS_PER_PAGE + NEWS_PER_PAGE)
+  const modeBtn = active => ({ padding: '0.3rem 0.7rem', fontSize: '0.78rem', borderRadius: 'var(--radius)', cursor: 'pointer', border: '1px solid var(--border)', background: active ? 'var(--brand)' : 'var(--card)', color: active ? '#fff' : 'var(--text)' })
+
   return (
     <div className="home-card" style={{ marginBottom: '1.5rem' }}>
-      <div className="home-card-header"><h3>📰 Hobby News</h3></div>
-      <div className="home-tile-grid">
-        {items.map(n => {
-          const title = cleanText(n.title)
-          const summary = cleanText(n.summary)
-          return (
-            <a key={n.id} href={n.url || '#'} target="_blank" rel="noopener noreferrer" className="home-tile">
-              <div className="home-tile-body">
-                <div className="home-tile-meta">
-                  {n.source && <span className="badge" style={{ background: 'rgba(2,113,235,0.1)', color: 'var(--blue)' }}>{n.source}</span>}
-                  {n.published_at && <span className="home-tile-date">{fmtDate(n.published_at)}</span>}
-                </div>
-                <div className="home-tile-title">{title}</div>
-                {summary && <p className="home-tile-summary">{summary}</p>}
-              </div>
-            </a>
-          )
-        })}
+      <div className="home-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <h3>📰 Hobby News</h3>
+        {sorted.length > 10 && (
+          <button className="home-view-all" onClick={() => { setViewAll(v => !v); setPage(0) }}>
+            {viewAll ? 'Show less' : `View all (${sorted.length})`}
+          </button>
+        )}
       </div>
+
+      {!viewAll ? (
+        <div className="home-tile-grid">
+          {inline.map(n => <NewsTile key={n.id} n={n} />)}
+        </div>
+      ) : (
+        <div>
+          <div style={{ display: 'flex', gap: '0.5rem', padding: '0.75rem 1.25rem' }}>
+            <button style={modeBtn(mode === 'list')} onClick={() => setMode('list')}>List</button>
+            <button style={modeBtn(mode === 'year')} onClick={() => setMode('year')}>By Year</button>
+          </div>
+          {mode === 'list' ? (
+            <>
+              <div className="home-tile-grid">
+                {pageItems.map(n => <NewsTile key={n.id} n={n} />)}
+              </div>
+              {pageCount > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', padding: '1rem' }}>
+                  <button className="home-view-all" disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))}>← Prev</button>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Page {page + 1} of {pageCount}</span>
+                  <button className="home-view-all" disabled={page >= pageCount - 1} onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}>Next →</button>
+                </div>
+              )}
+            </>
+          ) : (
+            <NewsYearGroups items={sorted} />
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -561,7 +662,7 @@ function DiscoverTabs({ sections, role, news }) {
     const t = []
     if (sections.includes('marketmovers')) t.push(['marketmovers', '📈 Market Movers'])
     if (sections.includes('community'))    t.push(['community', '👥 Community Activity'])
-    if (sections.includes('community'))    t.push(['trending', '🔥 Trending Players'])
+    if (sections.includes('community'))    t.push(['trending', '🔥 Most Collected Players'])
     if (sections.includes('newreleases'))  t.push(['newreleases', '🆕 New & Recent Sets'])
     if (sections.includes('news'))         t.push(['news', '📰 Hobby News'])
     return t
