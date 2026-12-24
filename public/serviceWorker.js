@@ -4,8 +4,8 @@
  * Task 1317: PWA Capabilities
  */
 
-const CACHE_NAME = 'cardsparky-v2';
-const RUNTIME_CACHE = 'cardsparky-runtime-v2';
+const CACHE_NAME = 'cardsparky-v3';
+const RUNTIME_CACHE = 'cardsparky-runtime-v3';
 // NOTE: the HTML shell ('/', '/index.html') is intentionally NOT in this list.
 // It references hashed asset filenames (e.g. /assets/index-BIF_IpLm.js) that
 // change on every deploy, so it must always be fetched network-first (see the
@@ -67,6 +67,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Cache a copy of a successful response WITHOUT consuming the body that gets
+  // returned to the page. clone() must be called synchronously here — doing it
+  // later inside the async caches.open().then() callback throws
+  // "Response body is already used" because the original was already returned.
+  const cachePut = (req, response) => {
+    if (!response || !response.ok) return;
+    const copy = response.clone();
+    caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+  };
+
   // HTML navigations (the app shell) - always network first. The shell
   // references hashed asset filenames that change on every deploy, so a
   // cache-first strategy here would keep serving stale references to
@@ -75,70 +85,32 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate' || request.destination === 'document') {
     event.respondWith(
       fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const cache = caches.open(RUNTIME_CACHE);
-            cache.then((c) => c.put(request, response.clone()));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('/offline.html')))
+        .then((response) => { cachePut(request, response); return response; })
+        .catch(async () => (await caches.match(request)) || (await caches.match('/index.html')) || Response.error())
     );
     return;
   }
 
-  // API requests - network first, fallback to cache
+  // API requests - network first, fallback to cache. Always resolve to a real
+  // Response (never null/undefined, which would make respondWith throw
+  // "Failed to convert value to 'Response'").
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request)
-        .then((response) => {
-          // Cache successful responses
-          if (response.ok) {
-            const cache = caches.open(RUNTIME_CACHE);
-            cache.then((c) => c.put(request, response.clone()));
-          }
-          return response;
-        })
-        .catch(() => {
-          // Return cached response if network fails
-          return caches.match(request)
-            .then((response) => {
-              if (response) {
-                return response;
-              }
-              // Return offline page if available
-              return caches.match('/offline.html');
-            });
-        })
+        .then((response) => { cachePut(request, response); return response; })
+        .catch(async () => (await caches.match(request)) || Response.error())
     );
     return;
   }
 
-  // Static assets - cache first, fallback to network
+  // Static assets - cache first, fallback to network.
   event.respondWith(
-    caches.match(request)
-      .then((response) => {
-        if (response) {
-          return response;
-        }
-
-        return fetch(request)
-          .then((response) => {
-            // Cache successful responses
-            if (response.ok && request.method === 'GET') {
-              const cache = caches.open(RUNTIME_CACHE);
-              cache.then((c) => c.put(request, response.clone()));
-            }
-            return response;
-          })
-          .catch(() => {
-            // Return offline page if available
-            if (request.destination === 'document') {
-              return caches.match('/offline.html');
-            }
-            return null;
-          });
-      })
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request)
+        .then((response) => { cachePut(request, response); return response; })
+        .catch(() => Response.error());
+    })
   );
 });
 
