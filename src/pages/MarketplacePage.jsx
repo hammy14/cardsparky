@@ -75,6 +75,17 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
   const [detailBids, setDetailBids] = useState([]);
   const [bidAmount, setBidAmount] = useState('');
 
+  // Best Offer
+  const [offerAmount, setOfferAmount] = useState('');
+  const [offersSeller, setOffersSeller] = useState([]);
+  const [offersBuyer, setOffersBuyer] = useState([]);
+  const [counterInputs, setCounterInputs] = useState({});
+
+  // Notifications
+  const [notifs, setNotifs] = useState([]);
+  const [notifUnread, setNotifUnread] = useState(0);
+  const [showNotifs, setShowNotifs] = useState(false);
+
   const loadSeller = useCallback(async () => {
     try {
       const { seller } = await getJson('/seller');
@@ -97,11 +108,26 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
     finally { setLoading(false); }
   }, [showToast]);
 
-  useEffect(() => { loadSeller(); }, [loadSeller]);
+  const loadOffers = useCallback(async () => {
+    try {
+      const [s, b] = await Promise.all([getJson('/offers?role=seller'), getJson('/offers?role=buyer')]);
+      setOffersSeller(s.offers || []); setOffersBuyer(b.offers || []);
+    } catch (err) { showToast(err.message, 'error'); }
+  }, [showToast]);
+
+  const loadNotifs = useCallback(async () => {
+    try { const d = await getJson('/notifications'); setNotifs(d.notifications || []); setNotifUnread(d.unread || 0); }
+    catch { /* non-critical */ }
+  }, []);
+  async function markNotif(id) { try { await sendJson(`/notifications/${id}/read`, 'POST'); loadNotifs(); } catch { /* ignore */ } }
+  async function markAllNotifs() { try { await sendJson('/notifications/read-all', 'POST'); loadNotifs(); } catch { /* ignore */ } }
+
+  useEffect(() => { loadSeller(); loadNotifs(); }, [loadSeller, loadNotifs]);
   useEffect(() => {
     if (tab === 'listings') loadListings();
     if (tab === 'browse') loadBrowse();
-  }, [tab, loadListings, loadBrowse]);
+    if (tab === 'offers') loadOffers();
+  }, [tab, loadListings, loadBrowse, loadOffers]);
   // 1s tick drives auction countdowns while this page is open.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -126,6 +152,24 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
       showToast('Bid placed — you are the high bidder', 'success');
       await openDetail(detail.id);
       loadBrowse();
+    } catch (err) { showToast(err.message, 'error'); }
+  }
+  async function makeOffer() {
+    if (!detail) return;
+    const amount = parseFloat(offerAmount);
+    if (!amount || amount <= 0) { showToast('Enter an offer amount', 'error'); return; }
+    try {
+      await sendJson(`/listings/${detail.id}/offers`, 'POST', { amount });
+      showToast('Offer sent to the seller', 'success');
+      setOfferAmount(''); setDetail(null);
+    } catch (err) { showToast(err.message, 'error'); }
+  }
+  async function offerAction(id, action, body) {
+    try {
+      await sendJson(`/offers/${id}/${action}`, 'POST', body);
+      const verb = action === 'accept' ? 'accepted' : action === 'counter' ? 'countered' : action === 'decline' ? 'updated' : action;
+      showToast(`Offer ${verb}`, 'success');
+      loadOffers();
     } catch (err) { showToast(err.message, 'error'); }
   }
 
@@ -175,6 +219,7 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
           price,
           quantity: parseInt(newListing.quantity) || 1,
           condition: newListing.condition || null,
+          acceptsOffers: !!newListing.acceptsOffers,
         });
       }
       showToast('Listing created as a draft', 'success');
@@ -204,12 +249,34 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
   return (
     <div className="marketplace-page">
       <div className="mkt-header">
-        <h1>🏪 Marketplace</h1>
-        <p>Buy and sell cards with other CardSparky collectors.</p>
+        <div>
+          <h1>🏪 Marketplace</h1>
+          <p>Buy and sell cards with other CardSparky collectors.</p>
+        </div>
+        <div className="mkt-notif-wrap">
+          <button className="mkt-notif-bell" onClick={() => { const s = !showNotifs; setShowNotifs(s); if (s) loadNotifs(); }} aria-label="Notifications">
+            🔔{notifUnread > 0 && <span className="mkt-notif-count">{notifUnread}</span>}
+          </button>
+          {showNotifs && (
+            <div className="mkt-notif-panel">
+              <div className="mkt-notif-head">
+                <strong>Notifications</strong>
+                {notifs.some(n => !n.is_read) && <button className="mkt-link" onClick={markAllNotifs}>Mark all read</button>}
+              </div>
+              {notifs.length === 0 ? <p className="mkt-muted">No notifications.</p>
+                : notifs.map(n => (
+                  <div key={n.id} className={`mkt-notif-item ${n.is_read ? '' : 'unread'}`}
+                    onClick={() => !n.is_read && markNotif(n.id)}>
+                    {n.message}
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <nav className="mkt-tabs">
-        {[['browse', '🔎 Browse'], ['listings', '🏷 My Listings'], ['profile', '👤 Seller Profile']].map(([k, label]) => (
+        {[['browse', '🔎 Browse'], ['listings', '🏷 My Listings'], ['offers', '🤝 Offers'], ['profile', '👤 Seller Profile']].map(([k, label]) => (
           <button key={k} className={`mkt-tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{label}</button>
         ))}
         {onNavigateToTab && (
@@ -247,6 +314,7 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
                           <div className="mkt-card-price">{fcur(l.price)}</div>
                           {l.condition && <div className="mkt-muted">{l.condition}</div>}
                           <button className="mkt-btn mkt-btn-primary" onClick={() => addToCart(l)}>Add to Cart</button>
+                          {l.accepts_offers ? <button className="mkt-btn" onClick={() => { setOfferAmount(''); openDetail(l.id); }}>Make Offer</button> : null}
                         </>
                       )}
                     </div>
@@ -321,6 +389,8 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
                           onChange={e => setNewListing({ ...newListing, quantity: e.target.value })} /></label>
                         <label>Condition<input value={newListing.condition}
                           onChange={e => setNewListing({ ...newListing, condition: e.target.value })} /></label>
+                        <label className="mkt-checkbox"><input type="checkbox" checked={!!newListing.acceptsOffers}
+                          onChange={e => setNewListing({ ...newListing, acceptsOffers: e.target.checked })} /> Accept offers</label>
                       </div>
                     )}
                     <div className="mkt-newlisting-actions">
@@ -356,6 +426,64 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
                   </table>
                 )}
             </>
+          )}
+        </div>
+      )}
+
+      {/* ── Offers ──────────────────────────────────────────── */}
+      {tab === 'offers' && (
+        <div className="mkt-section">
+          <h3>Offers received</h3>
+          {offersSeller.length === 0 ? <p className="mkt-muted">No incoming offers.</p> : (
+            <table className="mkt-table">
+              <thead><tr><th>Item</th><th>Buyer</th><th>Offer</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                {offersSeller.map(o => (
+                  <tr key={o.id}>
+                    <td>{o.title}</td>
+                    <td>{o.buyer}</td>
+                    <td>{fcur(o.amount)}{o.counterAmount != null && <> → <strong>{fcur(o.counterAmount)}</strong></>}</td>
+                    <td><span className={`mkt-status mkt-status-${o.status}`}>{o.status}</span></td>
+                    <td className="mkt-row-actions">
+                      {o.status === 'pending' && (
+                        <>
+                          <button className="mkt-btn mkt-btn-sm mkt-btn-primary" onClick={() => offerAction(o.id, 'accept')}>Accept</button>
+                          <input className="mkt-counter-input" type="number" min="0" step="0.01" placeholder="$"
+                            value={counterInputs[o.id] || ''} onChange={e => setCounterInputs({ ...counterInputs, [o.id]: e.target.value })} />
+                          <button className="mkt-btn mkt-btn-sm" onClick={() => {
+                            const amt = parseFloat(counterInputs[o.id]);
+                            if (!amt || amt <= 0) { showToast('Enter a counter amount', 'error'); return; }
+                            offerAction(o.id, 'counter', { counterAmount: amt });
+                          }}>Counter</button>
+                          <button className="mkt-btn mkt-btn-sm mkt-btn-danger" onClick={() => offerAction(o.id, 'decline')}>Decline</button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <h3 style={{ marginTop: '1.5rem' }}>Offers I've made</h3>
+          {offersBuyer.length === 0 ? <p className="mkt-muted">You haven't made any offers.</p> : (
+            <table className="mkt-table">
+              <thead><tr><th>Item</th><th>Your offer</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                {offersBuyer.map(o => (
+                  <tr key={o.id}>
+                    <td>{o.title}</td>
+                    <td>{fcur(o.amount)}{o.counterAmount != null && <> · counter <strong>{fcur(o.counterAmount)}</strong></>}</td>
+                    <td><span className={`mkt-status mkt-status-${o.status}`}>{o.status}</span></td>
+                    <td className="mkt-row-actions">
+                      {o.status === 'countered' && <button className="mkt-btn mkt-btn-sm mkt-btn-primary" onClick={() => offerAction(o.id, 'accept')}>Accept counter</button>}
+                      {(o.status === 'pending' || o.status === 'countered') && <button className="mkt-btn mkt-btn-sm" onClick={() => offerAction(o.id, 'decline')}>Withdraw</button>}
+                      {o.status === 'accepted' && <span className="mkt-muted">In your cart</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       )}
@@ -408,6 +536,15 @@ export default function MarketplacePage({ onNavigateToTab } = {}) {
               <>
                 <div className="mkt-card-price">{fcur(detail.price)}</div>
                 {!detail.is_owner && <button className="mkt-btn mkt-btn-primary" onClick={() => { addToCart(detail); setDetail(null); }}>Add to Cart</button>}
+                {detail.accepts_offers && !detail.is_owner && (
+                  <div className="mkt-bid-form">
+                    <label>Your offer
+                      <input type="number" min="0" step="0.01" value={offerAmount}
+                        onChange={e => setOfferAmount(e.target.value)} placeholder="Make an offer" />
+                    </label>
+                    <button className="mkt-btn" onClick={makeOffer}>Make Offer</button>
+                  </div>
+                )}
               </>
             )}
           </div>

@@ -90,6 +90,41 @@ async function ensureTables(pool) {
     KEY idx_bidder (bidder_owner)
   )`).catch(() => {})
 
+  // ── Best Offer (project #124, task #2546): additive + idempotent. ──
+  await pool.query(`ALTER TABLE marketplace_listings ADD COLUMN accepts_offers TINYINT(1) NOT NULL DEFAULT 0`).catch(() => {})
+  // A won auction or accepted offer carries a buyer-specific settled price; the
+  // cart reads COALESCE(agreed_price, listing.price).
+  await pool.query(`ALTER TABLE marketplace_cart_items ADD COLUMN agreed_price DECIMAL(10,2) NULL`).catch(() => {})
+  await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_offers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    listing_id INT NOT NULL,
+    buyer_owner VARCHAR(25) NOT NULL,
+    seller_owner VARCHAR(25) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    counter_amount DECIMAL(10,2) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    expires_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_listing (listing_id),
+    KEY idx_buyer (buyer_owner),
+    KEY idx_seller (seller_owner),
+    KEY idx_status (status)
+  )`).catch(() => {})
+
+  // ── Notifications (project #124, task #2549): mirrors the wishlist pattern. ──
+  await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner VARCHAR(25) NOT NULL,
+    type VARCHAR(40) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    listing_id INT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_owner (owner),
+    KEY idx_owner_read (owner, is_read)
+  )`).catch(() => {})
+
   _ready = true
 }
 
@@ -103,6 +138,7 @@ const vDate = v => {
   if (isNaN(d.getTime())) return null
   return d.toISOString().slice(0, 19).replace('T', ' ')
 }
+const isTruthy = v => v === true || v === 1 || v === '1' || v === 'true'
 // Compare a stored UTC DATETIME string to now.
 const isPast = (mysqlDatetimeUtc) => {
   if (!mysqlDatetimeUtc) return false
@@ -123,6 +159,12 @@ export function createMarketplaceRouter(pools) {
   const router = express.Router()
   const pool = () => pools['IndCards']
   const ready = () => ensureTables(pool())
+  // Fire-and-forget notification insert (never fails a request).
+  const notify = (owner, type, message, listingId = null) =>
+    pool().query(
+      `INSERT INTO marketplace_notifications (owner, type, message, listing_id) VALUES (?, ?, ?, ?)`,
+      [owner, type, String(message).slice(0, 500), listingId]
+    ).catch(() => {})
 
   const needOwner = (req, res) => {
     const owner = req.query.owner || req.body?.owner
@@ -209,11 +251,13 @@ export function createMarketplaceRouter(pools) {
       // For auctions, price holds the opening (starting) bid and quantity is 1.
       const effectivePrice = isAuction ? startingBid : price
       const quantity = isAuction ? 1 : (vInt(req.body?.quantity) || 1)
+      // Best Offer applies only to fixed-price listings.
+      const acceptsOffers = (!isAuction && isTruthy(req.body?.acceptsOffers)) ? 1 : 0
       const [r] = await pool().query(
         `INSERT INTO marketplace_listings
           (owner, card_id, title, description, price, quantity, \`condition\`, image_url, sport, year, card_set, player, card_number, status,
-           listing_type, starting_bid, current_bid, min_increment, bid_count, auction_ends_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, 0, ?)`,
+           listing_type, starting_bid, current_bid, min_increment, bid_count, auction_ends_at, accepts_offers)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, 0, ?, ?)`,
         [owner, cardId, title, vStr(req.body?.description, 4000), effectivePrice,
          quantity, vStr(req.body?.condition, 40),
          card && /^https?:\/\//i.test(card.ImageUrl || '') ? card.ImageUrl : vStr(req.body?.imageUrl, 500),
@@ -222,7 +266,8 @@ export function createMarketplaceRouter(pools) {
          isAuction ? startingBid : null,
          isAuction ? startingBid : null,
          isAuction ? minIncrement : null,
-         isAuction ? auctionEndsAt : null]
+         isAuction ? auctionEndsAt : null,
+         acceptsOffers]
       )
       res.json({ ok: true, id: r.insertId })
     } catch (err) { res.status(500).json({ error: err.message }) }
@@ -248,6 +293,9 @@ export function createMarketplaceRouter(pools) {
       const newStartingBid = canEditAuction ? vNum(req.body?.startingBid) : null
       const newMinIncrement = canEditAuction ? vNum(req.body?.minIncrement) : null
       const newEndsAt = canEditAuction ? vDate(req.body?.auctionEndsAt) : null
+      // Best Offer toggle (fixed-price listings only).
+      const newAcceptsOffers = (listing.listing_type !== 'auction' && req.body?.acceptsOffers != null)
+        ? (isTruthy(req.body.acceptsOffers) ? 1 : 0) : null
       if (canEditAuction && req.body?.auctionEndsAt != null && !newEndsAt) {
         return res.status(400).json({ error: 'A valid auction end date/time is required' })
       }
@@ -263,12 +311,13 @@ export function createMarketplaceRouter(pools) {
           starting_bid = COALESCE(?, starting_bid),
           current_bid = CASE WHEN ? IS NOT NULL THEN ? ELSE current_bid END,
           min_increment = COALESCE(?, min_increment),
-          auction_ends_at = COALESCE(?, auction_ends_at)
+          auction_ends_at = COALESCE(?, auction_ends_at),
+          accepts_offers = COALESCE(?, accepts_offers)
          WHERE id = ? AND LOWER(owner) = LOWER(?)`,
         [vStr(req.body?.title, 120), vStr(req.body?.description, 4000), vNum(req.body?.price),
          req.body?.quantity != null ? vInt(req.body.quantity) : null, vStr(req.body?.condition, 40),
          vStr(req.body?.imageUrl, 500),
-         newStartingBid, newStartingBid, newStartingBid, newMinIncrement, newEndsAt,
+         newStartingBid, newStartingBid, newStartingBid, newMinIncrement, newEndsAt, newAcceptsOffers,
          req.params.id, owner]
       )
       res.json({ ok: true })
@@ -351,6 +400,11 @@ export function createMarketplaceRouter(pools) {
         `INSERT INTO marketplace_bids (listing_id, bidder_owner, amount) VALUES (?, ?, ?)`,
         [req.params.id, owner, amount]
       )
+      // Notify the previous high bidder that they were outbid (best-effort; the
+      // pre-update snapshot is close enough for a notification).
+      if (listing.highest_bidder_owner && listing.highest_bidder_owner.toLowerCase() !== owner.toLowerCase()) {
+        notify(listing.highest_bidder_owner, 'outbid', `You were outbid on "${listing.title}". The current bid is now ${amount}.`, listing.id)
+      }
       const [[updated]] = await pool().query(
         `SELECT current_bid, bid_count, min_increment, auction_ends_at FROM marketplace_listings WHERE id = ? LIMIT 1`, [req.params.id]
       )
@@ -396,6 +450,9 @@ export function createMarketplaceRouter(pools) {
          ON DUPLICATE KEY UPDATE quantity = quantity`,
         [listing.highest_bidder_owner, listing.id]
       )
+      // One-time notifications (this block runs once, for the settlement winner).
+      notify(listing.highest_bidder_owner, 'auction_won', `You won "${listing.title}" at ${listing.current_bid}. It's in your cart.`, listing.id)
+      notify(listing.owner, 'auction_sold', `Your auction "${listing.title}" sold for ${listing.current_bid}.`, listing.id)
     }
     const [[fresh]] = await pool().query(`SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [listing.id])
     return fresh || listing
@@ -436,6 +493,148 @@ export function createMarketplaceRouter(pools) {
     } catch (err) { res.status(500).json({ error: err.message }) }
   })
 
+  // ── Best Offer / negotiation (project #124, task #2547) ───────────────────
+  const offerExpiry = () => new Date(Date.now() + 48 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+  // Add a won/accepted item to the buyer's cart at a buyer-specific price.
+  async function cartAddAgreed(buyerOwner, listingId, price) {
+    await pool().query(
+      `INSERT INTO marketplace_cart_items (owner, listing_id, quantity, agreed_price) VALUES (?, ?, 1, ?)
+       ON DUPLICATE KEY UPDATE agreed_price = VALUES(agreed_price), quantity = 1`,
+      [buyerOwner, listingId, price]
+    )
+  }
+  const expireStaleOffers = () => pool().query(
+    `UPDATE marketplace_offers SET status = 'expired'
+     WHERE status IN ('pending','countered') AND expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP()`
+  ).catch(() => {})
+
+  // Buyer makes an offer on a fixed-price, offer-enabled listing.
+  router.post('/listings/:id/offers', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return // buyer
+    const amount = vNum(req.body?.amount)
+    if (amount == null || amount <= 0) return res.status(400).json({ error: 'An offer amount greater than 0 is required' })
+    try {
+      await ready()
+      const [[listing]] = await pool().query(`SELECT * FROM marketplace_listings WHERE id = ? LIMIT 1`, [req.params.id])
+      if (!listing || listing.status !== 'active') return res.status(404).json({ error: 'Listing not available' })
+      if (listing.listing_type === 'auction') return res.status(400).json({ error: 'Auctions take bids, not offers' })
+      if (!listing.accepts_offers) return res.status(400).json({ error: 'This listing does not accept offers' })
+      if (listing.owner.toLowerCase() === owner.toLowerCase()) return res.status(400).json({ error: 'You cannot make an offer on your own listing' })
+      const [[dup]] = await pool().query(
+        `SELECT id FROM marketplace_offers WHERE listing_id = ? AND LOWER(buyer_owner) = LOWER(?) AND status IN ('pending','countered') LIMIT 1`,
+        [req.params.id, owner]
+      )
+      if (dup) return res.status(409).json({ error: 'You already have an active offer on this listing' })
+      const [r] = await pool().query(
+        `INSERT INTO marketplace_offers (listing_id, buyer_owner, seller_owner, amount, status, expires_at)
+         VALUES (?, ?, ?, ?, 'pending', ?)`,
+        [req.params.id, owner, listing.owner, amount, offerExpiry()]
+      )
+      notify(listing.owner, 'offer_received', `New offer of ${amount} on "${listing.title}".`, Number(req.params.id))
+      res.json({ ok: true, id: r.insertId })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // List offers for the current user, as seller (incoming) or buyer (sent).
+  router.get('/offers', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    const role = req.query.role === 'seller' ? 'seller' : 'buyer'
+    try {
+      await ready()
+      await expireStaleOffers()
+      const col = role === 'seller' ? 'o.seller_owner' : 'o.buyer_owner'
+      const [rows] = await pool().query(
+        `SELECT o.*, l.title, l.price AS list_price, l.image_url
+         FROM marketplace_offers o JOIN marketplace_listings l ON l.id = o.listing_id
+         WHERE LOWER(${col}) = LOWER(?) ORDER BY o.updated_at DESC LIMIT 100`, [owner]
+      )
+      res.json({ offers: rows.map(o => ({
+        id: o.id, listingId: o.listing_id, title: o.title, listPrice: Number(o.list_price), imageUrl: o.image_url,
+        amount: Number(o.amount), counterAmount: o.counter_amount == null ? null : Number(o.counter_amount),
+        status: o.status, buyer: maskOwner(o.buyer_owner), isBuyer: o.buyer_owner.toLowerCase() === owner.toLowerCase(),
+        expiresAt: o.expires_at, updatedAt: o.updated_at,
+      })) })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  const loadOffer = async (id) => {
+    const [[o]] = await pool().query(`SELECT * FROM marketplace_offers WHERE id = ? LIMIT 1`, [id])
+    return o || null
+  }
+
+  // Seller accepts a pending offer, or buyer accepts a seller's counter.
+  router.post('/offers/:id/accept', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    try {
+      await ready()
+      await expireStaleOffers()
+      const offer = await loadOffer(req.params.id)
+      if (!offer) return res.status(404).json({ error: 'Offer not found' })
+      const isSeller = offer.seller_owner.toLowerCase() === owner.toLowerCase()
+      const isBuyer = offer.buyer_owner.toLowerCase() === owner.toLowerCase()
+      let agreedPrice
+      if (isSeller && offer.status === 'pending') agreedPrice = Number(offer.amount)
+      else if (isBuyer && offer.status === 'countered') agreedPrice = Number(offer.counter_amount)
+      else return res.status(400).json({ error: 'This offer can no longer be accepted' })
+      const [r] = await pool().query(
+        `UPDATE marketplace_offers SET status = 'accepted' WHERE id = ? AND status = ?`,
+        [offer.id, offer.status]
+      )
+      if (!r.affectedRows) return res.status(409).json({ error: 'This offer can no longer be accepted' })
+      await cartAddAgreed(offer.buyer_owner, offer.listing_id, agreedPrice)
+      const [[lst]] = await pool().query(`SELECT title FROM marketplace_listings WHERE id = ? LIMIT 1`, [offer.listing_id])
+      const t = lst?.title || 'a listing'
+      if (isSeller) notify(offer.buyer_owner, 'offer_accepted', `Your offer on "${t}" was accepted at ${agreedPrice}. It's in your cart.`, offer.listing_id)
+      else notify(offer.seller_owner, 'offer_accepted', `Your counter on "${t}" was accepted at ${agreedPrice}.`, offer.listing_id)
+      res.json({ ok: true, agreedPrice })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // Seller counters a pending offer.
+  router.post('/offers/:id/counter', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    const counterAmount = vNum(req.body?.counterAmount)
+    if (counterAmount == null || counterAmount <= 0) return res.status(400).json({ error: 'A counter amount greater than 0 is required' })
+    try {
+      await ready()
+      const offer = await loadOffer(req.params.id)
+      if (!offer) return res.status(404).json({ error: 'Offer not found' })
+      if (offer.seller_owner.toLowerCase() !== owner.toLowerCase()) return res.status(403).json({ error: 'Only the seller can counter' })
+      const [r] = await pool().query(
+        `UPDATE marketplace_offers SET status = 'countered', counter_amount = ?, expires_at = ? WHERE id = ? AND status = 'pending'`,
+        [counterAmount, offerExpiry(), offer.id]
+      )
+      if (!r.affectedRows) return res.status(409).json({ error: 'Only a pending offer can be countered' })
+      const [[lst]] = await pool().query(`SELECT title FROM marketplace_listings WHERE id = ? LIMIT 1`, [offer.listing_id])
+      notify(offer.buyer_owner, 'offer_countered', `The seller countered your offer on "${lst?.title || 'a listing'}" at ${counterAmount}.`, offer.listing_id)
+      res.json({ ok: true })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // Seller declines; buyer withdraws. Both target pending/countered offers.
+  router.post('/offers/:id/decline', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    try {
+      await ready()
+      const offer = await loadOffer(req.params.id)
+      if (!offer) return res.status(404).json({ error: 'Offer not found' })
+      const isSeller = offer.seller_owner.toLowerCase() === owner.toLowerCase()
+      const isBuyer = offer.buyer_owner.toLowerCase() === owner.toLowerCase()
+      if (!isSeller && !isBuyer) return res.status(403).json({ error: 'Not your offer' })
+      const newStatus = isSeller ? 'declined' : 'withdrawn'
+      const [r] = await pool().query(
+        `UPDATE marketplace_offers SET status = ? WHERE id = ? AND status IN ('pending','countered')`,
+        [newStatus, offer.id]
+      )
+      if (!r.affectedRows) return res.status(409).json({ error: 'This offer can no longer be changed' })
+      const [[lst]] = await pool().query(`SELECT title FROM marketplace_listings WHERE id = ? LIMIT 1`, [offer.listing_id])
+      const t = lst?.title || 'a listing'
+      if (isSeller) notify(offer.buyer_owner, 'offer_declined', `Your offer on "${t}" was declined.`, offer.listing_id)
+      else notify(offer.seller_owner, 'offer_withdrawn', `An offer on "${t}" was withdrawn.`, offer.listing_id)
+      res.json({ ok: true, status: newStatus })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
   // ── Browse & buy (task #2421) ─────────────────────────────────────────────
   router.get('/browse', async (req, res) => {
     const owner = needOwner(req, res); if (!owner) return
@@ -464,7 +663,7 @@ export function createMarketplaceRouter(pools) {
       await ready()
       const [rows] = await pool().query(
         `SELECT ci.id AS cart_item_id, ci.quantity, ci.listing_id,
-                l.owner AS seller_owner, l.title, l.price, l.image_url, l.\`condition\`,
+                l.owner AS seller_owner, l.title, COALESCE(ci.agreed_price, l.price) AS price, l.image_url, l.\`condition\`,
                 l.quantity AS available, s.seller_name
          FROM marketplace_cart_items ci
          JOIN marketplace_listings l ON l.id = ci.listing_id
@@ -624,6 +823,43 @@ export function createMarketplaceRouter(pools) {
         avgRating: r.avg_rating == null ? 0 : Math.round(Number(r.avg_rating) * 10) / 10,
         activeListings: Number(r.active_listings) || 0,
       })) })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // ── Notifications (project #124, task #2549) ──────────────────────────────
+  router.get('/notifications', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    try {
+      await ready()
+      const [rows] = await pool().query(
+        `SELECT id, type, message, listing_id, is_read, created_at FROM marketplace_notifications
+         WHERE LOWER(owner) = LOWER(?) ORDER BY created_at DESC LIMIT 50`, [owner]
+      )
+      const [[{ unread }]] = await pool().query(
+        `SELECT COUNT(*) AS unread FROM marketplace_notifications WHERE LOWER(owner) = LOWER(?) AND is_read = 0`, [owner]
+      )
+      res.json({ notifications: rows, unread: Number(unread) || 0 })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  router.post('/notifications/:id/read', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    try {
+      await ready()
+      await pool().query(
+        `UPDATE marketplace_notifications SET is_read = 1 WHERE id = ? AND LOWER(owner) = LOWER(?)`,
+        [req.params.id, owner]
+      )
+      res.json({ ok: true })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  router.post('/notifications/read-all', async (req, res) => {
+    const owner = needOwner(req, res); if (!owner) return
+    try {
+      await ready()
+      await pool().query(`UPDATE marketplace_notifications SET is_read = 1 WHERE LOWER(owner) = LOWER(?)`, [owner])
+      res.json({ ok: true })
     } catch (err) { res.status(500).json({ error: err.message }) }
   })
 
