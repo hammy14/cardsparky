@@ -22,7 +22,6 @@ import LoginPage from './pages/LoginPage';
 import PremiumPage from './pages/PremiumPage';
 import PortfolioPage from './pages/PortfolioPage';
 import ToolsPage from './pages/ToolsPage';
-import Phase8AdvancedPage from './pages/Phase8AdvancedPage';
 import { LearnHubShell } from './components/LearnHub';
 import CommunityForumPage from './pages/CommunityForumPage';
 import { LiveChatWidget } from './components/LiveChat';
@@ -156,7 +155,6 @@ function AppContent() {
       {activeTab === 'portfolio' && <div key="portfolio" className="page-transition"><PortfolioPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'community' && <div key="community" className="page-transition"><CommunityForumPage /></div>}
       {activeTab === 'tools'     && <div key="tools"     className="page-transition"><ToolsPage onNavigateToTab={setActiveTab} /></div>}
-      {activeTab === 'phase8'    && <div key="phase8"    className="page-transition"><Phase8AdvancedPage /></div>}
 
       <LiveChatWidget />
     </MainLayout>

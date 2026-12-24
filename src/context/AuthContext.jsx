@@ -25,7 +25,6 @@ export const ALL_TABS = [
   { key: 'portfolio', label: 'Portfolio',      icon: '💼', locked: [] },
   { key: 'community', label: 'Community',      icon: '🤝', locked: [] },
   { key: 'tools',    label: 'Tools',           icon: '🛠️', locked: [] },
-  { key: 'phase8',   label: 'Advanced',        icon: '🚀', locked: [] },
 ]
 
 // ── Subscription tiers ──────────────────────────────────────────────────────
@@ -51,7 +50,7 @@ export const TAB_MIN_TIER = {
   wishlist: 'explorer', tools: 'explorer', mycards: 'explorer', setexplorer: 'explorer',
   portfolio: 'collector',
   search: 'premier', cart: 'premier', checkout: 'premier', shipping: 'premier',
-  ebay: 'elite', data: 'elite', phase8: 'elite',
+  ebay: 'elite', data: 'elite',
 }
 
 // Per-tier usage limits (null = unlimited). Admin is always unlimited.
@@ -71,7 +70,7 @@ export function tierRank(plan) {
 // Research is the admin catalog-building/QA workbench (Set Editor, Numbers
 // Update, Card List Update, etc.) — customers get the read-only Set Explorer
 // tab instead, which shares the same underlying catalog data.
-export const ADMIN_ONLY_TABS = new Set(['phase8', 'research'])
+export const ADMIN_ONLY_TABS = new Set(['research'])
 
 // Tabs a user can see, driven by their plan. Admin sees everything; guests get
 // only the Explorer (free) tabs. Admin-only tabs never show for non-admins.
@@ -96,7 +95,7 @@ export const NAV_GROUPS = [
   { label: 'Discover', keys: ['setexplorer', 'search', 'data'] },
   { label: 'Sell',     keys: ['marketplace', 'cart', 'checkout', 'shipping', 'ebay'] },
   { label: 'Account',  keys: ['premium', 'community', 'tools'] },
-  { label: 'Admin',    keys: ['research', 'phase8'] },
+  { label: 'Admin',    keys: ['research'] },
 ]
 
 // Returns nav groups with per-tab access info. Above-tier tabs are returned
@@ -121,8 +120,8 @@ export function getNavGroups(user) {
 
 const DEFAULT_ROLE_TABS = {
   guest: ['home', 'learn'],
-  user:  ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools', 'phase8'],
-  admin: ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools', 'phase8'],
+  user:  ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools'],
+  admin: ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools'],
 }
 
 function loadRoleTabs() {

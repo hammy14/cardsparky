@@ -6,7 +6,9 @@ import { PageHeader, Breadcrumb } from '../../components/MainLayout'
 
 export default function ResearchPage() {
   const [selectedSport, setSelectedSport] = useState(null)
-  const { recentlyViewed, favorites, addRecent, toggleFavorite } = useUserPrefs()
+  // addRecent still fires on select so server-side recent-views tracking is
+  // preserved, even though this page no longer renders a Recently Viewed block.
+  const { addRecent } = useUserPrefs()
 
   function handleSelectSport(key) {
     addRecent(key)
@@ -30,29 +32,11 @@ export default function ResearchPage() {
     <div>
       <PageHeader title="Research" subtitle="Browse and update card set data by sport" />
 
-      {favorites.length > 0 && (
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem' }}>⭐ Favorites</h3>
-          <div className="home-grid">
-            {favorites.map(key => <SportCard key={key} sportKey={key} onSelect={handleSelectSport} onToggleFav={toggleFavorite} isFav={true} />)}
-          </div>
-        </div>
-      )}
-
-      {recentlyViewed.length > 0 && (
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem' }}>🕐 Recently Viewed</h3>
-          <div className="home-grid">
-            {recentlyViewed.map(key => <SportCard key={key} sportKey={key} onSelect={handleSelectSport} onToggleFav={toggleFavorite} isFav={favorites.includes(key)} />)}
-          </div>
-        </div>
-      )}
-
       {Object.entries(categories).map(([category, keys]) => (
-        <div key={category} style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem' }}>{category}</h3>
-          <div className="home-grid">
-            {keys.map(key => <SportCard key={key} sportKey={key} onSelect={handleSelectSport} onToggleFav={toggleFavorite} isFav={favorites.includes(key)} />)}
+        <div key={category} style={{ marginBottom: '1.25rem' }}>
+          <h3 style={{ marginBottom: '0.5rem' }}>{category}</h3>
+          <div className="research-sport-grid">
+            {keys.map(key => <SportCard key={key} sportKey={key} onSelect={handleSelectSport} />)}
           </div>
         </div>
       ))}
@@ -60,27 +44,18 @@ export default function ResearchPage() {
   )
 }
 
-function SportCard({ sportKey, onSelect, onToggleFav, isFav }) {
+function SportCard({ sportKey, onSelect }) {
   const sport = sports[sportKey]
   return (
-    <div className="home-card" style={{ position: 'relative' }}>
-      <button
-        style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', opacity: isFav ? 1 : 0.3 }}
-        onClick={e => { e.stopPropagation(); onToggleFav(sportKey) }}
-        title={isFav ? 'Remove favorite' : 'Add to favorites'}
-      >
-        ⭐
-      </button>
-      <button
-        style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0, width: '100%' }}
-        onClick={() => onSelect(sportKey)}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <span style={{ fontSize: '1.8rem' }}>{sport.icon}</span>
-          <span style={{ fontWeight: 600 }}>{sport.label}</span>
-        </div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{sport.db}</div>
-      </button>
-    </div>
+    <button
+      className="research-sport-card"
+      onClick={() => onSelect(sportKey)}
+    >
+      <span style={{ fontSize: '1.1rem', lineHeight: 1 }}>{sport.icon}</span>
+      <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{sport.label}</span>
+        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{sport.db}</span>
+      </span>
+    </button>
   )
 }

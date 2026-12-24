@@ -796,6 +796,17 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .quick-action-btn:hover { border-color: var(--brand); background: rgba(27,42,107,0.2); }
 
 .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+
+/* Admin Research sport picker — compact grid, scoped so it doesn't affect .home-grid */
+.research-sport-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.6rem; }
+.research-sport-card {
+  display: flex; align-items: center; gap: 0.5rem; text-align: left; width: 100%;
+  padding: 0.55rem 0.7rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer; color: var(--text);
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+}
+.research-sport-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); border-color: var(--brand); }
+
 .home-card {
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow-sm);
   overflow: hidden; border: 1px solid var(--border);
