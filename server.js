@@ -258,16 +258,25 @@ app.use('/api', (req, res, next) => {
 // My Cards: must be signed in, and the owner is taken from the token — never
 // from the client — so a user can only ever read/modify their own cards. An
 // admin may optionally target another owner via the usual query/body param.
-app.use('/api/mycards', requireAuth, (req, res, next) => {
-  if (req.auth.role === 'admin') {
-    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object' && req.body.owner == null) req.body.owner = req.auth.owner
-  } else {
-    if (req.query) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object') req.body.owner = req.auth.owner
+// Express 5 makes req.query a read-only getter, so assigning req.query.owner is
+// silently dropped — which broke every owner-scoped GET (owner came back empty
+// -> "owner required"). Shadow the whole query object on the request instance
+// (and set the mutable body) so handlers see the token-forced owner. Admins may
+// still target another owner by passing an explicit owner; others are forced.
+function forceOwnerFromToken(req) {
+  const isAdmin = req.auth?.role === 'admin'
+  const tokenOwner = req.auth?.owner || ''
+  const q = { ...req.query }
+  if (isAdmin) { if (q.owner == null || q.owner === '') q.owner = tokenOwner }
+  else { q.owner = tokenOwner }
+  Object.defineProperty(req, 'query', { value: q, writable: true, configurable: true, enumerable: true })
+  if (req.body && typeof req.body === 'object') {
+    if (isAdmin) { if (req.body.owner == null) req.body.owner = tokenOwner }
+    else { req.body.owner = tokenOwner }
   }
-  next()
-})
+}
+
+app.use('/api/mycards', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
 
 // ── Test ──────────────────────────────────────────────────────────────────────
 app.get('/api/:db/test', async (req, res) => {
@@ -4933,32 +4942,14 @@ app.use('/api/mobile', mobileRoutes)
 // client — so a user can only ever read/modify their own wishlist. An admin may
 // optionally target another owner via the usual query/body param. (Same guard
 // shape as /api/mycards.)
-app.use('/api/wishlist', requireAuth, (req, res, next) => {
-  if (req.auth.role === 'admin') {
-    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object' && req.body.owner == null) req.body.owner = req.auth.owner
-  } else {
-    if (req.query) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object') req.body.owner = req.auth.owner
-  }
-  next()
-})
+app.use('/api/wishlist', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
 app.use('/api/wishlist', createWishlistRouter(pools))
 
 // ── Marketplace (native C2C foundation — project #112) ────────────────────────
 // Same owner-from-token guard as wishlist: the acting user's `owner` is forced
 // from the auth token, never trusted from the client. Seller profiles, listings,
 // browse, cart, and reputation. No payments/shipping (those are gated #110).
-app.use('/api/marketplace', requireAuth, (req, res, next) => {
-  if (req.auth.role === 'admin') {
-    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object' && req.body.owner == null) req.body.owner = req.auth.owner
-  } else {
-    if (req.query) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object') req.body.owner = req.auth.owner
-  }
-  next()
-})
+app.use('/api/marketplace', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
 app.use('/api/marketplace', createMarketplaceRouter(pools))
 
 // ── Learn Hub progress (server-backed, per-user) ──────────────────────────────
@@ -4984,16 +4975,7 @@ async function ensureLearnTables() {
   learnTablesReady = true
 }
 
-app.use('/api/learn', requireAuth, (req, res, next) => {
-  if (req.auth.role === 'admin') {
-    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object' && req.body.owner == null) req.body.owner = req.auth.owner
-  } else {
-    if (req.query) req.query.owner = req.auth.owner
-    if (req.body && typeof req.body === 'object') req.body.owner = req.auth.owner
-  }
-  next()
-})
+app.use('/api/learn', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
 
 app.get('/api/learn/progress', async (req, res) => {
   const owner = req.query.owner
@@ -5081,14 +5063,7 @@ app.post('/api/learn/streak/touch', async (req, res) => {
 // Real, owner-scoped portfolio + P&L computed from CardValue (owner from the
 // token, never the client). Replaces the old unmounted routes/services that
 // used a fictional portfolio_cards schema. Same IDOR-safe shape as /api/mycards.
-const forceOwner = (req, res, next) => {
-  if (req.auth.role === 'admin') {
-    if (req.query && (req.query.owner == null || req.query.owner === '')) req.query.owner = req.auth.owner
-  } else if (req.query) {
-    req.query.owner = req.auth.owner
-  }
-  next()
-}
+const forceOwner = (req, res, next) => { forceOwnerFromToken(req); next() }
 // Portfolio & P&L are the Collector-tier features (see TAB_MIN_TIER). Enforce
 // the tier server-side (task #2479) — the frontend already hides these tabs
 // below Collector, so this only closes the direct-API hole. Admins pass.
