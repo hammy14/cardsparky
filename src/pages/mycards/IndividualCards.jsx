@@ -81,6 +81,27 @@ function exportIndividualCSV(rows) {
   downloadCSV('individual_cards.csv', headers, data)
 }
 
+// Full-collection export (moved from Tools > Data Export, #2598). Fetches with
+// the auth token (the global fetch interceptor attaches the Bearer) and triggers
+// a client download — a plain <a href> would 401 since auth is token, not cookie.
+async function exportFullCollection(format) {
+  try {
+    const r = await fetch(`${API.BASE}/api/tools/export?format=${format}`)
+    if (!r.ok) throw new Error(`Export failed (${r.status})`)
+    const blob = await r.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `my_collection.${format}`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    window.alert(e.message || 'Export failed')
+  }
+}
+
 function EditableCell({ rowId, column, initialValue, type = 'string', options, owner, onSaved, truncate = false, readOnly = false, title, rowIndex, colKey }) {
   const [editing, setEditing] = useState(false)
   const [val, setVal] = useState(initialValue ?? '')
@@ -1036,7 +1057,9 @@ function IndividualCardsInner({ selectedSport = '' }) {
               {focusMode ? '🔎 Focus: On' : '🔎 Focus'}
             </button>
             <button className="btn-cancel" onClick={fetchData} disabled={loading} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Refresh the list & KPIs">🔄 Refresh</button>
-            <button className="btn-cancel" onClick={() => exportIndividualCSV(rows)} disabled={!rows.length} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export the current view to CSV">⬇ Export CSV</button>
+            <button className="btn-cancel" onClick={() => exportIndividualCSV(rows)} disabled={!rows.length} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export the current view to CSV">⬇ Export View (CSV)</button>
+            <button className="btn-cancel" onClick={() => exportFullCollection('csv')} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export your entire collection to CSV">⬇ Export All (CSV)</button>
+            <button className="btn-cancel" onClick={() => exportFullCollection('json')} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export your entire collection to JSON">⬇ Export All (JSON)</button>
             <button className="btn-cancel" onClick={() => setImportOpen(true)} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Bulk import/update cards from a CSV">⬆ Import CSV</button>
             <button className="btn-cancel" onClick={() => setMappingOpen(true)} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Work through unmapped cards and link each to a price source">🔗 Map Unmapped</button>
             <div style={{ position: 'relative' }} ref={colMenuRef}>

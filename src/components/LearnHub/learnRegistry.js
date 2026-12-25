@@ -46,6 +46,11 @@ import PhotoGuidePage from '../../pages/PhotoGuidePage'
 // Reference
 import NewsletterPage from '../../pages/NewsletterPage'
 import HobbyNewsGuide from './HobbyNewsGuide'
+// Moved into Learn Hub (project #132): cert verification + counterfeit under
+// Grading; Release Calendar as its own category/sub-tab.
+import ToolsCertVerify from '../../pages/tools/ToolsCertVerify'
+import CounterfeitGuide from './CounterfeitGuide'
+import ReleaseCalendarPage from '../../pages/ReleaseCalendarPage'
 
 export const LEVELS = ['Beginner', 'Intermediate', 'Expert', 'All']
 
@@ -56,6 +61,7 @@ export const CATEGORIES = [
   { key: 'selling',    label: 'Selling & Flipping',  icon: '💰', description: 'Sell and flip to make money.' },
   { key: 'care',       label: 'Care & Storage',      icon: '🛡️', description: 'Protect and preserve your cards.' },
   { key: 'reference',  label: 'Reference',           icon: '📖', description: 'Glossaries and quick lookups.' },
+  { key: 'releases',   label: 'Releases',            icon: '📅', description: 'Upcoming set & product release calendar.' },
   { key: 'academy',    label: 'Academy',             icon: '🎓', description: 'Guided lessons and quizzes.' },
 ]
 
@@ -81,6 +87,9 @@ export const SECTIONS = [
     summary: 'The complete grading experience: condition scale, companies, imperfections, and population/value — all in one place.',
     Component: GradingHub,
   },
+  { key: 'cert-verification', title: 'Certificate Verification', category: 'grading', level: 'All', readTime: null, tags: ['grading', 'authentication', 'cert', 'psa', 'bgs', 'sgc', 'cgc'], summary: 'Verify a PSA / BGS / SGC / CGC certificate number against the grader.', Component: ToolsCertVerify },
+  { key: 'counterfeit-detection', title: 'Counterfeit Detection', category: 'grading', level: 'All', readTime: 8, tags: ['grading', 'authentication', 'fakes', 'counterfeit'], summary: 'Spot likely fakes: visual inspection, documentation checks, and buyer protection.', Component: CounterfeitGuide },
+  { key: 'release-calendar', title: 'Release Calendar', category: 'releases', level: 'All', readTime: null, tags: ['releases', 'calendar', 'products'], summary: 'Upcoming set and product release dates.', Component: ReleaseCalendarPage },
   {
     key: 'knowledge-base',
     title: 'Knowledge Base',

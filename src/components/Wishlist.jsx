@@ -15,11 +15,16 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { API } from '../config/api';
 import { track } from '../utils/track';
+import { SPORTS_CARDPRO } from '../constants/cardFields';
+import { SPORTS_LIST } from '../config/sports';
 import '../styles/wishlist.css';
 
 const money = v => Number(v ?? 0);
 const fmt = v => `$${money(v).toFixed(2)}`;
-const EMPTY_ADD = { name: '', card: '', year: '', sport: '', targetPrice: '', pricecharting_id: null, currentPrice: null, linkedName: '' };
+// Mirror My Cards: sports in SPORTS_CARDPRO price via SportsCardPro; everything
+// else (TCG, non-sports) via PriceCharting. No manual toggle — routed by sport.
+const catalogFor = sport => (sport && SPORTS_CARDPRO.includes(sport)) ? 'sportscardspro' : 'pricecharting';
+const EMPTY_ADD = { name: '', card: '', year: '', sport: '', targetPrice: '', pricecharting_id: null, sportscardspro_id: null, currentPrice: null, linkedName: '' };
 
 export default function Wishlist() {
   const [items, setItems] = useState([]);
@@ -33,6 +38,7 @@ export default function Wishlist() {
   const [showAdd, setShowAdd] = useState(false);
   const [mode, setMode] = useState('search'); // 'search' | 'manual'
   const [query, setQuery] = useState('');
+  const [searchSport, setSearchSport] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [form, setForm] = useState(EMPTY_ADD);
@@ -84,7 +90,7 @@ export default function Wishlist() {
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`${API.BASE}/api/pricecharting/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`${API.BASE}/api/${catalogFor(searchSport)}/search?q=${encodeURIComponent(q)}`);
         const data = await res.json().catch(() => []);
         if (seq === searchSeq.current) setResults(Array.isArray(data) ? data.slice(0, 15) : []);
       } catch {
@@ -94,7 +100,7 @@ export default function Wishlist() {
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [query, mode, showAdd]);
+  }, [query, mode, showAdd, searchSport]);
 
   // Debounced catalog search for the optional manual-entry link.
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function Wishlist() {
     setLinkSearching(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`${API.BASE}/api/pricecharting/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`${API.BASE}/api/${catalogFor(form.sport)}/search?q=${encodeURIComponent(q)}`);
         const data = await res.json().catch(() => []);
         if (seq === linkSeq.current) setLinkResults(Array.isArray(data) ? data.slice(0, 10) : []);
       } catch {
@@ -115,27 +121,31 @@ export default function Wishlist() {
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [linkQuery, mode, showAdd]);
+  }, [linkQuery, mode, showAdd, form.sport]);
 
   const prepend = (row) => setItems(prev => [row, ...prev]);
 
   // Attach a catalog product to the manual entry so it gets price refreshes/alerts.
   const linkCatalogProduct = (p) => {
-    setForm(f => ({
-      ...f,
-      pricecharting_id: p.id != null ? String(p.id) : null,
-      currentPrice: p['loose-price'] != null ? Number(p['loose-price']) / 100 : null,
-      linkedName: `${p['product-name'] || 'Card'}${p['console-name'] ? ` — ${p['console-name']}` : ''}`,
-      // prefill blank fields from the matched product for convenience
-      name: f.name.trim() || (p['product-name'] || ''),
-      card: f.card.trim() || (p['console-name'] || ''),
-    }));
+    setForm(f => {
+      const isScp = catalogFor(f.sport) === 'sportscardspro';
+      const id = p.id != null ? String(p.id) : null;
+      return {
+        ...f,
+        pricecharting_id: isScp ? null : id,
+        sportscardspro_id: isScp ? id : null,
+        currentPrice: p['loose-price'] != null ? Number(p['loose-price']) / 100 : null,
+        linkedName: `${p['product-name'] || 'Card'}${p['console-name'] ? ` — ${p['console-name']}` : ''}`,
+        name: f.name.trim() || (p['product-name'] || ''),
+        card: f.card.trim() || (p['console-name'] || ''),
+      };
+    });
     setLinkQuery('');
     setLinkResults([]);
   };
 
   const unlinkCatalogProduct = () => {
-    setForm(f => ({ ...f, pricecharting_id: null, currentPrice: null, linkedName: '' }));
+    setForm(f => ({ ...f, pricecharting_id: null, sportscardspro_id: null, currentPrice: null, linkedName: '' }));
   };
 
   const addFromSearch = async (p) => {
@@ -148,7 +158,9 @@ export default function Wishlist() {
         body: JSON.stringify({
           name: p['product-name'] || 'Card',
           card: p['console-name'] || null,
-          pricecharting_id: p.id != null ? String(p.id) : null,
+          sport: searchSport || null,
+          // Store the id in the column matching the catalog the sport routed to.
+          [catalogFor(searchSport) === 'sportscardspro' ? 'sportscardspro_id' : 'pricecharting_id']: p.id != null ? String(p.id) : null,
           currentPrice: p['loose-price'] != null ? Number(p['loose-price']) / 100 : null,
         }),
       });
@@ -178,7 +190,9 @@ export default function Wishlist() {
           sport: form.sport.trim() || null,
           targetPrice: form.targetPrice === '' ? null : Number(form.targetPrice),
           // Optional catalog link: when present the entry qualifies for price alerts.
+          // Stored in whichever column the sport routed to (SportsCardPro vs PriceCharting).
           pricecharting_id: form.pricecharting_id || null,
+          sportscardspro_id: form.sportscardspro_id || null,
           currentPrice: form.currentPrice != null ? Number(form.currentPrice) : null,
         }),
       });
@@ -319,11 +333,20 @@ export default function Wishlist() {
 
           {mode === 'search' ? (
             <div>
-              <input
-                type="text" autoFocus value={query}
-                placeholder="Search a card (e.g. 2023 Victor Wembanyama Prizm)"
-                onChange={e => setQuery(e.target.value)}
-              />
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <select value={searchSport} onChange={e => setSearchSport(e.target.value)} aria-label="Sport (chooses the pricing catalog)" style={{ flex: '0 0 auto' }}>
+                  <option value="">Sport (auto-catalog)…</option>
+                  {SPORTS_LIST.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <input
+                  type="text" autoFocus value={query} style={{ flex: '1 1 220px' }}
+                  placeholder="Search a card (e.g. 2023 Victor Wembanyama Prizm)"
+                  onChange={e => setQuery(e.target.value)}
+                />
+              </div>
+              <p className="wishlist-hint">
+                {searchSport ? `Searching ${catalogFor(searchSport) === 'sportscardspro' ? 'SportsCardPro (sports)' : 'PriceCharting (TCG/other)'} for ${searchSport}.` : 'Pick a sport to price via SportsCardPro; leave blank to search PriceCharting (TCG / non-sports).'}
+              </p>
               {searching && <p className="wishlist-hint">Searching…</p>}
               {!searching && query.trim().length >= 3 && results.length === 0 && (
                 <p className="wishlist-hint">No matches. Try a different search, or enter it manually.</p>

@@ -132,7 +132,12 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
             <h2>Portfolio Dashboard</h2>
             {loading ? <p>Loading…</p>
               : error ? <p style={{ color: 'var(--red)' }}>{error}</p>
-              : portfolioData && portfolioData.totalCards > 0 ? (
+              : !portfolioData ? (
+                <p style={{ color: 'var(--red)' }}>
+                  We couldn't load your portfolio. Make sure you're signed in on <strong>cardsparky.com</strong> (not <code>www.</code>), then refresh. If it persists, sign out and back in.
+                </p>
+              )
+              : portfolioData.totalCards > 0 ? (
               <div className="dashboard-grid">
                 <div className="stat-card"><label>Total Cards</label><p className="stat-value">{fnum(portfolioData.totalCards)}</p></div>
                 <div className="stat-card"><label>Portfolio Value</label><p className="stat-value">{fcur(portfolioData.totalValue)}</p></div>
