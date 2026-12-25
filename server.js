@@ -9,6 +9,7 @@ import ebayTasks888_895Routes from './routes/ebayTasks888_895.js'
 import mobileRoutes, { setMobileWishlistPool } from './routes/mobile.js'
 import { createWishlistRouter } from './routes/wishlist.js'
 import { createMarketplaceRouter } from './routes/marketplace.js'
+import { createCommunityForumRouter } from './routes/community-forum.js'
 
 // sport label (lowercased) -> { db, table } for the per-sport set catalogs,
 // used to compute real set-completion % from the research databases.
@@ -4951,6 +4952,12 @@ app.use('/api/wishlist', createWishlistRouter(pools))
 // browse, cart, and reputation. No payments/shipping (those are gated #110).
 app.use('/api/marketplace', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
 app.use('/api/marketplace', createMarketplaceRouter(pools))
+
+// ── Community Forum (native — project #117) ───────────────────────────────────
+// Owner forced from the token (same guard as wishlist/marketplace). Replaces the
+// dormant CommonJS community-forum.js/service the audit flagged. Signed-in only.
+app.use('/api/community-forum', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
+app.use('/api/community-forum', createCommunityForumRouter(pools))
 
 // ── Learn Hub progress (server-backed, per-user) ──────────────────────────────
 // Per-account learning completion + daily streak, scoped by owner from the token
