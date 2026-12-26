@@ -45,10 +45,33 @@ export function tcgplayerLink(query, game) {
   return impact ? `${impact}${impact.includes('?') ? '&' : '?'}u=${encodeURIComponent(dest)}` : dest
 }
 
-export function ebayLink(query) {
+// EPN rover tracking params for a campid (+ optional customid for segmentation).
+function ebayParams(campid, customid) {
+  const base = `mkcid=1&mkrid=711-53200-19255-0&siteid=0&campid=${encodeURIComponent(campid)}&toolid=10001&mkevt=1`
+  return customid ? `${base}&customid=${encodeURIComponent(customid)}` : base
+}
+
+// Resolve the configured eBay value to a bare campid. Tolerates a full eBay/EPN
+// URL pasted into the setting (extracts the campid) as well as a plain numeric id.
+function resolveCampid() {
+  const raw = (config.ebay || '').trim()
+  if (!raw) return ''
+  if (/^\d+$/.test(raw)) return raw
+  try { return new URL(raw).searchParams.get('campid') || '' } catch { return raw }
+}
+
+export function ebayLink(query, customId) {
   const base = `https://www.ebay.com/sch/i.html?_nkw=${q(query)}`
-  const campid = config.ebay
-  return campid ? `${base}&mkcid=1&mkrid=711-53200-19255-0&campid=${campid}&toolid=10001&mkevt=1` : base
+  const campid = resolveCampid()
+  return campid ? `${base}&${ebayParams(campid, customId)}` : base
+}
+
+// Append EPN affiliate tracking to an existing eBay URL (e.g. an item page from
+// the Browse API). Returns the URL unchanged if no campid is configured.
+export function ebayAffiliateUrl(url, customId) {
+  const campid = resolveCampid()
+  if (!url || !campid) return url
+  return `${url}${url.includes('?') ? '&' : '?'}${ebayParams(campid, customId)}`
 }
 
 export function amazonLink(query) {

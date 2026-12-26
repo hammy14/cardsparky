@@ -4,6 +4,7 @@
  */
 import { useState, useEffect } from 'react';
 import { API } from '../../config/api';
+import { ebayAffiliateUrl } from '../../config/affiliate';
 
 const fcur = n => '$' + Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -51,7 +52,7 @@ export default function ToolsDealFinder({ onNavigateToTab }) {
               <p className="deal-price">{fcur(d.listingPrice)}</p>
               <p className="deal-market">Market: {fcur(d.marketPrice)}</p>
               <p className="deal-savings">💰 {d.discountPct}% below market</p>
-              <a className="btn-secondary" href={d.url} target="_blank" rel="noopener noreferrer">View on eBay →</a>
+              <a className="btn-secondary" href={ebayAffiliateUrl(d.url, 'DealFinder')} target="_blank" rel="noopener noreferrer sponsored">View on eBay →</a>
             </div>
           ))}
         </div>

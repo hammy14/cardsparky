@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { API } from '../config/api'
+import { ebayAffiliateUrl } from '../config/affiliate'
 
 /**
  * Card market panel with two tabs:
@@ -249,7 +250,7 @@ export default function EbaySearchResults({ card, owner, sport, onApplied, onSta
                     <span>👤 {listing.seller}</span>
                     {listing.sellerRating != null && <span>⭐ {listing.sellerRating}%</span>}
                     {listing.itemWebUrl && (
-                      <a href={listing.itemWebUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ color: 'var(--blue)', fontWeight: 600, textDecoration: 'none' }}>View on eBay →</a>
+                      <a href={ebayAffiliateUrl(listing.itemWebUrl, 'ActiveListings')} target="_blank" rel="noopener noreferrer sponsored" onClick={e => e.stopPropagation()} style={{ color: 'var(--blue)', fontWeight: 600, textDecoration: 'none' }}>View on eBay →</a>
                     )}
                   </div>
                 </div>
