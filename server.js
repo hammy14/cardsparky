@@ -5284,7 +5284,7 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
       P.query(
         `SELECT COUNT(*) AS totalCards,
                 COALESCE(SUM(UngradedPrice), 0) AS totalValue,
-                COALESCE(MAX(UngradedPrice), 0) AS maxValue,
+                COALESCE(MAX(UngradedPrice), 0) AS \`maxValue\`,
                 SUM(CASE WHEN GradingCompany IS NOT NULL AND GradingCompany <> '' THEN 1 ELSE 0 END) AS gradedCards
            FROM CardValue WHERE LOWER(Owner) = LOWER(?)`, [owner]),
       // By sport
