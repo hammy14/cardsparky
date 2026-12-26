@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learn Hub Content Comparison — CardSparky vs CardVaultIndex</title>
+<style>
+  :root { --cs:#1b2a6b; --cvi:#7b2ff7; --ok:#1e8e4e; --no:#c0392b; --na:#888; --bg:#f6f7fb; --bd:#e2e5ee; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; background: var(--bg); color: #1a1a2e; line-height: 1.5; }
+  header { background: linear-gradient(100deg, var(--cs), var(--cvi)); color: #fff; padding: 2rem 1.5rem; }
+  header h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+  header p { margin: 0; opacity: .9; font-size: .95rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+  .card { background: #fff; border: 1px solid var(--bd); border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+  h2 { font-size: 1.2rem; margin: 0 0 .75rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--bd); vertical-align: top; }
+  th { background: #f0f2f8; position: sticky; top: 0; }
+  .yes { color: var(--ok); font-weight: 700; }
+  .no { color: var(--no); font-weight: 700; }
+  .na { color: var(--na); }
+  .pill { display: inline-block; font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .pill-cs { background: rgba(27,42,107,.12); color: var(--cs); }
+  .pill-cvi { background: rgba(123,47,247,.12); color: var(--cvi); }
+  .legend { font-size: .82rem; color: #555; margin-top: .5rem; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  ul { margin: .25rem 0 .5rem 1.1rem; padding: 0; }
+  li { margin: .15rem 0; }
+  .muted { color: #666; font-size: .85rem; }
+  code { background: #eef; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+  @media (max-width: 720px){ .two{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Learn Hub Content Comparison</h1>
+  <p><span class="pill pill-cs">CardSparky</span> (sports cards) &nbsp;vs&nbsp; <span class="pill pill-cvi">CardVaultIndex</span> (multi-TCG: Pokémon, MTG, Lorcana, Star&nbsp;Wars, Yu-Gi-Oh) — generated 2026-12-24</p>
+</header>
+<main>
+
+  <div class="card">
+    <h2>Summary</h2>
+    <p><strong>CardSparky</strong> has a far broader <em>educational</em> Learn Hub (~35 registry sections across Start Here / Grading / Buying / Selling / Care / Reference / Releases / Academy) with progress tracking, quizzes, search and SEO. <strong>CardVaultIndex</strong> has fewer education guides (~20 pages) but adds <em>TCG gameplay tools</em> (deck builders, trade/deck-value calculators) that don't apply to sports cards.</p>
+    <p>Both sites write <strong>deep articles</strong> (overlapping guides are 250–550 lines each), so the gap is <strong>topic coverage</strong>, not article thinness. To make them "similar," the main job is: <strong>bring CardSparky's education topics into CardVaultIndex</strong>, and borrow a couple of CardVaultIndex ideas back into CardSparky.</p>
+    <p class="muted">Method: inventoried CardSparky's <code>learnRegistry.js</code> sections and CardVaultIndex's Learn Hub pages/routes, plus line-count depth checks on overlapping guides. Not a word-for-word prose audit of every article.</p>
+  </div>
+
+  <div class="card">
+    <h2>Topic coverage matrix</h2>
+    <table>
+      <thead><tr><th>Educational topic</th><th>CardSparky</th><th>CardVaultIndex</th><th>Action to match</th></tr></thead>
+      <tbody>
+        <tr><td>Beginner intro / start</td><td class="yes">✓ Card Collecting 101, Track Your Cards</td><td class="yes">✓ Beginner Start</td><td>Aligned</td></tr>
+        <tr><td>Beginner roadmap</td><td class="yes">✓ Beginner Roadmap</td><td class="yes">✓ Beginner Roadmap</td><td>Aligned</td></tr>
+        <tr><td>Card identification</td><td class="no">△ only inside 101</td><td class="yes">✓ Card ID Guide</td><td><b>CardSparky:</b> add a dedicated Card ID guide</td></tr>
+        <tr><td>Condition / grading standards</td><td class="yes">✓ Grading Hub</td><td class="yes">✓ Condition Standards, Grading Guide</td><td>Aligned</td></tr>
+        <tr><td>Raw → graded decision</td><td class="yes">✓ Raw-to-Graded Strategy</td><td class="yes">✓ Raw to Grade, Grading Decision</td><td>Aligned</td></tr>
+        <tr><td>Grading ROI / cost math</td><td class="yes">✓ ROI Calculator</td><td class="yes">✓ Grading ROI</td><td>Aligned</td></tr>
+        <tr><td>Pricing a card</td><td class="yes">✓ How to Price a Card</td><td class="yes">✓ Pricing Hub</td><td>Aligned</td></tr>
+        <tr><td>Marketplace / where to buy</td><td class="yes">✓ Marketplace Guide</td><td class="yes">✓ Marketplace Guide</td><td>Aligned</td></tr>
+        <tr><td>Flipping strategies</td><td class="yes">✓ Flipping Hub</td><td class="yes">✓ Flip Calculator, Flip Types</td><td>Aligned</td></tr>
+        <tr><td>Finding undervalued deals</td><td class="yes">✓ Deal Finder (tool) + flipping</td><td class="yes">✓ Undervalued Deals guide</td><td>CardSparky: consider a <i>guide</i> to match CVI's</td></tr>
+        <tr><td>Real examples / case studies</td><td class="yes">✓ Profit Case Studies</td><td class="yes">✓ Real Examples</td><td>Aligned</td></tr>
+        <tr><td>Market timing / trends</td><td class="yes">✓ Timing the Market</td><td class="yes">✓ Market Trends</td><td>Aligned</td></tr>
+        <tr><td>Research tools / resources</td><td class="yes">✓ Research Tools &amp; Sites</td><td class="yes">✓ Resource Library</td><td>Aligned</td></tr>
+        <tr><td>Sealed / singles value, box EV</td><td class="yes">✓ Singles vs Wax</td><td class="yes">✓ Sealed EV, What's in the Box</td><td>CardSparky: consider a box-EV calculator</td></tr>
+        <tr><td>Product / sets guide</td><td class="yes">✓ Product Guide by Sport</td><td class="yes">✓ Sets &amp; Characters</td><td>Aligned (domain-specific)</td></tr>
+        <tr><td>Choosing a niche</td><td class="yes">✓ Choosing Your Niche</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Mistakes &amp; risks</td><td class="yes">✓ Mistakes &amp; Risks</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Scam prevention</td><td class="yes">✓ Scam Prevention</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Card shows / in-person</td><td class="yes">✓ Card Show Guide, Negotiation</td><td class="no">✗</td><td><b>CVI:</b> add (if relevant to TCG shows)</td></tr>
+        <tr><td>Where to sell / sell on eBay</td><td class="yes">✓ Where to Sell, Sell on eBay</td><td class="no">△ partial in Marketplace</td><td><b>CVI:</b> add dedicated selling guides</td></tr>
+        <tr><td>Monetization / scaling to business</td><td class="yes">✓ Monetization Track</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Investment goals</td><td class="yes">✓ Investment Goals</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Taxes &amp; recordkeeping</td><td class="yes">✓ Taxes &amp; Recordkeeping</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Photographing cards</td><td class="yes">✓ Photographing Cards</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Care &amp; storage</td><td class="yes">✓ Care &amp; Storage</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Glossary of terms</td><td class="yes">✓ Card Glossary</td><td class="no">△ some in Resource Library</td><td><b>CVI:</b> add a dedicated glossary</td></tr>
+        <tr><td>Certificate verification</td><td class="yes">✓ Cert Verification</td><td class="no">✗</td><td><b>CVI:</b> add (PSA/CGC cert lookup)</td></tr>
+        <tr><td>Counterfeit detection</td><td class="yes">✓ Counterfeit Detection</td><td class="no">✗</td><td><b>CVI:</b> add (big for TCG fakes)</td></tr>
+        <tr><td>Hobby / set news</td><td class="yes">✓ Hobby News</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Release calendar</td><td class="yes">✓ Release Calendar</td><td class="no">△ has Sets, no calendar</td><td><b>CVI:</b> add an upcoming-releases calendar</td></tr>
+        <tr><td>Progress tracking / achievements</td><td class="yes">✓ Academy, Achievements, Matrix</td><td class="no">✗</td><td><b>CVI:</b> add progress model</td></tr>
+        <tr><td>Knowledge base / quizzes</td><td class="yes">✓ Knowledge Base, Knowledge Checks</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Newsletter capture</td><td class="yes">✓ Newsletter</td><td class="no">✗</td><td><b>CVI:</b> add</td></tr>
+        <tr><td>Deck building</td><td class="na">— N/A (sports)</td><td class="yes">✓ Deck Builders (5 games)</td><td>Domain-specific; no match needed</td></tr>
+        <tr><td>Trade / deck-value calculators</td><td class="na">— N/A (sports)</td><td class="yes">✓ Trade Calc, Deck Value</td><td>Domain-specific; no match needed</td></tr>
+      </tbody>
+    </table>
+    <p class="legend"><span class="yes">✓</span> present &nbsp; <span style="color:#b8860b;font-weight:700">△</span> partial / indirect &nbsp; <span class="no">✗</span> missing &nbsp; <span class="na">—</span> not applicable to that domain</p>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h3>CardVaultIndex should add (from CardSparky)</h3>
+      <p class="muted">These education topics exist on CardSparky and are missing on CVI. Content is domain-translatable (sports → TCG).</p>
+      <ul>
+        <li>Card Identification (dedicated — CVI already has one, CS lacks; keep)</li>
+        <li>Choosing a niche</li>
+        <li>Mistakes &amp; risks</li>
+        <li>Scam prevention</li>
+        <li>Where-to-sell + platform-specific selling guides</li>
+        <li>Monetization / scaling to a business</li>
+        <li>Investment goals &amp; timing</li>
+        <li>Taxes &amp; recordkeeping</li>
+        <li>Photographing cards</li>
+        <li>Care &amp; storage</li>
+        <li>Dedicated glossary</li>
+        <li>Certificate verification + counterfeit detection</li>
+        <li>Hobby/set news + release calendar</li>
+        <li>Progress tracking, achievements, knowledge-check quizzes</li>
+        <li>Newsletter capture</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>CardSparky should add (from CardVaultIndex)</h3>
+      <p class="muted">A few ideas worth porting back; most CVI extras are TCG-gameplay-only and don't apply.</p>
+      <ul>
+        <li>A dedicated <b>Card Identification</b> guide (CS only covers it inside 101)</li>
+        <li>An <b>undervalued-deals guide</b> to pair with the Deal Finder tool</li>
+        <li>A <b>sealed/box EV calculator</b> (CVI's Sealed EV / What's-in-the-Box) — applies to sealed sports wax too</li>
+        <li>CVI's cleaner <b>"guided paths" landing grid</b> as the Learn Hub entry screen</li>
+      </ul>
+      <p class="muted"><b>Not applicable to sports:</b> deck builders, trade calculator, deck-value calculator — these are TCG-gameplay features with no sports-card equivalent.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Recommendation to make them match</h2>
+    <ol>
+      <li><b>Pick CardSparky's architecture as the base</b> — registry-driven sections + progress + search + SEO is the stronger model.</li>
+      <li><b>Port CardSparky's education topics into CardVaultIndex</b> (the ✗ rows above), rewritten for TCG where needed. That alone closes ~80% of the gap.</li>
+      <li><b>Borrow CardVaultIndex's landing UX</b> (guided "paths" card grid) and the sealed-EV calculator into CardSparky.</li>
+      <li><b>Long term: extract a shared Learn Hub package</b> (registry + shell + progress + SEO) consumed by both sites, each with its own content registry (sports vs TCG). One engine, two content sets.</li>
+    </ol>
+    <p class="muted">Domain reality: CardSparky = sports cards, CardVaultIndex = TCG games. "Similar" means matching the <b>educational topic set and the hub engine</b>, not the catalog/gameplay tools, which are legitimately different.</p>
+  </div>
+
+</main>
+</body>
+</html>
