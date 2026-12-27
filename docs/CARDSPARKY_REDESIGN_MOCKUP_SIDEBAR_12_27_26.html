@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardSparky — Redesign Mockup (Option A: sidebar + global header)</title>
+<style>
+  :root{
+    --ink:#161a25; --muted:#6b7280; --bd:#e5e8f0; --bg:#eef1f7; --panel:#fff;
+    --brand:#1b2a6b; --green:#1e8e4e; --red:#c0392b; --amber:#b8860b; --chip:#f1f3f9; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  .mockbar{background:#111827;color:#cbd5e1;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;text-align:center;padding:.35rem}
+  .note-top{background:#fef7e6;border-bottom:1px solid #eac86a;color:#7a5c00;font-size:.8rem;padding:.5rem 1rem;text-align:center}
+
+  /* GLOBAL HEADER (the upgraded topbar — full width, spans over the sidebar) */
+  .gh{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:1rem;height:56px;padding:0 1rem;background:var(--brand);color:#fff}
+  .gh .burger{width:30px;height:30px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:.7rem}
+  .logo{font-weight:800;font-size:1.05rem;white-space:nowrap;display:flex;align-items:center;gap:.4rem}
+  .search{flex:1;max-width:460px;display:flex;align-items:center;gap:.5rem;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:.4rem .9rem;color:rgba(255,255,255,.75);font-size:.85rem}
+  .search input{border:none;background:none;outline:none;flex:1;font:inherit;color:#fff}
+  .search input::placeholder{color:rgba(255,255,255,.7)}
+  .gh-right{display:flex;align-items:center;gap:.7rem;margin-left:auto}
+  .valuechip{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+  .valuechip .v{font-weight:800;font-size:.95rem}
+  .valuechip .d{font-size:.72rem;font-weight:700}
+  .up{color:#7ee2a8} .down{color:#f4a9a0}
+  .ibtn{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:1rem;position:relative}
+  .dot{position:absolute;top:5px;right:6px;width:7px;height:7px;background:#ff5a5a;border-radius:50%}
+  .avatar{width:34px;height:34px;border-radius:50%;background:#fff;color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem}
+
+  .body{display:flex;min-height:calc(100vh - 56px)}
+
+  /* SIDEBAR (kept — regrouped into the 5 areas) */
+  .side{width:224px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--bd);padding:.6rem 0;overflow-y:auto}
+  .grp{margin-bottom:.4rem}
+  .grp-l{font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;padding:.5rem .9rem .25rem}
+  .item{display:flex;align-items:center;gap:.6rem;padding:.5rem .9rem;font-size:.86rem;color:var(--ink);text-decoration:none;border-left:3px solid transparent;cursor:pointer}
+  .item .ic{width:18px;text-align:center}
+  .item:hover{background:var(--chip)}
+  .item.active{background:var(--chip);color:var(--brand);font-weight:700;border-left-color:var(--brand)}
+  .caret{margin-left:auto;color:var(--muted);font-size:.7rem}
+  .side-admin{margin-top:auto;border-top:1px solid var(--bd);padding-top:.4rem}
+  .side-admin .grp-l{color:var(--brand)}
+  .side{display:flex;flex-direction:column}
+  .sub{display:block;padding:.32rem .9rem .32rem 2.3rem;font-size:.82rem;color:var(--muted);text-decoration:none;cursor:pointer}
+  .sub:hover{color:var(--ink)}
+  .sub.active{color:var(--brand);font-weight:700}
+
+  /* MAIN */
+  .main{flex:1;padding:1.1rem 1.25rem;max-width:1050px}
+  h1{font-size:1.4rem;margin:.1rem 0}
+  .grid{display:grid;gap:1rem}
+  .g-3{grid-template-columns:2fr 1fr 1fr}.g-2{grid-template-columns:1.5fr 1fr}
+  .panel{background:var(--panel);border:1px solid var(--bd);border-radius:var(--radius);padding:1rem 1.15rem}
+  .panel h3{margin:.1rem 0 .7rem;font-size:.95rem}
+  .muted{color:var(--muted)}
+  .hero .big{font-size:2.2rem;font-weight:800;letter-spacing:-.02em}
+  .hero .s{font-size:.9rem;font-weight:700}
+  .spark{height:60px;margin-top:.5rem}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-top:.7rem}
+  .kpi{background:var(--panel);border:1px solid var(--bd);border-radius:10px;padding:.6rem .75rem}
+  .kpi .l{font-size:.66rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:800}
+  .kpi .val{font-size:1.1rem;font-weight:800;margin-top:2px}
+  .row{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--bd);font-size:.85rem}
+  .row:last-child{border-bottom:none}
+  .thumb{width:28px;height:38px;border-radius:4px;background:var(--chip);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .row .nm{flex:1;min-width:0}.row .nm b{display:block}.row .nm span{font-size:.74rem;color:var(--muted)}
+  .pill{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:999px}
+  .pill.up{background:rgba(30,142,78,.12);color:var(--green)} .pill.down{background:rgba(192,57,43,.1);color:var(--red)}
+  .btn{display:inline-flex;align-items:center;gap:.35rem;border-radius:9px;padding:.45rem .8rem;font-size:.84rem;font-weight:600;cursor:pointer;border:1px solid transparent;text-decoration:none}
+  .btn--primary{background:var(--brand);color:#fff}.btn--secondary{background:#fff;color:var(--ink);border-color:var(--bd)}
+  .qa{display:flex;gap:.5rem;flex-wrap:wrap}
+  /* account menu popover illustration */
+  .menu{position:absolute;right:1rem;top:52px;background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:.4rem;min-width:190px;z-index:40}
+  .menu a{display:block;padding:.4rem .6rem;font-size:.84rem;color:var(--ink);text-decoration:none;border-radius:7px}
+  .menu a:hover{background:var(--chip)}
+  .menu .div{height:1px;background:var(--bd);margin:.3rem 0}
+  .menu .adm{color:var(--brand);font-weight:700}
+  @media(max-width:860px){.g-3,.g-2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.side{display:none}.search{max-width:none}}
+</style>
+</head>
+<body>
+<div class="mockbar">Prototype — Option A: keep the sidebar, upgrade the topbar into a global header</div>
+<div class="note-top">This is the lower-risk evolution of today's shell: the left sidebar stays (regrouped into the 5 areas) and the existing top bar becomes the global header (search · live value · alerts · account menu). Compare with the top-nav version in CARDSPARKY_REDESIGN_MOCKUP_12_27_26.html.</div>
+
+<!-- GLOBAL HEADER spanning the full width, above sidebar + main -->
+<header class="gh">
+  <button class="burger" title="Collapse sidebar">◀</button>
+  <div class="logo">◆ CardSparky</div>
+  <div class="search">🔎 <input placeholder="Search any card, set, or player…  (⌘K)"></div>
+  <div class="gh-right">
+    <div class="valuechip"><span class="v">$43,076</span><span class="d up">▲ $312 today</span></div>
+    <button class="ibtn" title="Alerts">🔔<span class="dot"></span></button>
+    <div class="avatar" title="Account menu">E</div>
+  </div>
+  <!-- illustrative open account menu -->
+  <div class="menu">
+    <a>👤 Account &amp; settings</a>
+    <a>👑 Plans / Upgrades</a>
+    <a>👥 Community</a>
+    <a>🧾 Tools (Tax)</a>
+    <a>🌙 Theme: dark/light</a>
+    <div class="div"></div>
+    <a>Sign out</a>
+  </div>
+</header>
+
+<div class="body">
+  <!-- SIDEBAR regrouped into the 5 primary areas -->
+  <nav class="side">
+    <div class="grp">
+      <div class="item active"><span class="ic">▦</span> Dashboard</div>
+    </div>
+    <div class="grp">
+      <div class="item"><span class="ic">🗂</span> Collection <span class="caret">▾</span></div>
+      <a class="sub active">Cards</a>
+      <a class="sub">Wishlist</a>
+      <a class="sub">Portfolio &amp; P/L</a>
+      <a class="sub">Set Completion</a>
+    </div>
+    <div class="grp">
+      <div class="item"><span class="ic">🔍</span> Explore <span class="caret">▸</span></div>
+      <!-- collapsed: Set Explorer · Price Tracking · Market Indexes · Search / Analysis -->
+    </div>
+    <div class="grp">
+      <div class="item"><span class="ic">🏷</span> Sell <span class="caret">▸</span></div>
+      <!-- collapsed: eBay Manager · Marketplace -->
+    </div>
+    <div class="grp">
+      <div class="item"><span class="ic">🎓</span> Learn</div>
+    </div>
+
+    <!-- Admins only: pinned to the bottom, separated from the 5 customer areas -->
+    <div class="side-admin">
+      <div class="grp-l">Admin</div>
+      <div class="item"><span class="ic">🛠</span> Research <span class="caret" style="font-size:.6rem">admin</span></div>
+    </div>
+  </nav>
+
+  <!-- MAIN: dashboard -->
+  <main class="main">
+    <h1>Dashboard</h1>
+    <p class="muted" style="margin:.1rem 0 1rem;font-size:.9rem">Your collection at a glance.</p>
+
+    <div class="grid g-3">
+      <div class="panel hero">
+        <div class="muted" style="font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em">Collection value</div>
+        <div class="big">$43,076</div>
+        <div class="s up">▲ $312 today · ▲ $1,840 (4.5%) 30 days</div>
+        <svg class="spark" viewBox="0 0 320 60" preserveAspectRatio="none">
+          <polyline fill="none" stroke="#1e8e4e" stroke-width="2.5" points="0,46 40,44 80,48 120,40 160,41 200,33 240,28 280,22 320,15"/>
+          <polyline fill="rgba(30,142,78,.08)" stroke="none" points="0,46 40,44 80,48 120,40 160,41 200,33 240,28 280,22 320,15 320,60 0,60"/>
+        </svg>
+      </div>
+      <div class="panel">
+        <h3>Top movers (30d)</h3>
+        <div class="row"><div class="thumb">🏀</div><div class="nm"><b>LeBron '03 Chrome</b><span>PSA 9</span></div><span class="pill up">▲12%</span></div>
+        <div class="row"><div class="thumb">⚾</div><div class="nm"><b>Trout '11 Update</b><span>Raw</span></div><span class="pill up">▲8%</span></div>
+        <div class="row"><div class="thumb">🏈</div><div class="nm"><b>Herbert '20 Prizm</b><span>PSA 10</span></div><span class="pill down">▼5%</span></div>
+      </div>
+      <div class="panel">
+        <h3>Price alerts</h3>
+        <div class="row"><div class="thumb">✅</div><div class="nm"><b>Wembanyama Prizm</b><span>Hit target $180</span></div></div>
+        <div class="row"><div class="thumb">🔔</div><div class="nm"><b>Caitlin Clark Prizm</b><span>Watching → $120</span></div></div>
+        <div class="row muted"><span style="font-size:.78rem">2 armed · 1 triggered</span></div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="l">Total cards</div><div class="val">43,076</div></div>
+      <div class="kpi"><div class="l">Cost basis</div><div class="val">$29,400</div></div>
+      <div class="kpi"><div class="l">Unrealized P/L</div><div class="val up" style="color:var(--green)">+$13,676</div></div>
+      <div class="kpi"><div class="l">Sports</div><div class="val">6</div></div>
+    </div>
+
+    <div class="grid g-2" style="margin-top:1rem">
+      <div class="panel">
+        <h3>Jump back in</h3>
+        <div class="qa">
+          <a class="btn btn--primary">＋ Add cards</a>
+          <a class="btn btn--secondary">↻ Refresh prices</a>
+          <a class="btn btn--secondary">🔍 Find deals</a>
+          <a class="btn btn--secondary">🏷 List on eBay</a>
+        </div>
+        <h3 style="margin-top:1.1rem">Recent activity</h3>
+        <div class="row"><div class="nm"><b>Added 12 cards</b><span>2024 Prizm Baseball · 10 min ago</span></div></div>
+        <div class="row"><div class="nm"><b>Price refresh</b><span>318 cards updated · 2h ago</span></div></div>
+      </div>
+      <div class="panel">
+        <h3>By sport</h3>
+        <div class="row"><div class="nm"><b>⚾ Baseball</b></div><span style="width:80px;text-align:right">$18,240</span><span class="pill up">42%</span></div>
+        <div class="row"><div class="nm"><b>🏀 Basketball</b></div><span style="width:80px;text-align:right">$12,980</span><span class="pill up">30%</span></div>
+        <div class="row"><div class="nm"><b>🏈 Football</b></div><span style="width:80px;text-align:right">$7,110</span><span class="pill">17%</span></div>
+      </div>
+    </div>
+
+    <p class="muted" style="font-size:.82rem;margin-top:1rem">Collapsible areas: <b>Collection, Explore, Sell</b> expand/collapse (carets ▾/▸) — shown here with Collection open, Explore &amp; Sell collapsed; the area you're in auto-expands (accordion). <b>Dashboard</b> and <b>Learn</b> have no sub-items, so they're single-click (no caret). The ◀ button still collapses the whole sidebar to icons. <b>Account / Plans / Community / Tools</b> live in the account menu (top-right). <b>Admin Research</b> is pinned to the bottom of the sidebar in its own Admin section, visible to admins only — separate from the 5 customer areas.</p>
+  </main>
+</div>
+</body>
+</html>
