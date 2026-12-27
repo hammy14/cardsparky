@@ -17,6 +17,7 @@ import { API } from '../config/api';
 import { track } from '../utils/track';
 import { SPORTS_CARDPRO } from '../constants/cardFields';
 import { SPORTS_LIST } from '../config/sports';
+import ToolsDealFinder from '../pages/tools/ToolsDealFinder';
 import '../styles/wishlist.css';
 
 const money = v => Number(v ?? 0);
@@ -54,6 +55,8 @@ export default function Wishlist() {
   // Price-alert notifications
   const [notifs, setNotifs] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
+  // Deal Finder (merged in from Tools): scans this wishlist against eBay.
+  const [showDeals, setShowDeals] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -294,7 +297,12 @@ export default function Wishlist() {
     <div className="wishlist-container">
       <div className="wishlist-header">
         <h2>❤ My Wishlist</h2>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {items.length > 0 && (
+            <button className="btn-cancel" onClick={() => setShowDeals(v => !v)} aria-pressed={showDeals}>
+              {showDeals ? '✕ Hide deals' : '🔍 Find deals'}
+            </button>
+          )}
           {items.length > 0 && (
             <button className="btn-cancel" onClick={refreshPrices} disabled={refreshing}>
               {refreshing ? 'Refreshing…' : '↻ Refresh prices'}
@@ -305,6 +313,13 @@ export default function Wishlist() {
           </button>
         </div>
       </div>
+
+      {/* Deal Finder (merged from Tools): scans this wishlist against active eBay listings */}
+      {showDeals && (
+        <div className="wishlist-deals-panel" style={{ margin: '0.5rem 0 1rem', padding: '0.5rem 0.75rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
+          <ToolsDealFinder />
+        </div>
+      )}
 
       {error && <div className="error-message">{error}</div>}
 
@@ -437,69 +452,76 @@ export default function Wishlist() {
       {loading ? (
         <div className="empty-state"><div className="empty-icon">⏳</div><h4>Loading your wishlist…</h4></div>
       ) : items.length > 0 ? (
-        <div className="wishlist-items">
-          {items.map(item => {
-            const current = item.current_price == null ? null : money(item.current_price);
-            const target = item.target_price == null ? null : money(item.target_price);
-            const atOrBelow = current != null && target != null && current <= target;
-            return (
-              <div key={item.ID} className="wishlist-item-card" style={{ opacity: busyId === item.ID ? 0.5 : 1 }}>
-                <div className="item-image">
-                  {item.ImageUrl ? <img src={item.ImageUrl} alt={item.Name} /> : <div className="no-image">📷</div>}
-                </div>
-
-                <div className="item-details">
-                  <h4>{item.Name}</h4>
-                  <div className="item-meta">
-                    {item.Card && <span className="brand">{item.Card}</span>}
-                    {item.Year && <span className="year">{item.Year}</span>}
-                    {item.Sport && <span className="year">{item.Sport}</span>}
-                  </div>
-                  {item.notes && <p className="item-notes">{item.notes}</p>}
-                </div>
-
-                <div className="item-pricing">
-                  <div className="price-row">
-                    <span className="label">Current:</span>
-                    <span className="current-price">{current == null ? 'N/A' : fmt(current)}</span>
-                  </div>
-                  <div className="price-row">
-                    <span className="label">Target:</span>
-                    {editingId === item.ID ? (
-                      <input
-                        type="number" step="0.01" min="0" autoFocus defaultValue={target ?? ''}
-                        onChange={e => setEditPrice(e.target.value)}
-                        onBlur={() => saveTargetPrice(item.ID)}
-                        onKeyDown={e => { if (e.key === 'Enter') saveTargetPrice(item.ID); if (e.key === 'Escape') setEditingId(null); }}
-                      />
-                    ) : (
-                      <span className="target-price" title="Click to set a target price"
-                        onClick={() => { setEditingId(item.ID); setEditPrice(target ?? ''); }}>
-                        {target == null ? 'Set' : fmt(target)}
-                      </span>
-                    )}
-                  </div>
-                  {current != null && target != null && (
-                    <div className={`price-row ${atOrBelow ? 'good-price' : 'high-price'}`}>
-                      <span className="label">Status:</span>
-                      <span className="status">{atOrBelow ? '✓ Good Price' : '↑ Above Target'}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="item-actions">
-                  <button className="btn-alert" aria-pressed={!!item.alert_enabled}
-                    onClick={() => toggleAlert(item)} disabled={busyId === item.ID}
-                    title={item.alert_enabled ? 'Price alert on' : 'Get a price-drop alert'}>
-                    {item.alert_enabled ? '🔔 Alert on' : '🔕 Alert'}
-                  </button>
-                  <button className="btn-remove" onClick={() => handleRemove(item.ID)} disabled={busyId === item.ID}>
-                    ✕ Remove
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+        <div className="wishlist-matrix-wrap">
+          <table className="wishlist-matrix">
+            <thead>
+              <tr>
+                <th>Card</th>
+                <th>Sport</th>
+                <th className="wm-num">Current</th>
+                <th className="wm-num">Target</th>
+                <th>Status</th>
+                <th className="wm-center">Alert</th>
+                <th className="wm-center"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map(item => {
+                const current = item.current_price == null ? null : money(item.current_price);
+                const target = item.target_price == null ? null : money(item.target_price);
+                const atOrBelow = current != null && target != null && current <= target;
+                const delta = (current != null && target != null && target > 0) ? ((current - target) / target) * 100 : null;
+                return (
+                  <tr key={item.ID} style={{ opacity: busyId === item.ID ? 0.5 : 1 }}>
+                    <td className="wm-card">
+                      <div className="wm-thumb">
+                        {item.ImageUrl ? <img src={item.ImageUrl} alt={item.Name} /> : <span className="no-image">📷</span>}
+                      </div>
+                      <div className="wm-info">
+                        <div className="wm-name">{item.Name}</div>
+                        {(item.Year || item.Card) && <div className="wm-meta">{[item.Year, item.Card].filter(Boolean).join(' · ')}</div>}
+                      </div>
+                    </td>
+                    <td>{item.Sport || '—'}</td>
+                    <td className="wm-num">{current == null ? 'N/A' : fmt(current)}</td>
+                    <td className="wm-num">
+                      {editingId === item.ID ? (
+                        <input
+                          type="number" step="0.01" min="0" autoFocus defaultValue={target ?? ''}
+                          onChange={e => setEditPrice(e.target.value)}
+                          onBlur={() => saveTargetPrice(item.ID)}
+                          onKeyDown={e => { if (e.key === 'Enter') saveTargetPrice(item.ID); if (e.key === 'Escape') setEditingId(null); }}
+                          style={{ width: 80 }}
+                        />
+                      ) : (
+                        <span className="wm-target" title="Click to set a target price"
+                          onClick={() => { setEditingId(item.ID); setEditPrice(target ?? ''); }}>
+                          {target == null ? 'Set' : fmt(target)}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {current != null && target != null ? (
+                        <span className={atOrBelow ? 'wm-good' : 'wm-high'}>
+                          {atOrBelow ? '✓ Good' : '↑ Above'}{delta != null ? ` ${delta > 0 ? '+' : ''}${delta.toFixed(0)}%` : ''}
+                        </span>
+                      ) : '—'}
+                    </td>
+                    <td className="wm-center">
+                      <button className="btn-alert" aria-pressed={!!item.alert_enabled}
+                        onClick={() => toggleAlert(item)} disabled={busyId === item.ID}
+                        title={item.alert_enabled ? 'Price alert on' : 'Get a price-drop alert'}>
+                        {item.alert_enabled ? '🔔' : '🔕'}
+                      </button>
+                    </td>
+                    <td className="wm-center">
+                      <button className="btn-remove" onClick={() => handleRemove(item.ID)} disabled={busyId === item.ID} title="Remove">✕</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="empty-state">

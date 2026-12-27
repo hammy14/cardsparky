@@ -50,6 +50,7 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
   const [indexes, setIndexes] = useState(null);
   const [predictions, setPredictions] = useState(null);
   const [alerts, setAlerts] = useState(null);
+  const [armed, setArmed] = useState(null); // wishlist items with an alert enabled
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -82,6 +83,7 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
       getJson('/api/portfolio/indexes').then(d => active && setIndexes(d || []));
       getJson('/api/portfolio/predictions').then(d => active && setPredictions(d || []));
       getJson('/api/wishlist/notifications').then(d => active && setAlerts(Array.isArray(d) ? d : []));
+      getJson('/api/wishlist').then(d => active && setArmed(Array.isArray(d) ? d.filter(i => i.alert_enabled) : []));
     })();
     return () => { active = false; controller.abort(); };
   }, []);
@@ -246,26 +248,43 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
               : registry && registry.length > 0 ? (
               <>
                 <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>The sets you're collecting, with completion against the full set checklist where we can match it.</p>
-                <div className="registry-list">
-                  {registry.map((s, i) => (
-                    <div key={(s.setName || '') + s.year + i} className="registry-card">
-                      <h3>{[s.year, s.setName].filter(Boolean).join(' ')}</h3>
-                      <p>{s.sport || '—'}</p>
-                      {s.setSize ? (
-                        <>
-                          <p>Completion: <strong>{fnum(s.owned)} / {fnum(s.setSize)}</strong> ({s.completionPct}%)</p>
-                          <div style={{ height: 8, background: 'var(--gray-200)', borderRadius: 4, overflow: 'hidden', margin: '0.25rem 0 0.5rem' }}>
-                            <div style={{ width: `${s.completionPct}%`, height: '100%', background: s.completionPct >= 100 ? 'var(--green)' : 'var(--blue)' }} />
-                          </div>
-                        </>
-                      ) : (
-                        <p>Cards owned: <strong>{fnum(s.owned)}</strong></p>
-                      )}
-                      {s.graded > 0 && <p>{fnum(s.graded)} graded{s.avgGrade != null && <> · GPA {s.avgGrade.toFixed(1)}</>}</p>}
-                      <p>Value: <strong>{fcur(s.value)}</strong></p>
-                      <button className="btn-secondary" onClick={() => onNavigateToTab && onNavigateToTab('setexplorer')}>View in Set Explorer</button>
-                    </div>
-                  ))}
+                <div className="registry-matrix-wrap">
+                  <table className="registry-matrix">
+                    <thead>
+                      <tr>
+                        <th>Set</th>
+                        <th>Sport</th>
+                        <th>Completion</th>
+                        <th className="rm-num">Graded</th>
+                        <th className="rm-num">Value</th>
+                        <th className="rm-num"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {registry.map((s, i) => (
+                        <tr key={(s.setName || '') + s.year + i}>
+                          <td className="rm-set">{[s.year, s.setName].filter(Boolean).join(' ') || '—'}</td>
+                          <td>{s.sport || '—'}</td>
+                          <td className="rm-completion">
+                            {s.setSize ? (
+                              <div>
+                                <div className="rm-comp-top">
+                                  <span>{fnum(s.owned)} / {fnum(s.setSize)}</span>
+                                  <span className="rm-pct">{s.completionPct}%</span>
+                                </div>
+                                <div className="rm-bar"><div style={{ width: `${Math.min(100, s.completionPct)}%`, background: s.completionPct >= 100 ? 'var(--green)' : 'var(--blue)' }} /></div>
+                              </div>
+                            ) : (
+                              <span>{fnum(s.owned)} owned</span>
+                            )}
+                          </td>
+                          <td className="rm-num">{s.graded > 0 ? <>{fnum(s.graded)}{s.avgGrade != null ? ` · GPA ${s.avgGrade.toFixed(1)}` : ''}</> : '—'}</td>
+                          <td className="rm-num">{fcur(s.value)}</td>
+                          <td className="rm-num"><button className="btn-secondary" onClick={() => onNavigateToTab && onNavigateToTab('setexplorer')}>View</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </>
             ) : (
@@ -346,24 +365,59 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
         {activeSection === 'alerts' && (
           <div className="portfolio-section">
             <h2>Investment Alerts</h2>
+
+            {/* Active (armed) alerts — cards you're watching, whether or not they've fired yet */}
+            <h3 style={{ margin: '0.25rem 0 0.5rem', fontSize: '1rem' }}>Active alerts</h3>
+            {!armed ? <p>Loading…</p>
+              : armed.length === 0 ? (
+                <p style={{ color: 'var(--text-muted)' }}>No active alerts. Turn on a price-drop alert (🔔) for a card in your <strong>Wishlist</strong> to watch it here.</p>
+              ) : (
+                <div className="alerts-list">
+                  {armed.map(a => {
+                    const cur = a.current_price == null ? null : Number(a.current_price);
+                    const tgt = a.target_price == null ? null : Number(a.target_price);
+                    const met = cur != null && tgt != null && cur <= tgt;
+                    return (
+                      <div key={a.ID} className={`alert-item ${met ? 'alert-success' : ''}`}>
+                        <span className="alert-icon">{met ? '✅' : '🔔'}</span>
+                        <div className="alert-content">
+                          <h4>{a.Name}</h4>
+                          <p>
+                            {cur == null ? 'No price yet' : <>Now {fcur(cur)}</>}
+                            {tgt != null && <> · target {fcur(tgt)}</>}
+                            {' — '}
+                            {met ? 'at/below your target' : (tgt == null ? 'set a target price in Wishlist' : 'watching for a drop to target')}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+            {/* Triggered alerts — a price actually dropped to/through target on a refresh */}
+            <h3 style={{ margin: '1.25rem 0 0.5rem', fontSize: '1rem' }}>Recent triggers</h3>
             {!alerts ? <p>Loading…</p>
               : alerts.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)' }}>No alerts yet. Turn on a price-drop alert for a card in your <strong>Wishlist</strong> — alerts fire when it hits your target, and show up here.</p>
-            ) : (
-              <div className="alerts-list">
-                {alerts.map(a => (
-                  <div key={a.ID} className="alert-item alert-success">
-                    <span className="alert-icon">🔔</span>
-                    <div className="alert-content">
-                      <h4>{a.Name}</h4>
-                      <p>Hit your target — now {fcur(a.new_price)}{a.target_price != null && <> (target {fcur(a.target_price)})</>}</p>
-                      <p className="alert-time">{a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</p>
+                <p style={{ color: 'var(--text-muted)' }}>No triggers yet — you'll see an entry here when a watched card's price drops to/through its target.</p>
+              ) : (
+                <div className="alerts-list">
+                  {alerts.map(a => (
+                    <div key={a.ID} className="alert-item alert-success">
+                      <span className="alert-icon">🔔</span>
+                      <div className="alert-content">
+                        <h4>{a.Name}</h4>
+                        <p>Hit your target — now {fcur(a.new_price)}{a.target_price != null && <> (target {fcur(a.target_price)})</>}</p>
+                        <p className="alert-time">{a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '1rem' }}>Alerts are managed in the Wishlist (one shared alert engine).</p>
+                  ))}
+                </div>
+              )}
+
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '1rem' }}>
+              How it works: alerts use the shared <strong>Wishlist</strong> engine. On each price refresh (the ↻ button in Wishlist, or the nightly server job) each watched card's current price is pulled from SportsCardsPro/PriceCharting and compared to your target. A <strong>trigger</strong> is recorded when the price crosses <em>down</em> to/through the target. A card already at/below target shows as "at/below your target" above but won't re-trigger each run.
+            </p>
           </div>
         )}
 
@@ -375,16 +429,21 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
               <p style={{ color: 'var(--text-muted)' }}>Indexes build from recorded price history. Once mapped cards have been priced over time, per-sport movement shows here.</p>
             ) : (
               <div className="indexes-grid">
-                {indexes.map(ix => (
-                  <div key={ix.sport} className="index-card">
-                    <h3>{ix.sport} Index</h3>
-                    <p className="index-value">{ix.changePct == null ? (ix.level == null ? '—' : fcur(ix.level)) : pct(ix.changePct)}</p>
-                    <p className="index-change">{ix.changePct == null ? `${fnum(ix.cards)} cards · avg value` : `~30-day · ${fnum(ix.cards)} cards`}</p>
-                  </div>
-                ))}
+                {indexes.map(ix => {
+                  const up = ix.changePct != null && ix.changePct >= 0;
+                  return (
+                    <div key={ix.sport} className="index-card">
+                      <h3>{ix.sport} Index {ix.lowSample && <span title="Thin sample — treat as indicative only" style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--orange, #b8860b)', background: 'rgba(184,134,11,0.12)', borderRadius: 999, padding: '1px 7px', verticalAlign: 'middle' }}>LOW SAMPLE</span>}</h3>
+                      <p className="index-value" style={ix.changePct == null ? undefined : { color: up ? 'var(--green, #1e8e4e)' : 'var(--red, #c0392b)' }}>
+                        {ix.changePct == null ? (ix.level == null ? '—' : fcur(ix.level)) : `${up ? '▲' : '▼'} ${pct(ix.changePct)}`}
+                      </p>
+                      <p className="index-change">{ix.changePct == null ? `${fnum(ix.cards)} cards · avg value` : `~30-day · ${fnum(ix.cards)} cards`}</p>
+                    </div>
+                  );
+                })}
               </div>
             )}
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '1rem' }}>Movement from recorded price snapshots; "avg value" shown until there's enough history for a change %.</p>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '1rem' }}>Method: average ungraded price of the last ~7 days vs ~30 days prior, per sport, from recorded snapshots. "Avg value" shows until there's enough history for a change %; sports with fewer than 5 priced cards are marked <strong>low sample</strong>.</p>
           </div>
         )}
 
@@ -396,26 +455,36 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
               <p style={{ color: 'var(--text-muted)' }}>Projections need at least 3 recorded price points on your mapped cards. As price history accumulates, short-horizon projections appear here.</p>
             ) : (
               <div className="pricing-grid">
-                {predictions.map(p => (
-                  <div key={p.cardId} className="pricing-card">
-                    <h3>{[p.year, p.setName, p.name].filter(Boolean).join(' ')}</h3>
-                    <p className="current-price">Current: {fcur(p.current)}</p>
-                    <p className="predicted-price">Projected (30 days): {fcur(p.projected)}</p>
-                    {p.low != null && p.high != null && (
-                      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.2rem 0' }}>Range: {fcur(p.low)} – {fcur(p.high)}</p>
-                    )}
-                    <p className="prediction-confidence">Confidence: {p.confidence}% · {p.points} data points</p>
-                    <button
-                      className="btn-list-ebay"
-                      onClick={() => setEbayCard({ ID: p.cardId, UngradedPrice: p.current, Name: p.name, Number: '' })}
-                    >
-                      🛍 List on eBay
-                    </button>
-                  </div>
-                ))}
+                {predictions.map(p => {
+                  const up = p.projected >= p.current;
+                  const movePct = p.current > 0 ? ((p.projected - p.current) / p.current) * 100 : null;
+                  const lowConf = p.confidence < 40;
+                  return (
+                    <div key={p.cardId} className="pricing-card">
+                      <h3>{[p.year, p.setName, p.name].filter(Boolean).join(' ')}</h3>
+                      <p className="current-price">Current: {fcur(p.current)}</p>
+                      <p className="predicted-price" style={{ color: up ? 'var(--green, #1e8e4e)' : 'var(--red, #c0392b)' }}>
+                        {up ? '▲' : '▼'} Projected (30d): {fcur(p.projected)}{movePct != null && <span style={{ fontSize: '0.8rem' }}> ({movePct >= 0 ? '+' : ''}{movePct.toFixed(0)}%)</span>}
+                      </p>
+                      {p.low != null && p.high != null && (
+                        <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.2rem 0' }}>Range: {fcur(p.low)} – {fcur(p.high)}</p>
+                      )}
+                      <p className="prediction-confidence">
+                        Confidence: {p.confidence}% · {p.points} data points
+                        {lowConf && <span title="Few data points or a noisy trend — low reliability" style={{ marginLeft: 6, fontSize: '0.65rem', fontWeight: 700, color: 'var(--orange, #b8860b)', background: 'rgba(184,134,11,0.12)', borderRadius: 999, padding: '1px 7px' }}>LOW CONFIDENCE</span>}
+                      </p>
+                      <button
+                        className="btn-list-ebay"
+                        onClick={() => setEbayCard({ ID: p.cardId, UngradedPrice: p.current, Name: p.name, Number: '' })}
+                      >
+                        🛍 List on eBay
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '1rem' }}>Linear trend from your recorded price history — a projection, not a guarantee.</p>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '1rem' }}>Method: least-squares linear trend over each card's recorded snapshots (needs ≥3 points), projected 30 days out; confidence is the fit's R². A projection, not a guarantee — treat <strong>low confidence</strong> items with caution.</p>
           </div>
         )}
       </div>

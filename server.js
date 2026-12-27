@@ -5527,7 +5527,10 @@ app.get('/api/portfolio/indexes', async (req, res) => {
       const recent = r.recentAvg == null ? null : Number(r.recentAvg)
       const older = r.olderAvg == null ? null : Number(r.olderAvg)
       const changePct = (recent != null && older != null && older > 0) ? ((recent - older) / older) * 100 : null
-      return { sport: r.sport, cards: Number(r.cards), level: recent, changePct }
+      const cards = Number(r.cards)
+      // Flag thin samples so the UI can mark an index as not-yet-reliable
+      // rather than presenting a 1-2 card average as a real "index".
+      return { sport: r.sport, cards, level: recent, changePct, lowSample: cards < 5 }
     }))
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
