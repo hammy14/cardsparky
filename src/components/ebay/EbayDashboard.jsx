@@ -73,10 +73,11 @@ const EbayDashboard = () => {
 
   return (
     <div className="ebay-dashboard">
-      <div className="dashboard-header">
-        <div className="header-content">
-          <h1>eBay Overview</h1>
-          <p className="subtitle">Your selling activity at a glance</p>
+      <div className="dashboard-header" style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', padding: '1rem 1.15rem', marginBottom: '1rem', borderRadius: 14, background: 'linear-gradient(135deg, var(--card, #fff), var(--bg-soft, #f4f6fb))', border: '1px solid var(--border, #e3e6ef)' }}>
+        <div aria-hidden="true" style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--brand, #1b2a6b)', color: '#fff', fontWeight: 800, fontSize: '1.15rem', letterSpacing: '-0.02em' }}>eB</div>
+        <div className="header-content" style={{ lineHeight: 1.2 }}>
+          <h1 style={{ margin: 0, fontSize: '1.3rem' }}>eBay Overview</h1>
+          <p className="subtitle" style={{ margin: '0.15rem 0 0', color: 'var(--text-muted, #6b7280)', fontSize: '0.85rem' }}>Your selling activity at a glance</p>
         </div>
       </div>
 

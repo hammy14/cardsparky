@@ -199,20 +199,19 @@ const PricingManager = () => {
 
   return (
     <div className="pricing-manager">
-      <div className="pricing-header">
-        <h1>eBay Pricing & Promotion Manager</h1>
-        <div className="header-tabs">
+      <div className="pricing-header" style={{ marginBottom: '0.9rem' }}>
+        <div className="header-tabs" style={{ display: 'inline-flex', background: 'var(--bg-soft, #f1f2f6)', borderRadius: 10, padding: 3, gap: 2 }}>
           <button
             className={`tab ${view === 'rules' || view === 'create-rule' ? 'active' : ''}`}
             onClick={() => setView('rules')}
           >
-            💰 Price Rules
+            Price Rules
           </button>
           <button
             className={`tab ${view === 'promotions' || view === 'create-promo' ? 'active' : ''}`}
             onClick={() => setView('promotions')}
           >
-            🎉 Promotions
+            Promotions
           </button>
         </div>
       </div>
@@ -221,10 +220,9 @@ const PricingManager = () => {
 
       {(view === 'rules' || view === 'create-rule') && (
         <div className="pricing-rules-view">
-          <div className="section-header">
-            <h2>Price Rules</h2>
+          <div className="section-header" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
             <button
-              className="btn btn-primary"
+              className="btn btn-sm btn-primary"
               onClick={() => {
                 setView('create-rule')
                 setRuleForm({
@@ -396,10 +394,9 @@ const PricingManager = () => {
 
       {(view === 'promotions' || view === 'create-promo') && (
         <div className="pricing-promotions-view">
-          <div className="section-header">
-            <h2>Promotions</h2>
+          <div className="section-header" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
             <button
-              className="btn btn-primary"
+              className="btn btn-sm btn-primary"
               onClick={() => {
                 setView('create-promo')
                 setPromoForm({

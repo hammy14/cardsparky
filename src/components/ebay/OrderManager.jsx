@@ -141,24 +141,23 @@ const OrderManager = () => {
 
   return (
     <div className="order-manager">
-      <div className="order-header">
-        <h1>eBay Order Manager</h1>
-        <div className="header-actions">
+      <div className="order-header" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
+        <div className="header-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
-            className="btn btn-secondary"
+            className="btn btn-sm btn-secondary"
             onClick={() => {
               setView('stats')
               fetchStats()
             }}
           >
-            📊 Statistics
+            Statistics
           </button>
           <button
-            className="btn btn-secondary"
+            className="btn btn-sm btn-secondary"
             onClick={fetchOrders}
             disabled={loading}
           >
-            🔄 Refresh
+            Refresh
           </button>
         </div>
       </div>

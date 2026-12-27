@@ -8,6 +8,33 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../Toast'
 import './ListingManager.css'
 
+// A blank listing form. Includes trading-card-specific fields (graded/raw,
+// grader, grade, cert #, and card aspects) so a correct eBay listing can be
+// built without starting from an existing card.
+const blankListing = () => ({
+  title: '',
+  description: '',
+  price: 0,
+  quantity: 1,
+  category: '',
+  condition: 'NEW',
+  imageUrls: [],
+  shippingCost: 0,
+  shippingType: 'FLAT_RATE',
+  // Trading-card fields
+  graded: false,
+  gradingCompany: '',
+  grade: '',
+  certNumber: '',
+  sport: '',
+  year: '',
+  setName: '',
+  player: '',
+  cardNumber: '',
+  parallel: '',
+  rookie: false,
+})
+
 const ListingManager = () => {
   const { currentUser } = useAuth()
   const owner = currentUser?.owner ?? currentUser?.name ?? ''
@@ -21,17 +48,7 @@ const ListingManager = () => {
   const [selectedTemplate, setSelectedTemplate] = useState(null)
 
   // Form state
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    price: 0,
-    quantity: 1,
-    category: '',
-    condition: 'NEW',
-    imageUrls: [],
-    shippingCost: 0,
-    shippingType: 'FLAT_RATE'
-  })
+  const [formData, setFormData] = useState(blankListing())
 
   const [templateForm, setTemplateForm] = useState({
     name: '',
@@ -89,12 +106,12 @@ const ListingManager = () => {
 
   // Handle form input changes
   const handleInputChange = (e) => {
-    const { name, value } = e.target
+    const { name, value, type, checked } = e.target
     setFormData(prev => ({
       ...prev,
-      [name]: name === 'price' || name === 'quantity' || name === 'shippingCost' 
-        ? parseFloat(value) 
-        : value
+      [name]: type === 'checkbox'
+        ? checked
+        : (name === 'price' || name === 'quantity' || name === 'shippingCost' ? parseFloat(value) : value),
     }))
   }
 
@@ -107,30 +124,43 @@ const ListingManager = () => {
     }))
   }
 
+  // Build eBay item aspects from the trading-card fields on the form.
+  const buildAspects = (f) => {
+    const a = {}
+    const add = (k, v) => { const s = String(v ?? '').trim(); if (s) a[k] = [s] }
+    add('Sport', f.sport)
+    add('Year', f.year)
+    add('Player', f.player)
+    add('Set', f.setName)
+    add('Card Number', f.cardNumber)
+    add('Parallel/Variety', f.parallel)
+    a['Graded'] = [f.graded ? 'Yes' : 'No']
+    if (f.graded) {
+      add('Professional Grader', f.gradingCompany)
+      add('Grade', f.grade)
+      add('Certification Number', f.certNumber)
+    }
+    if (f.rookie) a['Features'] = ['Rookie']
+    return a
+  }
+
   // Create listing draft
   const handleCreateListing = async (e) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
     try {
+      // Graded slabs list as USED (collectible) on eBay regardless of the dropdown.
+      const condition = formData.graded ? 'USED' : formData.condition
+      const payload = { ...formData, owner, condition, aspects: buildAspects(formData) }
       const response = await fetch('/api/ebay/listings/drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, owner })
+        body: JSON.stringify(payload)
       })
       if (!response.ok) throw new Error('Failed to create listing')
-      
-      setFormData({
-        title: '',
-        description: '',
-        price: 0,
-        quantity: 1,
-        category: '',
-        condition: 'NEW',
-        imageUrls: [],
-        shippingCost: 0,
-        shippingType: 'FLAT_RATE'
-      })
+
+      setFormData(blankListing())
       setView('drafts')
       fetchListings()
     } catch (err) {
@@ -238,41 +268,30 @@ const ListingManager = () => {
 
   return (
     <div className="listing-manager">
-      <div className="listing-header">
-        <h1>eBay Listing Manager</h1>
-        <div className="header-tabs">
+      <div className="listing-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+        <div className="header-tabs" style={{ display: 'inline-flex', background: 'var(--bg-soft, #f1f2f6)', borderRadius: 10, padding: 3, gap: 2 }}>
           <button
             className={`tab ${view === 'drafts' ? 'active' : ''}`}
             onClick={() => setView('drafts')}
           >
-            📋 Drafts
+            Drafts
           </button>
           <button
             className={`tab ${view === 'templates' ? 'active' : ''}`}
             onClick={() => setView('templates')}
           >
-            📝 Templates
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              setView('create')
-              setFormData({
-                title: '',
-                description: '',
-                price: 0,
-                quantity: 1,
-                category: '',
-                condition: 'NEW',
-                imageUrls: [],
-                shippingCost: 0,
-                shippingType: 'FLAT_RATE'
-              })
-            }}
-          >
-            + New Listing
+            Templates
           </button>
         </div>
+        <button
+          className="btn btn-sm btn-primary"
+          onClick={() => {
+            setView('create')
+            setFormData(blankListing())
+          }}
+        >
+          + New Listing
+        </button>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
@@ -331,7 +350,7 @@ const ListingManager = () => {
                       className="btn btn-sm btn-info"
                       onClick={() => {
                         setSelectedListing(listing)
-                        setFormData(listing)
+                        setFormData({ ...blankListing(), ...listing })
                         setView('edit')
                       }}
                     >
@@ -412,15 +431,13 @@ const ListingManager = () => {
                       className="btn btn-sm btn-info"
                       onClick={() => {
                         setFormData({
+                          ...blankListing(),
                           title: template.title,
                           description: template.description,
-                          price: 0,
-                          quantity: 1,
                           category: template.category,
                           condition: template.condition,
-                          imageUrls: [],
                           shippingCost: template.shippingCost,
-                          shippingType: template.shippingType
+                          shippingType: template.shippingType,
                         })
                         setView('create')
                       }}
@@ -545,6 +562,77 @@ const ListingManager = () => {
                 </select>
               </div>
             </div>
+
+            <fieldset className="form-section" style={{ border: '1px solid var(--border, #e3e6ef)', borderRadius: 8, padding: '0.75rem 1rem', margin: '0.5rem 0' }}>
+              <legend style={{ padding: '0 0.4rem', fontWeight: 600 }}>Trading Card Details</legend>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Sport / Game</label>
+                  <input type="text" name="sport" value={formData.sport} onChange={handleInputChange} placeholder="e.g., Baseball" />
+                </div>
+                <div className="form-group">
+                  <label>Year</label>
+                  <input type="text" name="year" value={formData.year} onChange={handleInputChange} placeholder="e.g., 2021" />
+                </div>
+                <div className="form-group">
+                  <label>Set</label>
+                  <input type="text" name="setName" value={formData.setName} onChange={handleInputChange} placeholder="e.g., Topps Chrome" />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Player / Character</label>
+                  <input type="text" name="player" value={formData.player} onChange={handleInputChange} placeholder="e.g., Mike Trout" />
+                </div>
+                <div className="form-group">
+                  <label>Card Number</label>
+                  <input type="text" name="cardNumber" value={formData.cardNumber} onChange={handleInputChange} placeholder="e.g., 27" />
+                </div>
+                <div className="form-group">
+                  <label>Parallel / Variety</label>
+                  <input type="text" name="parallel" value={formData.parallel} onChange={handleInputChange} placeholder="e.g., Refractor" />
+                </div>
+              </div>
+
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <input type="checkbox" id="graded" name="graded" checked={formData.graded} onChange={handleInputChange} />
+                  <label htmlFor="graded" style={{ margin: 0 }}>Graded (slab)</label>
+                </div>
+                <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <input type="checkbox" id="rookie" name="rookie" checked={formData.rookie} onChange={handleInputChange} />
+                  <label htmlFor="rookie" style={{ margin: 0 }}>Rookie card</label>
+                </div>
+              </div>
+
+              {formData.graded && (
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Grading Company</label>
+                    <select name="gradingCompany" value={formData.gradingCompany} onChange={handleInputChange}>
+                      <option value="">Select grader</option>
+                      <option value="PSA">PSA</option>
+                      <option value="BGS">BGS (Beckett)</option>
+                      <option value="SGC">SGC</option>
+                      <option value="CGC">CGC</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label>Grade</label>
+                    <input type="text" name="grade" value={formData.grade} onChange={handleInputChange} placeholder="e.g., 10" />
+                  </div>
+                  <div className="form-group">
+                    <label>Certification #</label>
+                    <input type="text" name="certNumber" value={formData.certNumber} onChange={handleInputChange} placeholder="Cert number" />
+                  </div>
+                </div>
+              )}
+              <p className="muted" style={{ fontSize: '0.78rem', color: 'var(--text-muted, #6b7280)', margin: '0.3rem 0 0' }}>
+                These feed the eBay item aspects (graded slabs list as "Used/Collectible"). Leave blank for a plain listing.
+              </p>
+            </fieldset>
 
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={loading}>

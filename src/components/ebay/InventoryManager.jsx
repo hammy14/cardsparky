@@ -205,11 +205,10 @@ const InventoryManager = () => {
 
   return (
     <div className="inventory-manager">
-      <div className="inventory-header">
-        <h1>eBay Inventory Manager</h1>
-        <div className="header-actions">
-          <button 
-            className="btn btn-primary"
+      <div className="inventory-header" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
+        <div className="header-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-sm btn-primary"
             onClick={() => {
               setView('create')
               setFormData({
@@ -227,21 +226,21 @@ const InventoryManager = () => {
           >
             + Add Item
           </button>
-          <button 
-            className="btn btn-secondary"
+          <button
+            className="btn btn-sm btn-secondary"
             onClick={() => {
               setView('stats')
               fetchStats()
             }}
           >
-            📊 Statistics
+            Statistics
           </button>
-          <button 
-            className="btn btn-secondary"
+          <button
+            className="btn btn-sm btn-secondary"
             onClick={fetchInventory}
             disabled={loading}
           >
-            🔄 Refresh
+            Refresh
           </button>
         </div>
       </div>
