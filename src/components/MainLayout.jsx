@@ -1,7 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
-export default function MainLayout({ tabs, navGroups, activeTab, onTabChange, topbarLeft, topbarRight, footer, children }) {
+export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTabChange, topbarLeft, topbarRight, footer, children }) {
   const [collapsed, setCollapsed] = useState(false)
+
+  // Which area contains the active tab (for active-state + accordion expand).
+  const areaOf = (tab) => navAreas?.find(a => a.key === tab || a.items.some(i => i.key === tab))?.key
+  const [expanded, setExpanded] = useState(() => areaOf(activeTab))
+  useEffect(() => { const a = areaOf(activeTab); if (a) setExpanded(a) /* eslint-disable-next-line */ }, [activeTab])
 
   const renderItem = (t) => (
     <button
@@ -15,6 +20,44 @@ export default function MainLayout({ tabs, navGroups, activeTab, onTabChange, to
       {!collapsed && t.locked && <span className="sidebar-lock">🔒 {t.requiredTier}</span>}
     </button>
   )
+
+  // Collapsible primary area (Collection/Explore/Sell) or single destination
+  // (Dashboard/Learn/Research). Active area auto-expands; accordion-style.
+  const renderArea = (a) => {
+    const hasItems = a.items.length > 0
+    const isOpen = !collapsed && hasItems && expanded === a.key
+    const areaActive = activeTab === a.key || a.items.some(i => i.key === activeTab)
+    return (
+      <div key={a.key} className="nav-area">
+        <button
+          className={`sidebar-item ${areaActive ? 'sidebar-item-active' : ''}`}
+          title={collapsed ? a.label : undefined}
+          onClick={() => {
+            if (!hasItems) { onTabChange(a.key); return }
+            setExpanded(e => (e === a.key ? null : a.key))
+            if (areaOf(activeTab) !== a.key) {
+              const first = a.items.find(i => !i.locked) || a.items[0]
+              if (first) onTabChange(first.locked ? 'premium' : first.key)
+            }
+          }}
+        >
+          <span className="sidebar-icon">{a.icon}</span>
+          {!collapsed && <span className="sidebar-label">{a.label}</span>}
+          {!collapsed && hasItems && <span className="nav-caret">{isOpen ? '▾' : '▸'}</span>}
+        </button>
+        {isOpen && a.items.map(it => (
+          <button
+            key={it.key}
+            className={`sidebar-subitem ${activeTab === it.key ? 'sidebar-subitem-active' : ''} ${it.locked ? 'sidebar-item-locked' : ''}`}
+            title={it.locked ? `${it.requiredTier} plan — click to upgrade` : undefined}
+            onClick={() => onTabChange(it.locked ? 'premium' : it.key)}
+          >
+            {it.label}{it.locked && <span className="sidebar-lock">🔒</span>}
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   return (
     <div className="layout">
@@ -31,9 +74,19 @@ export default function MainLayout({ tabs, navGroups, activeTab, onTabChange, to
 
       <div className="layout-body">
         {/* Sidebar */}
-        {(navGroups || tabs) && (
+        {(navAreas || navGroups || tabs) && (
           <nav className={`layout-sidebar ${collapsed ? 'layout-sidebar-collapsed' : ''}`}>
-            {navGroups
+            {navAreas
+              ? (<>
+                  <div className="nav-areas-top">{navAreas.filter(a => !a.admin).map(renderArea)}</div>
+                  {navAreas.some(a => a.admin) && (
+                    <div className="nav-areas-admin">
+                      {!collapsed && <div className="sidebar-group-label">Admin</div>}
+                      {navAreas.filter(a => a.admin).map(renderArea)}
+                    </div>
+                  )}
+                </>)
+              : navGroups
               ? navGroups.map(g => (
                   <div key={g.label} className="sidebar-group">
                     {!collapsed && <div className="sidebar-group-label">{g.label}</div>}

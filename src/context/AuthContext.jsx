@@ -118,6 +118,58 @@ export function getNavGroups(user) {
   }).filter(g => g.items.length > 0)
 }
 
+// ── Redesign (project #138): 5 primary AREAS for the sidebar. Areas with
+// sub-items are collapsible; Dashboard/Learn are single destinations; the
+// admin Research workbench is its own admin-only area pinned to the bottom.
+// Account/Plans/Community/Tools move OUT of the sidebar into the header menu.
+export const NAV_AREAS = [
+  { key: 'home',       label: 'Dashboard',  icon: '🏠', items: [] },
+  { key: 'collection', label: 'Collection', icon: '🗂️', items: [
+    { key: 'mycards', label: 'Cards' }, { key: 'wishlist', label: 'Wishlist' }, { key: 'portfolio', label: 'Portfolio' },
+  ] },
+  { key: 'explore',    label: 'Explore',    icon: '🔎', items: [
+    { key: 'setexplorer', label: 'Set Explorer' }, { key: 'search', label: 'Search' }, { key: 'data', label: 'Analysis' },
+  ] },
+  { key: 'sell',       label: 'Sell',       icon: '🏷️', items: [
+    { key: 'ebay', label: 'eBay Manager' }, { key: 'marketplace', label: 'Marketplace' },
+  ] },
+  { key: 'learn',      label: 'Learn',      icon: '🎓', items: [] },
+  { key: 'research',   label: 'Research',   icon: '🛠️', items: [], admin: true },
+]
+
+// Secondary tabs that live in the header account menu, not the sidebar.
+export const ACCOUNT_MENU_TABS = ['premium', 'community', 'tools']
+
+// Build the sidebar areas for a user: filters admin-only areas, resolves each
+// sub-item's label/icon/lock state (above-tier items show locked -> upgrade).
+export function getNavAreas(user) {
+  const isAdmin = user?.role === 'admin'
+  const rank = isAdmin ? Infinity : tierRank(user?.plan || 'explorer')
+  const itemInfo = (key, labelOverride) => {
+    const t = ALL_TABS.find(x => x.key === key)
+    if (!t) return null
+    const minTier = TAB_MIN_TIER[key] || 'explorer'
+    const locked = !isAdmin && tierRank(minTier) > rank
+    return { key, label: labelOverride || t.label, icon: t.icon, locked, requiredTier: TIER_META[minTier]?.label || minTier }
+  }
+  return NAV_AREAS
+    .filter(a => !a.admin || isAdmin)
+    .map(a => ({
+      key: a.key, label: a.label, icon: a.icon, admin: !!a.admin,
+      navKey: a.items.length ? null : a.key,
+      items: a.items.map(it => itemInfo(it.key, it.label)).filter(Boolean),
+    }))
+}
+
+// Which area owns a tab (for active-state + auto-expand).
+export function areaForTab(tab) {
+  for (const a of NAV_AREAS) {
+    if (a.key === tab) return a.key
+    if (a.items.some(it => it.key === tab)) return a.key
+  }
+  return 'home'
+}
+
 const DEFAULT_ROLE_TABS = {
   guest: ['home', 'learn'],
   user:  ['home', 'learn', 'setexplorer', 'research', 'mycards', 'ebay', 'data', 'marketplace', 'cart', 'checkout', 'shipping', 'search', 'wishlist', 'premium', 'portfolio', 'community', 'tools'],

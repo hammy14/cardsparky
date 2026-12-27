@@ -26,7 +26,8 @@ import ToolsPage from './pages/ToolsPage';
 import { LearnHubShell } from './components/LearnHub';
 import CommunityForumPage from './pages/CommunityForumPage';
 import { LiveChatWidget } from './components/LiveChat';
-import { AuthProvider, useAuth, ALL_TABS, getVisibleTabKeys, getNavGroups } from './context/AuthContext';
+import { AuthProvider, useAuth, ALL_TABS, getVisibleTabKeys, getNavAreas } from './context/AuthContext';
+import { CollectionValueChip, AlertsBell, AccountMenu, GlobalSearch, DashboardHero } from './components/shell/Shell';
 
 const MY_CARDS_SUBS = [
   { key: 'all-summary',        label: 'All Card Summary',      component: AllCardSummaryPage },
@@ -113,40 +114,33 @@ function AppContent() {
   if (!currentUser) return <LoginPage />;
 
   const allowedKeys = getVisibleTabKeys(currentUser);
-  const navGroups = getNavGroups(currentUser);
+  const navAreas = getNavAreas(currentUser);
+  const owner = currentUser.owner ?? currentUser.name ?? '';
 
   if (!allowedKeys.includes(activeTab)) setActiveTab('home');
 
-  const roleStyle = r => r === 'admin'
-    ? { background: 'rgba(224,92,75,0.1)', color: 'var(--orange)' }
-    : r === 'guest'
-    ? { background: 'var(--gray-100)', color: 'var(--text-muted)' }
-    : { background: 'rgba(27,42,107,0.1)', color: 'var(--blue)' };
-
   return (
     <MainLayout
-      navGroups={navGroups}
+      navAreas={navAreas}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       topbarLeft={
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <CardSparkyLogo size={34} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <CardSparkyLogo size={30} />
           <h2>CardSparky</h2>
+          <GlobalSearch owner={owner} onNavigate={setActiveTab} />
         </div>
       }
       topbarRight={
         <>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            {currentUser.name}
-            <span className="badge" style={roleStyle(currentUser.role)}>{currentUser.role}</span>
-          </span>
-          <button onClick={() => setDark(d => !d)} title="Toggle theme">{dark ? '☀️' : '🌙'}</button>
-          <button onClick={logout}>Sign Out</button>
+          <CollectionValueChip owner={owner} onNavigate={setActiveTab} />
+          <AlertsBell owner={owner} onNavigate={setActiveTab} />
+          <AccountMenu user={currentUser} dark={dark} onToggleTheme={() => setDark(d => !d)} onNavigate={setActiveTab} onSignOut={logout} />
         </>
       }
       footer={<span>CardSparky · {new Date().getFullYear()}</span>}
     >
-      {activeTab === 'home'     && <div key="home"     className="page-transition"><HomePage onNavigateToSport={() => setActiveTab(currentUser.role === 'admin' ? 'research' : 'setexplorer')} onNavigateToTab={setActiveTab} /></div>}
+      {activeTab === 'home'     && <div key="home"     className="page-transition"><DashboardHero owner={owner} onNavigate={setActiveTab} /><HomePage onNavigateToSport={() => setActiveTab(currentUser.role === 'admin' ? 'research' : 'setexplorer')} onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'learn'     && <div key="learn"    className="page-transition"><LearnHubSection /></div>}
       {activeTab === 'setexplorer' && <div key="setexplorer" className="page-transition"><SetExplorerPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'research'  && <div key="research"  className="page-transition"><ResearchPage /></div>}
