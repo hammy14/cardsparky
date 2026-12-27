@@ -31,6 +31,10 @@ const SITE_ID = process.env.LEARN_SITE_ID || '1'
 const BASE_URL = (process.env.SITE_BASE_URL || 'https://cardsparky.com').replace(/\/$/, '')
 const SITE_NAME = 'CardSparky'
 const ACCENT = '#0271eb'
+// Deep-link tool routes for {{tool: key | Label | params}}. CardSparky's tools
+// are tab-based (no standalone routes), so this is empty — tool tokens degrade to
+// their label text and authors use inline {{widget: key}} embeds instead.
+const TOOLS = {}
 
 const API = `${DENICK}/api/content/learn/${SITE_ID}`
 
@@ -39,15 +43,31 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 // Minimal, safe Markdown -> HTML (dep-free). Escapes first, then a small subset.
 // {{widget: key}} placeholders become a static callout (the live interactive
 // tool renders in the SPA; the static page just needs crawlable context).
+// Turn Learn Hub tokens into plain Markdown before rendering:
+//   {{tool: key | Label | params}} -> [Label →](route?params) when routed, else **Label**
+//   {{widget: key [| params]}}     -> a standalone marker line (rendered as a callout)
+function preprocessTokens(md) {
+  return String(md || '')
+    .replace(/\{\{\s*tool\s*:\s*([a-z0-9-]+)\s*(?:\|([^}]*))?\}\}/gi, (_m, key, rest) => {
+      const parts = (rest || '').split('|')
+      const label = (parts[0] || 'Try it now').trim()
+      const q = (parts[1] || '').trim()
+      const route = TOOLS[key.toLowerCase()]
+      if (route) return `[${label} →](${q ? `${route}?${q}` : route})`
+      return `**${label}**`
+    })
+    .replace(/\{\{\s*widget\s*:\s*([a-z0-9-]+)\s*(?:\|[^}]*)?\}\}/gi, (_m, key) => `\n\n{{widget:${key.toLowerCase()}}}\n\n`)
+}
+
 function renderMarkdown(md) {
-  const lines = String(md || '').replace(/\r\n/g, '\n').split('\n')
+  const lines = preprocessTokens(md).replace(/\r\n/g, '\n').split('\n')
   const out = []
   let para = [], list = null
   const inline = (t) => esc(t)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
   const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = [] } }
   const flushList = () => { if (list) { out.push(`<${list.type}>${list.items.map(i => `<li>${inline(i)}</li>`).join('')}</${list.type}>`); list = null } }
   for (const raw of lines) {
