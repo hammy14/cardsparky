@@ -62,10 +62,11 @@ const ListingManager = () => {
 
   // Fetch templates
   const fetchTemplates = async () => {
+    if (!owner) { setTemplates([]); return }
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/listings/templates')
+      const response = await fetch(`/api/ebay/listings/templates?owner=${encodeURIComponent(owner)}`)
       if (!response.ok) throw new Error('Failed to fetch templates')
       const data = await response.json()
       setTemplates(data.templates || [])
@@ -76,14 +77,15 @@ const ListingManager = () => {
     }
   }
 
-  // Load data on component mount
+  // Load data on component mount (and when view or signed-in owner changes)
   useEffect(() => {
     if (view === 'drafts') {
       fetchListings()
     } else if (view === 'templates') {
       fetchTemplates()
     }
-  }, [view])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, owner])
 
   // Handle form input changes
   const handleInputChange = (e) => {
@@ -147,7 +149,7 @@ const ListingManager = () => {
       const response = await fetch('/api/ebay/listings/templates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(templateForm)
+        body: JSON.stringify({ ...templateForm, owner })
       })
       if (!response.ok) throw new Error('Failed to create template')
       
@@ -221,7 +223,7 @@ const ListingManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/ebay/listings/templates/${templateName}`, {
+      const response = await fetch(`/api/ebay/listings/templates/${encodeURIComponent(templateName)}?owner=${encodeURIComponent(owner)}`, {
         method: 'DELETE'
       })
       if (!response.ok) throw new Error('Failed to delete template')

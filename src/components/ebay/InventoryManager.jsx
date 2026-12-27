@@ -4,13 +4,18 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import './InventoryManager.css'
 
 const InventoryManager = () => {
+  const { currentUser } = useAuth()
+  const owner = currentUser?.owner ?? currentUser?.name ?? ''
+  const q = () => `owner=${encodeURIComponent(owner)}`
   const [inventory, setInventory] = useState([])
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [notConnected, setNotConnected] = useState(false)
   const [view, setView] = useState('list') // 'list', 'create', 'edit', 'stats'
   const [selectedItem, setSelectedItem] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -31,11 +36,14 @@ const InventoryManager = () => {
 
   // Fetch inventory items
   const fetchInventory = async () => {
+    if (!owner) { setInventory([]); return }
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/inventory')
+      const response = await fetch(`/api/ebay/inventory?${q()}`)
+      if (response.status === 409) { setNotConnected(true); setInventory([]); return }
       if (!response.ok) throw new Error('Failed to fetch inventory')
+      setNotConnected(false)
       const data = await response.json()
       setInventory(data.items || [])
     } catch (err) {
@@ -47,11 +55,14 @@ const InventoryManager = () => {
 
   // Fetch inventory statistics
   const fetchStats = async () => {
+    if (!owner) { setStats(null); return }
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/inventory/stats')
+      const response = await fetch(`/api/ebay/inventory/stats?${q()}`)
+      if (response.status === 409) { setNotConnected(true); setStats(null); return }
       if (!response.ok) throw new Error('Failed to fetch statistics')
+      setNotConnected(false)
       const data = await response.json()
       setStats(data)
     } catch (err) {
@@ -61,11 +72,12 @@ const InventoryManager = () => {
     }
   }
 
-  // Load data on component mount
+  // Load data on component mount (and when the signed-in owner resolves)
   useEffect(() => {
     fetchInventory()
     fetchStats()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner])
 
   // Handle form input changes
   const handleInputChange = (e) => {
@@ -85,7 +97,7 @@ const InventoryManager = () => {
       const response = await fetch('/api/ebay/inventory', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({ ...formData, owner })
       })
       if (!response.ok) throw new Error('Failed to create inventory item')
       
@@ -119,7 +131,7 @@ const InventoryManager = () => {
       const response = await fetch(`/api/ebay/inventory/${selectedItem.sku}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({ ...formData, owner })
       })
       if (!response.ok) throw new Error('Failed to update inventory item')
       
@@ -141,7 +153,7 @@ const InventoryManager = () => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/ebay/inventory/${sku}`, {
+      const response = await fetch(`/api/ebay/inventory/${sku}?${q()}`, {
         method: 'DELETE'
       })
       if (!response.ok) throw new Error('Failed to delete inventory item')
@@ -163,7 +175,7 @@ const InventoryManager = () => {
       const response = await fetch(`/api/ebay/inventory/${sku}/quantity`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quantity: newQuantity })
+        body: JSON.stringify({ quantity: newQuantity, owner })
       })
       if (!response.ok) throw new Error('Failed to update quantity')
       
@@ -235,6 +247,13 @@ const InventoryManager = () => {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+
+      {notConnected && (
+        <div className="alert alert-info" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <span>Connect your eBay seller account to manage inventory and see statistics.</span>
+          <a className="btn btn-primary" href={`/api/ebay/oauth/login?owner=${encodeURIComponent(owner)}`}>Connect eBay</a>
+        </div>
+      )}
 
       {view === 'list' && (
         <div className="inventory-list-view">

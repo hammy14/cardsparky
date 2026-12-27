@@ -4,13 +4,18 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import './OrderManager.css'
 
 const OrderManager = () => {
+  const { currentUser } = useAuth()
+  const owner = currentUser?.owner ?? currentUser?.name ?? ''
+  const q = () => `owner=${encodeURIComponent(owner)}`
   const [orders, setOrders] = useState([])
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [notConnected, setNotConnected] = useState(false)
   const [view, setView] = useState('list') // 'list', 'details', 'stats'
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [filterStatus, setFilterStatus] = useState('ALL')
@@ -26,11 +31,14 @@ const OrderManager = () => {
 
   // Fetch orders
   const fetchOrders = async () => {
+    if (!owner) { setOrders([]); return }
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/orders')
+      const response = await fetch(`/api/ebay/orders?${q()}`)
+      if (response.status === 409) { setNotConnected(true); setOrders([]); return }
       if (!response.ok) throw new Error('Failed to fetch orders')
+      setNotConnected(false)
       const data = await response.json()
       setOrders(data.orders || [])
     } catch (err) {
@@ -42,11 +50,14 @@ const OrderManager = () => {
 
   // Fetch order statistics
   const fetchStats = async () => {
+    if (!owner) { setStats(null); return }
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/ebay/orders/stats/30')
+      const response = await fetch(`/api/ebay/orders/stats/30?${q()}`)
+      if (response.status === 409) { setNotConnected(true); setStats(null); return }
       if (!response.ok) throw new Error('Failed to fetch statistics')
+      setNotConnected(false)
       const data = await response.json()
       setStats(data)
     } catch (err) {
@@ -56,18 +67,19 @@ const OrderManager = () => {
     }
   }
 
-  // Load data on component mount
+  // Load data on component mount (and when the signed-in owner resolves)
   useEffect(() => {
     fetchOrders()
     fetchStats()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner])
 
   // Get order details
   const handleViewDetails = async (orderId) => {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/ebay/orders/${orderId}`)
+      const response = await fetch(`/api/ebay/orders/${orderId}?${q()}`)
       if (!response.ok) throw new Error('Failed to fetch order details')
       const data = await response.json()
       setSelectedOrder(data.order)
@@ -90,7 +102,7 @@ const OrderManager = () => {
       const response = await fetch(`/api/ebay/orders/${selectedOrder.orderId}/fulfillment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fulfillmentForm)
+        body: JSON.stringify({ ...fulfillmentForm, owner })
       })
       if (!response.ok) throw new Error('Failed to create fulfillment')
 
@@ -152,6 +164,13 @@ const OrderManager = () => {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+
+      {notConnected && (
+        <div className="alert alert-info" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <span>Connect your eBay seller account to see your orders and statistics.</span>
+          <a className="btn btn-primary" href={`/api/ebay/oauth/login?owner=${encodeURIComponent(owner)}`}>Connect eBay</a>
+        </div>
+      )}
 
       {view === 'list' && (
         <div className="order-list-view">

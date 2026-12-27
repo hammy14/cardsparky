@@ -4210,6 +4210,16 @@ async function resolveEbayUser(req, res) {
   return userId
 }
 
+// Turn an eBay service error into a clean, actionable response. When the seller
+// hasn't connected (or finished setting up) their eBay account, return 409 with
+// a connect hint so the UI can prompt "Connect your eBay account" instead of
+// showing a scary "Failed to fetch" 500. Anything else is a real 500.
+function sendEbayError(res, err) {
+  if (err?.code === 'EBAY_NOT_CONNECTED') return res.status(409).json({ error: err.message, code: err.code, connectUrl: '/api/ebay/oauth/login' })
+  if (err?.code === 'EBAY_SELLER_NOT_READY') return res.status(409).json({ error: err.message, code: err.code, missing: err.missing })
+  return res.status(500).json({ error: err.message })
+}
+
 app.get('/api/ebay/inventory', async (req, res) => {
   try {
     const userId = await resolveEbayUser(req, res)
@@ -4219,7 +4229,7 @@ app.get('/api/ebay/inventory', async (req, res) => {
     const result = await service.getInventoryItems(req.query)
     res.json(result)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendEbayError(res, err)
   }
 })
 
@@ -4360,7 +4370,7 @@ app.get('/api/ebay/inventory/stats', async (req, res) => {
     const result = await service.getInventoryStats()
     res.json(result)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendEbayError(res, err)
   }
 })
 
@@ -4579,6 +4589,101 @@ app.post('/api/ebay/listings/drafts/:id/publish', async (req, res) => {
   }
 })
 
+// ── eBay listing TEMPLATES (task #2665) ────────────────────────────────────────
+// Reusable listing presets, stored LOCALLY in our DB (eBay has no template
+// resource). A template pre-fills the Create Listing form; it is not pushed to
+// eBay by itself. One row per (owner, name). Owner-scoped like drafts.
+let _ebayListingTemplatesReady = false
+async function ensureEbayListingTemplates() {
+  if (_ebayListingTemplatesReady || !pools['IndCards']) return
+  await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS ebay_card_listing_templates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner VARCHAR(25) NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    title VARCHAR(120) NULL,
+    description TEXT NULL,
+    category VARCHAR(120) NULL,
+    \`condition\` VARCHAR(30) NOT NULL DEFAULT 'NEW',
+    shipping_cost DECIMAL(10,2) NOT NULL DEFAULT 0,
+    shipping_type VARCHAR(20) NOT NULL DEFAULT 'FLAT_RATE',
+    aspects JSON NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_owner_name (owner, name),
+    KEY idx_owner (owner)
+  )`).catch(() => {})
+  _ebayListingTemplatesReady = true
+}
+// Shape a DB row to the camelCase fields the frontend expects.
+function templateRowToApi(r) {
+  return {
+    id: r.id, name: r.name, title: r.title, description: r.description,
+    category: r.category, condition: r.condition,
+    shippingCost: r.shipping_cost != null ? Number(r.shipping_cost) : 0,
+    shippingType: r.shipping_type, aspects: parseJsonCol(r.aspects, {}),
+  }
+}
+
+// List the caller's templates
+app.get('/api/ebay/listings/templates', async (req, res) => {
+  const owner = req.query.owner
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingTemplates()
+    const [rows] = await pools['IndCards'].query(
+      `SELECT * FROM ebay_card_listing_templates WHERE LOWER(owner) = LOWER(?) ORDER BY updated_at DESC`, [owner]
+    )
+    res.json({ templates: rows.map(templateRowToApi) })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Create or update a template (upsert by owner + name)
+app.post('/api/ebay/listings/templates', async (req, res) => {
+  const { owner, name, title, description, category, condition, shippingCost, shippingType, aspects } = req.body || {}
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'name is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingTemplates()
+    const [result] = await pools['IndCards'].query(
+      `INSERT INTO ebay_card_listing_templates
+        (owner, name, title, description, category, \`condition\`, shipping_cost, shipping_type, aspects)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+        title = VALUES(title), description = VALUES(description), category = VALUES(category),
+        \`condition\` = VALUES(\`condition\`), shipping_cost = VALUES(shipping_cost),
+        shipping_type = VALUES(shipping_type), aspects = VALUES(aspects)`,
+      [owner, String(name).slice(0, 80), title ? String(title).slice(0, 120) : null, description || null,
+       category || null, condition || 'NEW', Number(shippingCost) || 0, shippingType || 'FLAT_RATE',
+       aspects != null ? JSON.stringify(aspects) : null]
+    )
+    res.json({ ok: true, id: result.insertId || null })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Delete a template by name
+app.delete('/api/ebay/listings/templates/:name', async (req, res) => {
+  const owner = req.query.owner || req.body?.owner
+  if (!owner) return res.status(400).json({ error: 'owner is required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    await ensureEbayListingTemplates()
+    const [result] = await pools['IndCards'].query(
+      `DELETE FROM ebay_card_listing_templates WHERE LOWER(owner) = LOWER(?) AND name = ?`,
+      [owner, req.params.name]
+    )
+    if (!result.affectedRows) return res.status(404).json({ error: 'Template not found' })
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // ── eBay Phase 2: Order Management ─────────────────────────────────────────────
 import EbayOrderService from './src/services/ebayOrder.js'
 
@@ -4594,7 +4699,7 @@ app.get('/api/ebay/orders', async (req, res) => {
     const result = await service.getOrders(req.query)
     res.json(result)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendEbayError(res, err)
   }
 })
 
@@ -4738,7 +4843,7 @@ app.get('/api/ebay/orders/stats/:days', async (req, res) => {
     const result = await service.getOrderStats(parseInt(req.params.days))
     res.json(result)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendEbayError(res, err)
   }
 })
 
