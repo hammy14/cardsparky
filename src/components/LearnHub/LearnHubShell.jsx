@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { PageHeader } from '../MainLayout'
 import { CATEGORIES, getSection, getCategoriesWithSections, getByCategory, navigateToSection, searchSections, getRelated } from './learnRegistry'
+import { useCmsPublishedSlugs } from './cmsLearn'
+import CmsArticle from './CmsArticle'
 import ArticleLayout from './ArticleLayout'
 import { touchStreak, getStats, syncFromServer, markComplete } from './learnProgress'
 import { setLearnHead } from './seo'
@@ -35,6 +37,7 @@ function LevelPill({ level }) {
 
 export default function LearnHubShell() {
   const [activeSection, setActiveSection] = useState(readSectionFromUrl)
+  const cmsPublished = useCmsPublishedSlugs() // Set of slugs published in the Denick CMS for this site
   const [query, setQuery] = useState('')
   const [levelFilter, setLevelFilter] = useState('All')
   const [activeCategory, setActiveCategory] = useState('all')
@@ -91,7 +94,13 @@ export default function LearnHubShell() {
           {cat && <><span style={{ color: 'var(--text-muted)' }}>{cat.icon} {cat.label}</span><span style={{ color: 'var(--text-muted)' }}>/</span></>}
           <span style={{ fontWeight: 600 }}>{section.title}</span>
         </nav>
-        {Component ? (
+        {cmsPublished.has(section.key) ? (
+          // CMS-fed: this section is published in the Denick CMS — render it via
+          // the shared engine. Existing React page stays as the fallback below.
+          <ArticleLayout section={section} related={related} onNavigate={openSection}>
+            <CmsArticle slug={section.key} onRedirect={(to) => openSection(to)} />
+          </ArticleLayout>
+        ) : Component ? (
           <ArticleLayout section={section} related={related} onNavigate={openSection}>
             <Component getByCategory={getByCategory} navigateToSection={navigateToSection} categoriesWithSections={getCategoriesWithSections()} />
           </ArticleLayout>

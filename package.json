@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "postbuild": "node scripts/prerender-learn.js",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest --run",

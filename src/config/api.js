@@ -15,6 +15,7 @@ export const API = {
 
   // Denick public content API + this site's id in the Denick site registry.
   CONTENT: `${DENICK_BASE}/api/content`,
+  DENICK: DENICK_BASE, // base for the Learn Hub render package (appends /api/content/learn/…)
   SITE_ID: 1,
 
   // Helper to build database-specific URLs
