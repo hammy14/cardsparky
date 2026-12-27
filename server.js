@@ -2206,6 +2206,27 @@ app.get('/api/mycards/purchase-summary', async (req, res) => {
   }
 })
 
+// Cards in one purchase group (#2691) — drives the expandable carrot in the
+// Purchase Name tab. Owner-scoped; `name` is the exact PurchaseName ('' = none).
+app.get('/api/mycards/by-purchase', async (req, res) => {
+  const { owner, name = '' } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
+  try {
+    const [rows] = await pools['IndCards'].query(
+      `SELECT ID, Sport, Year, Card, Name, Number, Type, ProductType, Qty, UngradedPrice, Cost,
+              GradingCompany, Grade, sportscardspro_id, pricecharting_id
+         FROM CardValue
+        WHERE LOWER(Owner) = LOWER(?) AND IFNULL(PurchaseName, '') = ?
+        ORDER BY Card, CAST(Number AS SIGNED), Number`,
+      [owner, name]
+    )
+    res.json({ rows })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // ── My Cards - Player Summary ───────────────────────────────────────────────
 app.get('/api/mycards/player-summary', async (req, res) => {
   const { owner, sport, name } = req.query
@@ -5068,20 +5089,30 @@ app.use('/api/community-forum', createCommunityForumRouter(pools))
 // (same guard shape as /api/mycards). Backs the Learn Hub progress bar, the
 // completion matrix, and cross-device sync. Lives in the Auth DB.
 let learnTablesReady = false
+// Central Learn Hub progress store lives in the shared tex7275_Auth DB, keyed per
+// (owner, site_id, section_key) so sites don't collide on shared keys (#2656).
+// This site's id in the Denick registry (CardSparky = 1).
+const LEARN_SITE_ID = parseInt(process.env.AFFILIATE_SITE_ID || '1', 10)
 async function ensureLearnTables() {
   if (learnTablesReady || !pools['Auth']) return
+  // Fresh installs get site_id built in; existing tables gain it via
+  // scripts/migrate-learn-progress-siteid.cjs (run once at deploy, before the
+  // site backend serves /api/learn). Both paths converge to the same schema.
   await pools['Auth'].query(`CREATE TABLE IF NOT EXISTS learn_progress (
     id INT AUTO_INCREMENT PRIMARY KEY,
     owner VARCHAR(191) NOT NULL,
+    site_id INT NOT NULL DEFAULT 1,
     section_key VARCHAR(100) NOT NULL,
     completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uniq_owner_section (owner, section_key),
+    UNIQUE KEY uniq_owner_site_section (owner, site_id, section_key),
     INDEX idx_owner (owner)
   ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`).catch(() => {})
   await pools['Auth'].query(`CREATE TABLE IF NOT EXISTS learn_streak (
-    owner VARCHAR(191) PRIMARY KEY,
+    owner VARCHAR(191) NOT NULL,
+    site_id INT NOT NULL DEFAULT 1,
     last_date DATE NULL,
-    count INT NOT NULL DEFAULT 0
+    count INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (owner, site_id)
   ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`).catch(() => {})
   learnTablesReady = true
 }
@@ -5094,8 +5125,8 @@ app.get('/api/learn/progress', async (req, res) => {
   if (!pools['Auth']) return res.json({ completed: [], streak: 0 })
   try {
     await ensureLearnTables()
-    const [rows] = await pools['Auth'].query('SELECT section_key FROM learn_progress WHERE owner = ?', [owner])
-    const [[s]] = await pools['Auth'].query('SELECT last_date, count FROM learn_streak WHERE owner = ?', [owner]).catch(() => [[null]])
+    const [rows] = await pools['Auth'].query('SELECT section_key FROM learn_progress WHERE owner = ? AND site_id = ?', [owner, LEARN_SITE_ID])
+    const [[s]] = await pools['Auth'].query('SELECT last_date, count FROM learn_streak WHERE owner = ? AND site_id = ?', [owner, LEARN_SITE_ID]).catch(() => [[null]])
     let streak = 0
     if (s && s.last_date) {
       const last = new Date(s.last_date).setHours(0, 0, 0, 0)
@@ -5115,9 +5146,9 @@ app.post('/api/learn/progress/bulk', async (req, res) => {
   if (!keys.length) return res.json({ ok: true, added: 0 })
   try {
     await ensureLearnTables()
-    const values = keys.map(() => '(?, ?)').join(', ')
-    const params = keys.flatMap(k => [owner, k.slice(0, 100)])
-    await pools['Auth'].query(`INSERT IGNORE INTO learn_progress (owner, section_key) VALUES ${values}`, params)
+    const values = keys.map(() => '(?, ?, ?)').join(', ')
+    const params = keys.flatMap(k => [owner, LEARN_SITE_ID, k.slice(0, 100)])
+    await pools['Auth'].query(`INSERT IGNORE INTO learn_progress (owner, site_id, section_key) VALUES ${values}`, params)
     res.json({ ok: true, added: keys.length })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
@@ -5129,7 +5160,7 @@ app.post('/api/learn/progress/:key', async (req, res) => {
   if (!key) return res.status(400).json({ error: 'key required' })
   try {
     await ensureLearnTables()
-    await pools['Auth'].query('INSERT IGNORE INTO learn_progress (owner, section_key) VALUES (?, ?)', [owner, key])
+    await pools['Auth'].query('INSERT IGNORE INTO learn_progress (owner, site_id, section_key) VALUES (?, ?, ?)', [owner, LEARN_SITE_ID, key])
     res.json({ ok: true })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
@@ -5140,7 +5171,7 @@ app.delete('/api/learn/progress/:key', async (req, res) => {
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   try {
     await ensureLearnTables()
-    await pools['Auth'].query('DELETE FROM learn_progress WHERE owner = ? AND section_key = ?', [owner, key])
+    await pools['Auth'].query('DELETE FROM learn_progress WHERE owner = ? AND site_id = ? AND section_key = ?', [owner, LEARN_SITE_ID, key])
     res.json({ ok: true })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
@@ -5151,7 +5182,7 @@ app.post('/api/learn/streak/touch', async (req, res) => {
   if (!pools['Auth']) return res.json({ streak: 0 })
   try {
     await ensureLearnTables()
-    const [[s]] = await pools['Auth'].query('SELECT last_date, count FROM learn_streak WHERE owner = ?', [owner]).catch(() => [[null]])
+    const [[s]] = await pools['Auth'].query('SELECT last_date, count FROM learn_streak WHERE owner = ? AND site_id = ?', [owner, LEARN_SITE_ID]).catch(() => [[null]])
     const today = new Date(); today.setHours(0, 0, 0, 0)
     let count = 1
     if (s && s.last_date) {
@@ -5163,8 +5194,8 @@ app.post('/api/learn/streak/touch', async (req, res) => {
     }
     const todayStr = today.toISOString().slice(0, 10)
     await pools['Auth'].query(
-      'INSERT INTO learn_streak (owner, last_date, count) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE last_date=VALUES(last_date), count=VALUES(count)',
-      [owner, todayStr, count]
+      'INSERT INTO learn_streak (owner, site_id, last_date, count) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE last_date=VALUES(last_date), count=VALUES(count)',
+      [owner, LEARN_SITE_ID, todayStr, count]
     )
     res.json({ streak: count })
   } catch (err) { res.status(500).json({ error: err.message }) }

@@ -6,7 +6,7 @@ import { ArticleBody } from './renderBody.jsx'
 
 const DEFAULT_TOKENS = { accent: '#0271eb', levelBg: '#eef4fe', levelFg: '#0b1f3a', maxWidth: 820 }
 
-export default function LearnArticleView({ article, widgets = {}, tokens = {} }) {
+export default function LearnArticleView({ article, widgets = {}, tools = {}, tokens = {} }) {
   if (!article) return null
   const t = { ...DEFAULT_TOKENS, ...tokens }
   return (
@@ -18,7 +18,7 @@ export default function LearnArticleView({ article, widgets = {}, tokens = {} })
         <h1 style={{ color: t.accent, margin: '0.25rem 0' }}>{article.title}</h1>
         {article.excerpt && <p className="learnhub-excerpt" style={{ color: '#5b6472', fontSize: '1.05rem' }}>{article.excerpt}</p>}
       </header>
-      <ArticleBody body={article.body} widgets={widgets} />
+      <ArticleBody body={article.body} widgets={widgets} tools={tools} />
     </article>
   )
 }
