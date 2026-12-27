@@ -206,10 +206,12 @@ class EbayApiClient {
    * Get inventory items
    */
   async getInventoryItems(options = {}) {
+    // Only limit/offset are valid for this eBay endpoint. Do NOT spread caller
+    // options (routes pass req.query, which includes our own `owner` param and
+    // would make eBay 400 on the unknown query parameter).
     const params = new URLSearchParams({
       limit: options.limit || 25,
       offset: options.offset || 0,
-      ...options,
     })
 
     return this.request('GET', `/sell/inventory/v1/inventory_item?${params}`)
@@ -360,11 +362,13 @@ class EbayApiClient {
    * Get orders
    */
   async getOrders(options = {}) {
+    // Whitelist eBay-valid params only. Routes pass req.query (which includes
+    // our own `owner`); forwarding unknown params makes eBay 400.
     const params = new URLSearchParams({
       limit: options.limit || 25,
       offset: options.offset || 0,
-      ...options,
     })
+    if (options.filter) params.set('filter', options.filter)
 
     return this.request('GET', `/sell/fulfillment/v1/order?${params}`)
   }
