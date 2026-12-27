@@ -26,8 +26,11 @@ Four intents × two sizes, one shared stylesheet. Map existing classes to these 
 
 Migration map: `btn-save` → `.btn .btn--primary`; `btn-cancel` (as a real cancel) → `.btn .btn--secondary`; `btn-cancel` (as a toolbar action like Refresh/Export) → `.btn .btn--ghost .btn--sm`; `btn-remove`/`btn-void` → `.btn --danger`; one-offs fold into the four intents.
 
-## Scope of this task
-This is the audit + proposal only (no code changes). The adjacent My Cards work in this project (Individual Cards Export dropdown, Purchase Name toggle) already leans toward the "toolbar = ghost/segmented, not pill-buttons" direction and can serve as the starting reference. Implementing the `.btn--*` system and migrating call sites is the follow-up below.
+## Status
+**Implemented (project #138, task 2698):** the `.btn` base + `.btn--primary/secondary/ghost/danger` + `.btn--sm`/`.btn--block` and the `.segmented` sub-nav control now live in `src/styles/global.css`. The migration map below is the guide for task 2699 (swapping legacy `btn-save`/`btn-cancel`/one-offs to these). Until a call site is migrated it keeps its old class/look; new redesign chrome uses the new system directly.
+
+## Scope of the audit
+This section is the audit + proposal (no call-site changes here — that's 2699). The adjacent My Cards work in this project (Individual Cards Export dropdown, Purchase Name toggle) already leans toward the "toolbar = ghost/segmented, not pill-buttons" direction and can serve as the starting reference. Implementing the `.btn--*` system and migrating call sites is the follow-up below.
 
 ## Suggested follow-up tasks
 - Add the `.btn`/`.btn--*` + `.segmented` system to the shared stylesheet with docs. [S]

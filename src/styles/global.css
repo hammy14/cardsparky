@@ -1705,3 +1705,45 @@ a.home-tile:hover,
   /* Below the rail breakpoint, drop the TOC so the body uses the full width. */
   .learn-article-toc { display: none; }
 }
+
+/* =====================================================================
+   Button + segmented component system (project #138, task 2698)
+   One base + four intents + sizes. Sub-navigation uses .segmented, which
+   is deliberately styled UNLIKE a button so toolbar actions never read as
+   tabs. Migrate legacy btn-save/btn-cancel/one-offs to these (task 2699).
+   ===================================================================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  font-family: inherit; font-size: 0.86rem; font-weight: 600; line-height: 1;
+  padding: 0.5rem 0.85rem; border-radius: 9px; border: 1px solid transparent;
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-glow); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn--primary { background: var(--brand); color: #fff; }
+.btn--primary:hover:not(:disabled) { background: var(--brand-hover); }
+
+.btn--secondary { background: var(--card); color: var(--text); border-color: var(--border); }
+.btn--secondary:hover:not(:disabled) { background: var(--gray-50); border-color: var(--gray-300, #cbd2e0); }
+
+.btn--ghost { background: transparent; color: var(--text-muted); border-color: transparent; padding: 0.4rem 0.6rem; }
+.btn--ghost:hover:not(:disabled) { background: var(--gray-50); color: var(--text); }
+
+.btn--danger { background: var(--card); color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--red) 10%, transparent); }
+
+.btn--sm { padding: 0.32rem 0.6rem; font-size: 0.78rem; border-radius: 8px; }
+.btn--block { width: 100%; }
+
+/* Segmented control for sub-navigation — NOT a button. */
+.segmented { display: inline-flex; background: var(--gray-50, #f1f3f9); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+.segmented button, .segmented a {
+  border: none; background: transparent; color: var(--text-muted);
+  font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  padding: 0.35rem 0.8rem; border-radius: 7px; text-decoration: none;
+}
+.segmented button.active, .segmented a.active {
+  background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
