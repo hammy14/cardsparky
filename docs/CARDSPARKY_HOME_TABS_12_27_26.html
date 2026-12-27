@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardSparky Home — sub-tabs & data flow</title>
+<style>
+  :root{--ink:#1a1d29;--muted:#6b7280;--bd:#e3e6ef;--bg:#f4f6fb;--brand:#1b2a6b;--green:#1e8e4e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:1.5rem}
+  h1{font-size:1.5rem;margin:.2rem 0}
+  .sub{color:var(--muted);margin:0 0 1.5rem}
+  .card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:1rem 1.15rem;margin-bottom:1rem}
+  .card h2{font-size:1.05rem;margin:0 0 .3rem}
+  .flow{font-family:ui-monospace,Menlo,monospace;font-size:.82rem;background:#f1f3f9;border:1px solid var(--bd);border-radius:8px;padding:.4rem .6rem;color:#33406b;display:inline-block;margin-top:.4rem}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--brand);background:rgba(27,42,107,.1);border-radius:999px;padding:1px 8px;margin-left:.4rem;vertical-align:middle}
+  table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:.5rem}
+  th,td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--bd);vertical-align:top}
+  th{color:var(--muted);font-size:.72rem;text-transform:uppercase}
+  code{background:#f1f3f9;border-radius:4px;padding:1px 5px;font-size:.82rem}
+  .note{font-size:.82rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CardSparky Home — sub-tabs &amp; data flow</h1>
+  <p class="sub">Project #137 (task 2697). What each section of the Home page shows and where its data comes from. CardSparky is a client-rendered SPA; the backend API runs at <code>/api/*</code> (pm2 <code>cardsparky-api</code>), and some content is pulled cross-site from the Denick content hub.</p>
+
+  <div class="card">
+    <h2>Collection KPIs <span class="tag">top of page</span></h2>
+    <p>The hero stat row: My Cards (count), Est. Value, Profit / Loss, Sports, Top Sport.</p>
+    <p class="flow">GET /api/mycards/summary?owner=&lt;you&gt;</p>
+    <p class="note">Owner-scoped aggregate over your CardValue rows (IndCards DB). Reflects your real collection, computed server-side.</p>
+  </div>
+
+  <div class="card">
+    <h2>Announcements &amp; Tips <span class="tag">content hub</span></h2>
+    <p>Site announcements and rotating collector tips.</p>
+    <p class="flow">useSiteContent() → denick.com/api/content/public/{siteId}</p>
+    <p class="note">Managed centrally in the Denick Admin Portal (content hub) and fetched per site. Same source that serves News &amp; affiliate cards below.</p>
+  </div>
+
+  <div class="card">
+    <h2>Discover tabs <span class="tag">secondary tab bar</span></h2>
+    <p>A sub-tab bar (role="tablist") grouping the discovery sections so the page isn't one long scroll. Tabs present depend on which sections are enabled for the site/role:</p>
+    <table>
+      <thead><tr><th>Tab</th><th>Shows</th><th>Data source</th></tr></thead>
+      <tbody>
+        <tr><td>📈 Market Movers</td><td>Cards/players with notable recent price movement</td><td>Market-movers section data (derived from recorded price history)</td></tr>
+        <tr><td>👥 Community Activity</td><td>Anonymized platform activity</td><td><code>useCommunityActivity()</code></td></tr>
+        <tr><td>🔥 Most Collected Players</td><td>Trending/most-collected players</td><td><code>useCommunityActivity()</code> (trendingPlayers)</td></tr>
+        <tr><td>🆕 New &amp; Recent Sets</td><td>Recent release sets (optionally by sport)</td><td><code>useNewReleases(sport)</code></td></tr>
+        <tr><td>📰 Hobby News</td><td>Hobby news headlines</td><td>content hub <code>news</code> (via useSiteContent)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Recently viewed sports</h2>
+    <p>Quick links back to sports you looked at recently.</p>
+    <p class="flow">GET /api/mycards/recent-views?item_type=sport</p>
+    <p class="note">Owner-scoped recent-view log.</p>
+  </div>
+
+  <div class="card">
+    <h2>Newsletter signup</h2>
+    <p>Email capture for new releases / price moves / grading tips.</p>
+    <p class="flow">POST /api/newsletter/subscribe</p>
+  </div>
+
+  <div class="card">
+    <h2>Affiliate cards</h2>
+    <p>Curated affiliate links.</p>
+    <p class="flow">useSiteContent() → content hub affiliates</p>
+    <p class="note">Affiliate tracking IDs themselves come from the Denick affiliate settings (see the eBay/affiliate work); these cards are the curated placements.</p>
+  </div>
+
+  <p class="note">Generated 12/27/26. If a Discover tab doesn't appear, its section isn't enabled for the current site/role, or its hook returned no data (the section hides itself when empty).</p>
+</div>
+</body>
+</html>
