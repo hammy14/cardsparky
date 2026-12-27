@@ -171,9 +171,11 @@ class EbayOrderService {
         throw new Error('Start date and end date are required')
       }
 
+      // eBay Fulfillment API filter field is lowercase `creationdate`
+      // (camelCase `creationDate` returns HTTP 400 invalid filter).
       const orders = await this.getOrders({
         ...options,
-        filter: `creationDate:[${startDate}..${endDate}]`,
+        filter: `creationdate:[${startDate}..${endDate}]`,
       })
 
       return {

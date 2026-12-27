@@ -4233,6 +4233,21 @@ app.get('/api/ebay/inventory', async (req, res) => {
   }
 })
 
+// NOTE: /stats must be declared BEFORE /:sku, otherwise Express matches
+// /api/ebay/inventory/stats as :sku="stats" and calls getInventoryItem("stats").
+app.get('/api/ebay/inventory/stats', async (req, res) => {
+  try {
+    const userId = await resolveEbayUser(req, res)
+    if (!userId) return
+    const oauth = await getEbayOAuth()
+    const service = new EbayInventoryService(oauth, userId)
+    const result = await service.getInventoryStats()
+    res.json(result)
+  } catch (err) {
+    sendEbayError(res, err)
+  }
+})
+
 app.get('/api/ebay/inventory/:sku', async (req, res) => {
   try {
     const userId = await resolveEbayUser(req, res)
@@ -4242,7 +4257,7 @@ app.get('/api/ebay/inventory/:sku', async (req, res) => {
     const result = await service.getInventoryItem(req.params.sku)
     res.json(result)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendEbayError(res, err)
   }
 })
 
@@ -4355,22 +4370,6 @@ app.post('/api/ebay/inventory/sync', async (req, res) => {
     res.json(result)
   } catch (err) {
     res.status(500).json({ error: err.message })
-  }
-})
-
-app.get('/api/ebay/inventory/stats', async (req, res) => {
-  try {
-    const userId = await resolveEbayUser(req, res)
-
-    if (!userId) return
-
-    const oauth = await getEbayOAuth()
-
-    const service = new EbayInventoryService(oauth, userId)
-    const result = await service.getInventoryStats()
-    res.json(result)
-  } catch (err) {
-    sendEbayError(res, err)
   }
 })
 
