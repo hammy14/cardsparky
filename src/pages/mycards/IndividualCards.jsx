@@ -370,6 +370,8 @@ function IndividualCardsInner({ selectedSport = '' }) {
   })
   const [showColMenu, setShowColMenu] = useState(false)
   const colMenuRef = useRef(null)
+  const [showExportMenu, setShowExportMenu] = useState(false)
+  const exportMenuRef = useRef(null)
   const [savedViews, setSavedViews] = useState([])
 
   useEffect(() => {
@@ -418,6 +420,16 @@ function IndividualCardsInner({ selectedSport = '' }) {
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDocClick); document.removeEventListener('keydown', onKey) }
   }, [showColMenu])
+
+  // Close the Export menu on outside click / Escape.
+  useEffect(() => {
+    if (!showExportMenu) return
+    function onDocClick(e) { if (exportMenuRef.current && !exportMenuRef.current.contains(e.target)) setShowExportMenu(false) }
+    function onKey(e) { if (e.key === 'Escape') setShowExportMenu(false) }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDocClick); document.removeEventListener('keydown', onKey) }
+  }, [showExportMenu])
 
   // Actually DELETE a set of cards on the server (called after the undo window).
   async function commitDelete(rowsToDelete) {
@@ -1057,9 +1069,16 @@ function IndividualCardsInner({ selectedSport = '' }) {
               {focusMode ? '🔎 Focus: On' : '🔎 Focus'}
             </button>
             <button className="btn-cancel" onClick={fetchData} disabled={loading} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Refresh the list & KPIs">🔄 Refresh</button>
-            <button className="btn-cancel" onClick={() => exportIndividualCSV(rows)} disabled={!rows.length} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export the current view to CSV">⬇ Export View (CSV)</button>
-            <button className="btn-cancel" onClick={() => exportFullCollection('csv')} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export your entire collection to CSV">⬇ Export All (CSV)</button>
-            <button className="btn-cancel" onClick={() => exportFullCollection('json')} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export your entire collection to JSON">⬇ Export All (JSON)</button>
+            <div style={{ position: 'relative' }} ref={exportMenuRef}>
+              <button className="btn-cancel" onClick={() => setShowExportMenu(s => !s)} aria-expanded={showExportMenu} aria-haspopup="menu" style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Export options">⬇ Export ▾</button>
+              {showExportMenu && (
+                <div role="menu" style={{ position: 'absolute', right: 0, top: '100%', marginTop: '0.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', zIndex: 60, padding: '0.35rem', minWidth: 190 }}>
+                  <button role="menuitem" className="btn-cancel" onClick={() => { exportIndividualCSV(rows); setShowExportMenu(false) }} disabled={!rows.length} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} title="Export the current view to CSV">Current view (CSV)</button>
+                  <button role="menuitem" className="btn-cancel" onClick={() => { exportFullCollection('csv'); setShowExportMenu(false) }} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} title="Export your entire collection to CSV">Full collection (CSV)</button>
+                  <button role="menuitem" className="btn-cancel" onClick={() => { exportFullCollection('json'); setShowExportMenu(false) }} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} title="Export your entire collection to JSON">Full collection (JSON)</button>
+                </div>
+              )}
+            </div>
             <button className="btn-cancel" onClick={() => setImportOpen(true)} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Bulk import/update cards from a CSV">⬆ Import CSV</button>
             <button className="btn-cancel" onClick={() => setMappingOpen(true)} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} title="Work through unmapped cards and link each to a price source">🔗 Map Unmapped</button>
             <div style={{ position: 'relative' }} ref={colMenuRef}>

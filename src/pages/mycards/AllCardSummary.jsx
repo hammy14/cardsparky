@@ -216,7 +216,6 @@ export default function AllCardSummary({ onSelectSport }) {
                     title="Click to view cards for this sport"
                   >
                     <td style={{ fontWeight: 600, color: 'var(--blue)', textDecoration: 'underline' }}>
-                      {isTop && <span style={{ marginRight: '0.4rem' }}>🏆</span>}
                       <span style={{ marginRight: '0.4rem', fontSize: '1.2rem' }}>{getSportImage(row.Sport)}</span>
                       {row.Sport}
                     </td>
@@ -250,7 +249,7 @@ export default function AllCardSummary({ onSelectSport }) {
                         )
                       })()}
                     </td>
-                    <td style={{ textAlign: 'right', color: 'var(--green)', fontWeight: 600 }}>{fcur(row.TotalValue)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--green)', fontWeight: 600 }}>{isTop && <span title="Highest-value sport" style={{ marginRight: '0.3rem' }}>🏆</span>}{fcur(row.TotalValue)}</td>
                     <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{fcur(row.TotalCost)}</td>
                     <td style={{ textAlign: 'right', fontWeight: 600, color: pl >= 0 ? 'var(--green)' : 'var(--red)' }}>
                       {pl >= 0 ? '+' : ''}{fcur(pl)}

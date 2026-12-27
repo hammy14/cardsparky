@@ -91,6 +91,10 @@ export default function CardPriceSearch({
   // Ungraded (loose-price); the user can pick any tier that has a real price
   // (e.g. the card came back PSA 10, so they apply the PSA 10 tier instead).
   const [selectedTierKey, setSelectedTierKey] = useState('loose-price')
+  // Manual product-ID entry (#367): when the keyword search can't find the
+  // card, let the user paste a known SportsCardPro/PriceCharting product id and
+  // apply/link it directly, using the same price panel as a picked result.
+  const [manualId, setManualId] = useState('')
   const debounceTimer = useRef(null)
   // Race-safety for overlapping searches: a monotonic sequence id so only the
   // latest search may mutate state, plus a handle to abort the previous
@@ -499,7 +503,29 @@ export default function CardPriceSearch({
               })}
             </div>
           ) : (!searching && searchQuery && (
-            <div className="cps-empty">No {group !== 'all' ? group : ''} results found</div>
+            <div className="cps-empty">
+              <div>No {group !== 'all' ? group : ''} results found</div>
+              <div className="cps-manual-id">
+                <div className="cps-manual-id-label">Know the {isSportsCard ? 'SportsCardPro' : 'PriceCharting'} product ID? Apply it directly:</div>
+                <div className="cps-search-row">
+                  <input
+                    className="cps-input"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Enter product ID (e.g. 11742257)"
+                    value={manualId}
+                    onChange={e => setManualId(e.target.value.replace(/[^0-9]/g, ''))}
+                    onKeyDown={e => { if (e.key === 'Enter' && manualId.trim()) handleSelectResult({ id: manualId.trim() }) }}
+                  />
+                  <button
+                    className="cps-search-btn"
+                    onClick={() => manualId.trim() && handleSelectResult({ id: manualId.trim() })}
+                    disabled={!manualId.trim()}
+                    title="Look up this product ID"
+                  >Apply ID</button>
+                </div>
+              </div>
+            </div>
           ))}
         </>
       )}

@@ -2206,6 +2206,38 @@ app.get('/api/mycards/purchase-summary', async (req, res) => {
   }
 })
 
+// My Cards - Product Type summary (#2692) — the Purchase Name tab's second
+// view, re-grouping the collection by ProductType instead of purchase name.
+app.get('/api/mycards/producttype-summary', async (req, res) => {
+  const { owner, search = '' } = req.query
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
+  const nameLike = search ? " AND IFNULL(ProductType, '') LIKE ?" : ''
+  const rowsParams = search ? [owner, `%${search}%`] : [owner]
+  try {
+    const [[rows], [totals], [overallMapping]] = await Promise.all([
+      pools['IndCards'].query(
+        `SELECT IFNULL(ProductType, '') AS ProductType, COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS MappedCards FROM CardValue WHERE LOWER(Owner) = LOWER(?)${nameLike} GROUP BY IFNULL(ProductType, '') ORDER BY TotalValue DESC`,
+        rowsParams
+      ),
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost FROM CardValue WHERE LOWER(Owner) = LOWER(?)`,
+        [owner]
+      ),
+      pools['IndCards'].query(
+        `SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue WHERE LOWER(Owner) = LOWER(?)`,
+        [owner]
+      ),
+    ])
+    const enrichedRows = rows.map(row => ({ ...row, CompletionPercentage: row.TotalCards > 0 ? Math.round((row.MappedCards / row.TotalCards) * 100) : 0 }))
+    const m = overallMapping[0] || {}
+    const pct = m.total_cards > 0 ? Math.round((m.mapped_cards / m.total_cards) * 100) : 0
+    res.json({ rows: enrichedRows, totals: totals[0], mapping: { mapped_cards: m.mapped_cards || 0, total_cards: m.total_cards || 0, percentage: pct } })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // Cards in one purchase group (#2691) — drives the expandable carrot in the
 // Purchase Name tab. Owner-scoped; `name` is the exact PurchaseName ('' = none).
 app.get('/api/mycards/by-purchase', async (req, res) => {
