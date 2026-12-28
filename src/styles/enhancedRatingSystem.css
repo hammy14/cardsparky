@@ -7,7 +7,7 @@
 }
 
 .rating-container {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   overflow: hidden;
@@ -46,13 +46,13 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: #666;
+  color: var(--text-muted);
   border-bottom: 3px solid transparent;
   transition: all 0.3s ease;
 }
 
 .tab-btn:hover {
-  color: #333;
+  color: var(--text);
 }
 
 .tab-btn.active {
@@ -84,7 +84,7 @@
 .rating-number {
   font-size: 48px;
   font-weight: 700;
-  color: #333;
+  color: var(--text);
   margin-bottom: 8px;
 }
 
@@ -107,7 +107,7 @@
 
 .rating-count {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .rating-distribution {
@@ -125,7 +125,7 @@
 .rating-label {
   min-width: 40px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   text-align: right;
 }
 
@@ -146,7 +146,7 @@
 .distribution-count {
   min-width: 40px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   text-align: right;
 }
 
@@ -173,7 +173,7 @@
 .criteria-breakdown h3 {
   margin: 0 0 16px 0;
   font-size: 16px;
-  color: #333;
+  color: var(--text);
 }
 
 .criteria-item {
@@ -186,7 +186,7 @@
 
 .criteria-name {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -198,7 +198,7 @@
 
 .criteria-value {
   font-size: 13px;
-  color: #333;
+  color: var(--text);
   font-weight: 600;
   min-width: 30px;
   text-align: right;
@@ -221,7 +221,7 @@
 .ratings-header h3 {
   margin: 0;
   font-size: 18px;
-  color: #333;
+  color: var(--text);
 }
 
 .ratings-controls {
@@ -266,7 +266,7 @@
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: #999;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -298,7 +298,7 @@
 .rating-item h4 {
   margin: 6px 0;
   font-size: 15px;
-  color: #333;
+  color: var(--text);
 }
 
 .verified-badge {
@@ -318,12 +318,12 @@
 
 .rating-date {
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .rating-text {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   line-height: 1.6;
   margin: 12px 0;
 }
@@ -367,7 +367,7 @@
 .report-btn {
   padding: 6px 12px;
   border: 1px solid #ddd;
-  background: white;
+  background: var(--card);
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
@@ -408,7 +408,7 @@
 }
 
 .rating-form {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   max-width: 500px;
@@ -428,7 +428,7 @@
 .form-header h3 {
   margin: 0;
   font-size: 18px;
-  color: #333;
+  color: var(--text);
 }
 
 .close-btn {
@@ -436,11 +436,11 @@
   border: none;
   font-size: 24px;
   cursor: pointer;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .close-btn:hover {
-  color: #333;
+  color: var(--text);
 }
 
 .form-body {
@@ -456,7 +456,7 @@
   margin-bottom: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--text);
 }
 
 .rating-input {
@@ -494,7 +494,7 @@
   margin-bottom: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .criteria-rating-input select {
@@ -536,7 +536,7 @@
 
 .char-count {
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
   margin-top: 4px;
   text-align: right;
 }

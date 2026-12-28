@@ -7,7 +7,7 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
 }
 
@@ -18,13 +18,13 @@
 
 .search-header h2 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 28px;
 }
 
 .search-header p {
   margin: 0;
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -40,7 +40,7 @@
 
 /* Search Form */
 .search-form {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -98,7 +98,7 @@
   top: 100%;
   left: 0;
   right: 0;
-  background: white;
+  background: var(--card);
   border: 1px solid #ddd;
   border-top: none;
   border-radius: 0 0 6px 6px;
@@ -123,12 +123,12 @@
 }
 
 .suggestion-item:hover {
-  background: #f8f9fa;
+  background: var(--gray-50);
 }
 
 .suggestion-text {
   font-weight: 500;
-  color: #333;
+  color: var(--text);
 }
 
 .suggestion-type {
@@ -148,7 +148,7 @@
 
 .btn-action {
   padding: 8px 16px;
-  background: white;
+  background: var(--card);
   border: 2px solid #ddd;
   border-radius: 6px;
   font-size: 14px;
@@ -170,7 +170,7 @@
 
 /* Advanced Filters */
 .advanced-filters {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -188,7 +188,7 @@
 
 .filters-header h3 {
   margin: 0;
-  color: #333;
+  color: var(--text);
   font-size: 18px;
 }
 
@@ -217,7 +217,7 @@
 .filter-presets label {
   display: block;
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 10px;
   font-size: 14px;
 }
@@ -230,7 +230,7 @@
 
 .preset-btn {
   padding: 8px 16px;
-  background: #f0f0f0;
+  background: var(--gray-100);
   border: 1px solid #ddd;
   border-radius: 20px;
   font-size: 13px;
@@ -258,7 +258,7 @@
 
 .filter-group label {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 8px;
   font-size: 14px;
 }
@@ -294,7 +294,7 @@
 }
 
 .range-inputs span {
-  color: #999;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
@@ -314,7 +314,7 @@
 
 .sort-group label {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 8px;
   font-size: 14px;
 }
@@ -328,7 +328,7 @@
 
 /* Saved Searches Panel */
 .saved-searches-panel {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -337,7 +337,7 @@
 
 .saved-searches-panel h3 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
 }
 
@@ -352,7 +352,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 6px;
   border-left: 4px solid #007bff;
 }
@@ -363,13 +363,13 @@
 
 .search-name {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 4px;
 }
 
 .search-query {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .btn-load {
@@ -390,7 +390,7 @@
 
 /* Faceted Results */
 .faceted-results {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -398,7 +398,7 @@
 
 .faceted-results h3 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
 }
 
@@ -410,7 +410,7 @@
 
 .facet-group h4 {
   margin: 0 0 10px 0;
-  color: #333;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -423,7 +423,7 @@
 
 .facet-item {
   padding: 8px 12px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border: 1px solid #ddd;
   border-radius: 4px;
   text-align: left;
@@ -440,7 +440,7 @@
 
 /* Pagination Controls */
 .pagination-controls {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -456,7 +456,7 @@
   align-items: center;
   gap: 15px;
   font-size: 14px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .pagination-info select {
@@ -496,7 +496,7 @@
 
 /* Recent Searches */
 .recent-searches {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -505,7 +505,7 @@
 
 .recent-searches h3 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
 }
 
@@ -517,7 +517,7 @@
 
 .recent-search-item {
   padding: 8px 14px;
-  background: #f0f0f0;
+  background: var(--gray-100);
   border: 1px solid #ddd;
   border-radius: 20px;
   font-size: 13px;

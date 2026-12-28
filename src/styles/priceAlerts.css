@@ -7,7 +7,7 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
 }
 
@@ -17,7 +17,7 @@
 
 .alerts-header h2 {
   margin: 0 0 20px 0;
-  color: #333;
+  color: var(--text);
   font-size: 28px;
 }
 
@@ -29,7 +29,7 @@
 
 .tab-btn {
   padding: 10px 20px;
-  background: white;
+  background: var(--card);
   border: 2px solid #ddd;
   border-radius: 6px;
   font-size: 14px;
@@ -71,7 +71,7 @@
 
 .tab-header h3 {
   margin: 0;
-  color: #333;
+  color: var(--text);
   font-size: 20px;
 }
 
@@ -94,7 +94,7 @@
 
 /* Create Alert Form */
 .create-alert-form {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -115,7 +115,7 @@
 
 .form-group label {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 8px;
   font-size: 14px;
 }
@@ -184,7 +184,7 @@
 }
 
 .alert-card {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   padding: 20px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -208,7 +208,7 @@
 
 .alert-title h4 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -260,7 +260,7 @@
   width: 18px;
   left: 3px;
   bottom: 3px;
-  background-color: white;
+  background-color: var(--card);
   transition: 0.4s;
   border-radius: 50%;
 }
@@ -291,12 +291,12 @@ input:checked + .slider:before {
 }
 
 .detail-row .label {
-  color: #666;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
 .detail-row .value {
-  color: #333;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -344,7 +344,7 @@ input:checked + .slider:before {
 }
 
 .notification-card {
-  background: white;
+  background: var(--card);
   padding: 15px;
   border-radius: 8px;
   display: flex;
@@ -365,20 +365,20 @@ input:checked + .slider:before {
 
 .notification-content h4 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
 }
 
 .notification-message {
   margin: 0 0 8px 0;
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .notification-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .notification-status {
@@ -390,7 +390,7 @@ input:checked + .slider:before {
 
 /* Preferences Form */
 .preferences-form {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -411,7 +411,7 @@ input:checked + .slider:before {
 .preference-group label {
   display: block;
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 10px;
   font-size: 14px;
 }
@@ -453,7 +453,7 @@ input:checked + .slider:before {
 }
 
 .time-inputs span {
-  color: #666;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
@@ -470,13 +470,13 @@ input:checked + .slider:before {
 
 .empty-state h4 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 18px;
 }
 
 .empty-state p {
   margin: 0;
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
 }
 

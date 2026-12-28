@@ -7,7 +7,7 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
 }
 
@@ -22,7 +22,7 @@
 
 .wishlist-header h2 {
   margin: 0;
-  color: #333;
+  color: var(--text);
   font-size: 28px;
 }
 
@@ -55,7 +55,7 @@
 
 /* Create Wishlist Form */
 .create-wishlist-form {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -130,7 +130,7 @@
 
 /* Wishlist Sidebar */
 .wishlist-sidebar {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -139,7 +139,7 @@
 
 .wishlist-sidebar h3 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -152,7 +152,7 @@
 
 .wishlist-item {
   padding: 12px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-left: 4px solid transparent;
   border-radius: 4px;
   cursor: pointer;
@@ -171,18 +171,18 @@
 
 .wishlist-name {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   margin-bottom: 4px;
 }
 
 .wishlist-count {
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 /* Wishlist Main */
 .wishlist-main {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -190,13 +190,13 @@
 
 .wishlist-title h3 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 22px;
 }
 
 .wishlist-description {
   margin: 0 0 20px 0;
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -263,7 +263,7 @@
 .wm-high { color: var(--red, #c0392b); font-weight: 600; white-space: nowrap; }
 
 .wishlist-item-card {
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
   overflow: hidden;
   transition: all 0.3s ease;
@@ -278,7 +278,7 @@
 .item-image {
   width: 100%;
   height: 200px;
-  background: white;
+  background: var(--card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -302,7 +302,7 @@
 
 .item-details h4 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -316,22 +316,22 @@
 .brand,
 .year {
   font-size: 12px;
-  background: white;
+  background: var(--card);
   padding: 4px 8px;
   border-radius: 4px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .item-notes {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   margin: 0;
   font-style: italic;
 }
 
 .item-pricing {
   padding: 15px;
-  background: white;
+  background: var(--card);
   border-top: 1px solid #e0e0e0;
 }
 
@@ -344,12 +344,12 @@
 }
 
 .price-row .label {
-  color: #666;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
 .current-price {
-  color: #333;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -388,7 +388,7 @@
   display: flex;
   gap: 10px;
   padding: 15px;
-  background: white;
+  background: var(--card);
   border-top: 1px solid #e0e0e0;
 }
 
@@ -435,13 +435,13 @@
 
 .empty-state h4 {
   margin: 0 0 8px 0;
-  color: #333;
+  color: var(--text);
   font-size: 18px;
 }
 
 .empty-state p {
   margin: 0;
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
 }
 

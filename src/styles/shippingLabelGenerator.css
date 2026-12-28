@@ -7,7 +7,7 @@
   max-width: 1000px;
   margin: 0 auto;
   padding: 20px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
 }
 
@@ -176,7 +176,7 @@
 
 .rate-item:hover {
   border-color: var(--brand);
-  background: #f8f9fa;
+  background: var(--gray-50);
 }
 
 .rate-item.selected {
@@ -326,7 +326,7 @@
 
 /* Label Details */
 .label-details {
-  background: #f8f9fa;
+  background: var(--gray-50);
   padding: 20px;
   border-radius: 6px;
   margin-bottom: 20px;
@@ -357,7 +357,7 @@
 
 /* Tracking Info */
 .tracking-info {
-  background: #f8f9fa;
+  background: var(--gray-50);
   padding: 20px;
   border-radius: 6px;
   margin-bottom: 20px;

@@ -62,7 +62,7 @@
 }
 
 .summary-card {
-  background-color: white;
+  background-color: var(--card);
   border-radius: 8px;
   padding: 1.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -134,7 +134,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
 }
 
@@ -151,7 +151,7 @@
 
 /* Feedback Form */
 .feedback-form {
-  background-color: white;
+  background-color: var(--card);
   border-radius: 8px;
   padding: 2rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -270,7 +270,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
 }
 
@@ -391,7 +391,7 @@
   display: flex;
   gap: 2rem;
   padding: 1rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 8px;
 }
 
@@ -426,7 +426,7 @@
 }
 
 .feedback-item {
-  background-color: white;
+  background-color: var(--card);
   border-radius: 8px;
   padding: 1.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -497,7 +497,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
 }
 
@@ -533,7 +533,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
   font-size: 0.85rem;
 }
@@ -581,7 +581,7 @@
 
 /* Seller Response Form */
 .seller-response-form {
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   padding: 1rem;
   border-radius: 4px;
   margin-bottom: 1rem;
@@ -678,7 +678,7 @@
 
 /* Feedback Details */
 .feedback-details {
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   padding: 1rem;
   border-radius: 4px;
   margin-top: 1rem;

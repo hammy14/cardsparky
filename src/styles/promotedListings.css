@@ -22,7 +22,7 @@
 }
 
 .packages-section {
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
   padding: 20px;
   margin-bottom: 30px;
@@ -36,7 +36,7 @@
 }
 
 .package-card {
-  background: white;
+  background: var(--card);
   border: 1px solid #ddd;
   border-radius: 8px;
   padding: 20px;
@@ -48,7 +48,7 @@
 
 .package-type {
   display: inline-block;
-  background: #f0f0f0;
+  background: var(--gray-100);
   padding: 4px 8px;
   border-radius: 4px;
   font-size: 12px;
@@ -62,7 +62,7 @@
 
 .package-price .duration {
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
   margin-left: 5px;
 }
 
@@ -102,7 +102,7 @@
   border-bottom: 3px solid transparent;
   cursor: pointer;
   font-weight: 500;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .tab.active {
@@ -117,7 +117,7 @@
 }
 
 .listing-card {
-  background: white;
+  background: var(--card);
   border: 1px solid #eee;
   border-radius: 8px;
   padding: 20px;
@@ -173,7 +173,7 @@
 }
 
 .label {
-  color: #666;
+  color: var(--text-muted);
 }
 
 .listing-analytics {
@@ -182,7 +182,7 @@
   gap: 10px;
   margin: 15px 0;
   padding: 15px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 4px;
 }
 
@@ -192,7 +192,7 @@
 
 .metric-label {
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .metric-value {
@@ -212,7 +212,7 @@
   flex: 1;
   padding: 8px;
   border: 1px solid #ddd;
-  background: white;
+  background: var(--card);
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
@@ -227,7 +227,7 @@
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .empty-icon {
@@ -236,7 +236,7 @@
 }
 
 .promotions-summary {
-  background: white;
+  background: var(--card);
   border: 1px solid #eee;
   border-radius: 8px;
   padding: 20px;
@@ -251,7 +251,7 @@
 }
 
 .summary-card {
-  background: #f8f9fa;
+  background: var(--gray-50);
   padding: 15px;
   border-radius: 4px;
   text-align: center;
@@ -259,7 +259,7 @@
 
 .summary-label {
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .summary-value {
@@ -272,5 +272,5 @@
 .error {
   text-align: center;
   padding: 40px 20px;
-  color: #666;
+  color: var(--text-muted);
 }

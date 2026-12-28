@@ -1,7 +1,7 @@
 /* Verified Seller Filter Component Styles */
 
 .verified-seller-filter {
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
   padding: 20px;
   margin-bottom: 20px;
@@ -21,7 +21,7 @@
 
 .btn-reset {
   padding: 8px 16px;
-  background: #f0f0f0;
+  background: var(--gray-100);
   border: 1px solid #ddd;
   border-radius: 4px;
   cursor: pointer;
@@ -53,7 +53,7 @@
 
 .badge-button {
   padding: 8px 12px;
-  background: white;
+  background: var(--card);
   border: 2px solid #ddd;
   border-radius: 20px;
   cursor: pointer;
@@ -87,7 +87,7 @@
 }
 
 .filter-summary {
-  background: white;
+  background: var(--card);
   padding: 15px;
   border-radius: 4px;
   margin-top: 20px;

@@ -13,7 +13,7 @@
 .inventory-header h1 {
   font-size: 28px;
   margin-bottom: 15px;
-  color: #333;
+  color: var(--text);
 }
 
 .inventory-tabs {
@@ -30,13 +30,13 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: #666;
+  color: var(--text-muted);
   border-bottom: 3px solid transparent;
   transition: all 0.3s ease;
 }
 
 .tab-btn:hover {
-  color: #333;
+  color: var(--text);
 }
 
 .tab-btn.active {
@@ -45,7 +45,7 @@
 }
 
 .inventory-content {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   padding: 20px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -75,7 +75,7 @@
 .section-header h2 {
   font-size: 20px;
   margin: 0;
-  color: #333;
+  color: var(--text);
 }
 
 .header-actions {
@@ -144,7 +144,7 @@
 }
 
 .items-table thead {
-  background-color: #f5f5f5;
+  background-color: var(--gray-50);
 }
 
 .items-table th {
@@ -152,7 +152,7 @@
   text-align: left;
   font-weight: 600;
   font-size: 13px;
-  color: #333;
+  color: var(--text);
   border-bottom: 2px solid #e0e0e0;
 }
 
@@ -172,7 +172,7 @@
 
 .quantity {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
 }
 
 .status-badge {
@@ -222,12 +222,12 @@
 .location-card h3 {
   margin: 0 0 12px 0;
   font-size: 16px;
-  color: #333;
+  color: var(--text);
 }
 
 .location-info {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .location-info p {
@@ -250,7 +250,7 @@
 
 .capacity-text {
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
   margin-top: 6px;
 }
 
@@ -279,7 +279,7 @@
 .alert-header h3 {
   margin: 0;
   font-size: 16px;
-  color: #333;
+  color: var(--text);
 }
 
 .alert-type {
@@ -294,7 +294,7 @@
 
 .alert-details {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   margin-bottom: 12px;
 }
 
@@ -322,14 +322,14 @@
   margin: 0 0 12px 0;
   font-size: 13px;
   font-weight: 600;
-  color: #666;
+  color: var(--text-muted);
   text-transform: uppercase;
 }
 
 .stat-value {
   font-size: 28px;
   font-weight: 700;
-  color: #333;
+  color: var(--text);
   margin: 0;
 }
 
@@ -353,17 +353,17 @@
 
 .category-item {
   padding: 12px;
-  background: white;
+  background: var(--card);
   border: 1px solid #e0e0e0;
   border-radius: 4px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: #999;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -383,7 +383,7 @@
 }
 
 .modal-content {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   max-width: 500px;
@@ -403,7 +403,7 @@
 .modal-header h2 {
   margin: 0;
   font-size: 18px;
-  color: #333;
+  color: var(--text);
 }
 
 .close-btn {
@@ -411,11 +411,11 @@
   border: none;
   font-size: 24px;
   cursor: pointer;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .close-btn:hover {
-  color: #333;
+  color: var(--text);
 }
 
 .modal-body {
@@ -431,7 +431,7 @@
   margin-bottom: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--text);
 }
 
 .form-group input,

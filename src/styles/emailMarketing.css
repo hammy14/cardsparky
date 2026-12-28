@@ -13,7 +13,7 @@
 .email-marketing-header h1 {
   font-size: 28px;
   margin-bottom: 15px;
-  color: #333;
+  color: var(--text);
 }
 
 .message {
@@ -49,13 +49,13 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: #666;
+  color: var(--text-muted);
   border-bottom: 3px solid transparent;
   transition: all 0.3s ease;
 }
 
 .tab-btn:hover {
-  color: #333;
+  color: var(--text);
 }
 
 .tab-btn.active {
@@ -64,7 +64,7 @@
 }
 
 .email-marketing-section {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   padding: 20px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -80,7 +80,7 @@
 .section-header h2 {
   font-size: 20px;
   margin: 0;
-  color: #333;
+  color: var(--text);
 }
 
 .btn {
@@ -144,7 +144,7 @@
 .campaign-header h3 {
   margin: 0;
   font-size: 16px;
-  color: #333;
+  color: var(--text);
 }
 
 .status {
@@ -172,7 +172,7 @@
 
 .campaign-subject {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   margin: 8px 0;
 }
 
@@ -180,7 +180,7 @@
   display: flex;
   gap: 15px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   margin: 12px 0;
 }
 
@@ -196,7 +196,7 @@
 }
 
 .subscribers-table thead {
-  background-color: #f5f5f5;
+  background-color: var(--gray-50);
 }
 
 .subscribers-table th {
@@ -204,7 +204,7 @@
   text-align: left;
   font-weight: 600;
   font-size: 13px;
-  color: #333;
+  color: var(--text);
   border-bottom: 2px solid #e0e0e0;
 }
 
@@ -234,7 +234,7 @@
   padding-top: 20px;
   border-top: 1px solid #e0e0e0;
   font-size: 14px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .templates-list {
@@ -253,13 +253,13 @@
 .template-card h3 {
   margin: 0 0 8px 0;
   font-size: 16px;
-  color: #333;
+  color: var(--text);
 }
 
 .template-subject,
 .template-variables {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   margin: 6px 0;
 }
 
@@ -279,13 +279,13 @@
 .automation-card h3 {
   margin: 0 0 8px 0;
   font-size: 16px;
-  color: #333;
+  color: var(--text);
 }
 
 .automation-trigger,
 .automation-actions {
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
   margin: 6px 0;
 }
 
@@ -302,7 +302,7 @@
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: #999;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -322,7 +322,7 @@
 }
 
 .modal-content {
-  background: white;
+  background: var(--card);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   max-width: 500px;
@@ -342,7 +342,7 @@
 .modal-header h2 {
   margin: 0;
   font-size: 18px;
-  color: #333;
+  color: var(--text);
 }
 
 .close-btn {
@@ -350,11 +350,11 @@
   border: none;
   font-size: 24px;
   cursor: pointer;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .close-btn:hover {
-  color: #333;
+  color: var(--text);
 }
 
 .modal-body {
@@ -370,7 +370,7 @@
   margin-bottom: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--text);
 }
 
 .form-group input,

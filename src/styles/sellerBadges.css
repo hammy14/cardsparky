@@ -11,7 +11,7 @@
 .seller-badges.empty {
   padding: 1rem;
   text-align: center;
-  color: #666;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
@@ -42,7 +42,7 @@
   padding: 1rem;
   border: 2px solid;
   border-radius: 8px;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   cursor: pointer;
   transition: all 0.3s ease;
   min-width: 100px;
@@ -132,7 +132,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
   font-size: 0.9rem;
 }
@@ -170,7 +170,7 @@
 
 .modal-content {
   position: relative;
-  background-color: white;
+  background-color: var(--card);
   border-radius: 8px;
   padding: 2rem;
   max-width: 500px;
@@ -233,7 +233,7 @@
   display: flex;
   justify-content: space-between;
   padding: 0.75rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
 }
 
@@ -265,7 +265,7 @@
   display: flex;
   justify-content: space-between;
   padding: 0.75rem;
-  background-color: #f8f9fa;
+  background-color: var(--gray-50);
   border-radius: 4px;
   font-size: 0.9rem;
 }

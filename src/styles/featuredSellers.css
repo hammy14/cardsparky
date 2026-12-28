@@ -15,7 +15,7 @@
 }
 
 .header p {
-  color: #666;
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -66,7 +66,7 @@
   border-bottom: 3px solid transparent;
   cursor: pointer;
   font-weight: 500;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .tab.active {
@@ -75,7 +75,7 @@
 }
 
 .tab-content {
-  background: white;
+  background: var(--card);
   border: 1px solid #eee;
   border-radius: 8px;
   padding: 20px;
@@ -88,7 +88,7 @@
 }
 
 .tier-card {
-  background: white;
+  background: var(--card);
   border: 2px solid #eee;
   border-radius: 8px;
   padding: 20px;
@@ -114,11 +114,11 @@
 
 .tier-level {
   display: inline-block;
-  background: #f0f0f0;
+  background: var(--gray-100);
   padding: 4px 8px;
   border-radius: 4px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .tier-price {
@@ -135,12 +135,12 @@
 .tier-price .annual {
   display: block;
   font-size: 14px;
-  color: #666;
+  color: var(--text-muted);
   margin-top: 5px;
 }
 
 .tier-description {
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
   margin-bottom: 15px;
 }
@@ -167,7 +167,7 @@
 .tier-features li {
   padding: 5px 0;
   font-size: 13px;
-  color: #666;
+  color: var(--text-muted);
 }
 
 .tier-action {
@@ -209,7 +209,7 @@
   display: flex;
   gap: 15px;
   padding: 15px;
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
   border-left: 4px solid #ddd;
 }
@@ -246,7 +246,7 @@
 
 .requirement-detail {
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
   margin-top: 5px;
 }
 
@@ -257,7 +257,7 @@
 }
 
 .benefit-card {
-  background: #f8f9fa;
+  background: var(--gray-50);
   border-radius: 8px;
   padding: 20px;
   text-align: center;
@@ -274,12 +274,12 @@
 
 .benefit-card p {
   font-size: 14px;
-  color: #666;
+  color: var(--text-muted);
   margin: 0;
 }
 
 .faq-section {
-  background: white;
+  background: var(--card);
   border: 1px solid #eee;
   border-radius: 8px;
   padding: 20px;
@@ -299,12 +299,12 @@
 
 .faq-item p {
   margin: 0;
-  color: #666;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: #666;
+  color: var(--text-muted);
 }
