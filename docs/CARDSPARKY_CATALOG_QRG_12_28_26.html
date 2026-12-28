@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CardSparky — Card Catalog & Set Ownership Quick Reference Guide</title>
+<style>
+  @page { size: letter; margin: 0.6in 0.55in; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; font-size: 10.5px; line-height: 1.42; margin: 0; }
+  h1 { font-size: 20px; margin: 0 0 2px; color: #0271eb; }
+  h2 { font-size: 13px; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #0271eb; color: #0b1f3a; }
+  h3 { font-size: 11.5px; margin: 11px 0 4px; color: #0b1f3a; }
+  .sub { color: #5b6472; font-size: 10px; margin: 0 0 10px; }
+  p { margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+  th, td { border: 1px solid #d5dae2; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #eef4fe; color: #0b1f3a; font-weight: 700; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .muted { color: #5b6472; }
+  code { background: #eef1f5; padding: 0 3px; border-radius: 3px; font-size: 9.5px; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  ol { margin: 4px 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  .grp { page-break-inside: avoid; }
+  .pill { display: inline-block; font-size: 8.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; vertical-align: middle; }
+  .admin { background: #fde8e8; color: #b42318; }
+  .any { background: #e7f6ec; color: #087443; }
+  .step { background: #eef4fe; border-left: 3px solid #0271eb; padding: 6px 10px; margin: 6px 0; }
+  .note { background: #fff8e6; border-left: 3px solid #f59e0b; padding: 6px 10px; margin: 6px 0; }
+  .foot { margin-top: 16px; color: #5b6472; font-size: 9px; border-top: 1px solid #d5dae2; padding-top: 6px; }
+  .path { font-weight: 600; color: #0b1f3a; }
+</style>
+</head>
+<body>
+
+<h1>CardSparky — Card Catalog &amp; Set Ownership</h1>
+<p class="sub">Quick Reference Guide · how the catalog works and how to use it · December 2026 (Project 141)</p>
+
+<h2>What this is</h2>
+<p>CardSparky now has a real <b>card-level catalog</b> underneath your collection. Each sport has a <code>Cards</code> table of individual cards (number, name, parallel, current prices). Your owned cards link to catalog cards, so you get exact set-completion, catalog-driven values, and shareable card/set pages. It is <b>demand-driven</b>: you catalog the sets people actually own, not the whole 500k-set universe.</p>
+
+<table class="grp">
+  <tr><th>Term</th><th>Meaning</th></tr>
+  <tr><td>Set</td><td>A release, e.g. "2019 Topps". Lives in the per-sport <code>&lt;Sport&gt;Sets</code> table.</td></tr>
+  <tr><td>Catalog card</td><td>One card in a set (e.g. "Mike Trout #1"), with prices. Lives in <code>Cards</code>.</td></tr>
+  <tr><td>Linked card</td><td>One of <i>your</i> cards tied to a catalog card. Its value then follows the catalog.</td></tr>
+  <tr><td>catalog_status</td><td>Per set: <b>none</b> (not catalogued) → <b>base</b> (some cards) → <b>full</b> → <b>verified</b>.</td></tr>
+</table>
+
+<h2>Who can do what</h2>
+<table class="grp">
+  <tr><th>Area</th><th>Who</th><th>Where</th></tr>
+  <tr><td>Set Catalog Sync, Set-card Importer, Backfill queue</td><td><span class="pill admin">Admin</span></td><td>Research</td></tr>
+  <tr><td>Add Cards (catalog picker), My Cards values, Card-Level Completion, Wishlist</td><td><span class="pill any">Any signed-in</span></td><td>My Cards, Portfolio</td></tr>
+</table>
+
+<h2 class="grp">Building the catalog <span class="pill admin">Admin</span></h2>
+<p class="muted">Everything here is in <span class="path">Research</span> (top-right buttons: 🔄 Set Catalog Sync and 📥 Set-card Importer).</p>
+
+<h3>1 · Set Catalog Sync — keep the master set list current</h3>
+<p>Finds newly released sets and naming mismatches by comparing SportsCardsPro / PriceCharting against your <code>&lt;Sport&gt;Sets</code>.</p>
+<div class="step">
+<b>Use it:</b> pick a <b>Sport</b> + <b>Year</b> → <b>Run sync</b>. Review four buckets:
+<ul>
+  <li><b>New sets</b> — not in your catalog yet → <b>Add set</b>.</li>
+  <li><b>Possible matches</b> — likely the same set under a different name (e.g. "1985 Leaf" vs "1985 Leaf/Donruss") → <b>Link</b> to the existing set, or <b>Add as new</b>.</li>
+  <li><b>Name matches</b> / <b>Already linked</b> — informational.</li>
+</ul>
+</div>
+<p class="note">Beckett &amp; TCDB are Cloudflare-blocked, so they can't be synced automatically — their links are kept for you to verify by eye. SportsCardsPro / PriceCharting is the automated source.</p>
+
+<h3>2 · Set-card Importer — pull a set's cards into the catalog</h3>
+<div class="step">
+<ol>
+  <li><b>Find a set</b> (search by name) or pick one from the <b>Backfill queue</b> (owned sets first) → <b>Pull checklist</b>.</li>
+  <li>The grid fills with the set's cards from SCP/PC (base + parallels auto-detected from the <code>[variation]</code> in the name; boxes/no-number items are auto-excluded).</li>
+  <li><b>Review:</b> edit #, name, variation; toggle a card in/out; <b>+ Add missing card</b> for any the source didn't return.</li>
+  <li><b>Commit</b> — only the included rows go into <code>Cards</code>, and the set's <code>catalog_status</code> flips to full/base.</li>
+</ol>
+</div>
+<p class="note">SCP/PC returns up to 100 cards per set with no paging. Large base sets may come back partial (you'll see a "result cap hit" warning) — add the rest with <b>+ Add missing card</b>.</p>
+
+<h3>3 · Backfill queue — what to catalog next</h3>
+<p>The sets your collectors actually own that aren't catalogued yet, highest-owned first (currently ~2,289 sets covering ~36,674 owned cards). Each row has <b>Pull &amp; review</b>, which drops you straight into the importer. Committing a set clears it from the queue. Adding a card into an uncatalogued set auto-queues that set.</p>
+
+<h2 class="grp">Collecting <span class="pill any">Any signed-in user</span></h2>
+
+<h3>Add Cards with the catalog</h3>
+<div class="step">
+In <span class="path">My Cards → Add Cards</span>: pick a <b>Sport</b>, then use the <b>🔎 catalog search</b> above "Card Identity". Pick the exact card (and the right parallel) — it prefills set / name / number / type / price and <b>links</b> the card (you'll see a "Linked to catalog" badge, with <b>Unlink</b>). If the set isn't catalogued yet, just type it in manually — the set is auto-queued for import.
+</div>
+
+<h3>Card values in My Cards</h3>
+<table class="grp">
+  <tr><th>Card</th><th>Value shown</th></tr>
+  <tr><td><b>Linked</b> to the catalog</td><td>Catalog price for the grade tier you own (ungraded → loose; 9 → grade 9; 10 → PSA/BGS/CGC/SGC 10). Shown read-only with a small <code>cat</code> tag.</td></tr>
+  <tr><td><b>Unlinked</b></td><td>Your own stored price (editable), exactly as before. Nothing about existing cards changed.</td></tr>
+</table>
+<p class="muted">The on-demand per-card price check (💰) still works the same on every card — catalog pricing is additive.</p>
+
+<h3>Card-Level Completion <span class="muted">(Portfolio → 🎯 Card-Level Completion)</span></h3>
+<ul>
+  <li><b>Completion %</b> — exact distinct cards you own vs the catalog set size (duplicates don't inflate it). Progress bar per set.</li>
+  <li><b>Closest to finishing</b> — sets you're within a few cards of completing, to guide what to chase.</li>
+  <li><b>View missing</b> — the catalog cards you don't own in a set. <b>+ Wishlist</b> any one, or <b>Add all</b> to build an instant want-list.</li>
+</ul>
+<p class="note">Completion only appears for <b>catalogued</b> sets with your cards <b>linked</b>. Catalog a set in the importer, and (for older cards) coverage grows as you link them; completion then lights up automatically.</p>
+
+<h2 class="grp">Behind the scenes</h2>
+<table>
+  <tr><th>What</th><th>How</th></tr>
+  <tr><td>Catalog prices</td><td>Pulled from SportsCardsPro (sports) / PriceCharting (non-sports), stored once per card — one refresh covers every owner.</td></tr>
+  <tr><td>Portfolio value</td><td>Derives from the catalog for linked cards (a nightly per-user cached total for fast reads), local price for unlinked.</td></tr>
+  <tr><td>Nightly refresh</td><td><code>scripts/catalog-price-refresh.mjs</code> refreshes catalogued sets' prices + rebuilds the value cache.</td></tr>
+  <tr><td>SEO pages</td><td>Catalogued cards/sets/players get crawlable pages at <code>/card/…</code>, <code>/set/…</code>, <code>/player/…</code> (built at deploy; they grow as you catalog).</td></tr>
+</table>
+
+<div class="note grp">
+<b>One setup step (admin / host):</b> schedule the nightly refresh via cPanel cron (same as the existing price refresh):<br>
+<code>0 3 * * * cd ~/cardsparky-app &amp;&amp; node scripts/catalog-price-refresh.mjs &gt;&gt; logs/catalog-refresh.log 2>&1</code><br>
+Until it's scheduled, catalog prices and the portfolio value cache only update when run by hand.
+</div>
+
+<h2 class="grp">Not built yet (deferred by design)</h2>
+<table>
+  <tr><th>Feature</th><th>Waiting on</th></tr>
+  <tr><td>Trim duplicated columns on your cards (read via the catalog join)</td><td>High catalog coverage (most cards linked).</td></tr>
+  <tr><td>Community ownership stats ("N collectors own this set", you vs community avg)</td><td>A real multi-user base (today everything is one owner).</td></tr>
+</table>
+
+<h2 class="grp">Typical first run</h2>
+<div class="step">
+<ol>
+  <li><b>Research → Set-card Importer → Backfill queue</b>: pick a high-owned set → <b>Pull &amp; review</b> → tidy the grid → <b>Commit</b>.</li>
+  <li>Your matching owned cards link automatically; their My Cards value switches to the catalog price.</li>
+  <li><b>Portfolio → Card-Level Completion</b>: see that set's %, and <b>+ Wishlist</b> the cards you still need.</li>
+  <li>Repeat down the queue. Completion, values, and SEO pages all sharpen as coverage grows.</li>
+</ol>
+</div>
+
+<p class="foot">CardSparky Card Catalog &amp; Set Ownership (Project 141). For the tab/access overview see CARDSPARKY_TABS_QRG. Admin tools live in Research; collector features in My Cards and Portfolio.</p>
+
+</body>
+</html>
