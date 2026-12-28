@@ -1613,11 +1613,16 @@ app.get('/api/mycards/catalog-search', async (req, res) => {
   const entry = buildSportDb()[sport.toLowerCase()]
   if (!entry || !pools[entry.db]) return res.json([])
   try {
+    // The card's own SetName/Year are often blank (they live on the set row),
+    // so fall back to the linked Sets row so Add Cards gets a real set + year.
     const [rows] = await pools[entry.db].query(
-      `SELECT id AS catalog_card_id, set_id, SetName, Year, Number, Name, Variation, CardType, loose_price
-         FROM Cards
-        WHERE Name LIKE ? OR Number = ? OR CONCAT_WS(' ', Name, Number) LIKE ?
-        ORDER BY (Name = ?) DESC, CAST(Number AS SIGNED), Number LIMIT 40`,
+      `SELECT c.id AS catalog_card_id, c.set_id,
+              COALESCE(NULLIF(c.SetName,''), s.SetName, '') AS SetName,
+              COALESCE(NULLIF(c.Year,''), s.Year, '') AS Year,
+              c.Number, c.Name, c.Variation, c.CardType, c.loose_price
+         FROM Cards c LEFT JOIN \`${entry.table}\` s ON s.id = c.set_id
+        WHERE c.Name LIKE ? OR c.Number = ? OR CONCAT_WS(' ', c.Name, c.Number) LIKE ?
+        ORDER BY (c.Name = ?) DESC, CAST(c.Number AS SIGNED), c.Number LIMIT 40`,
       [`%${q}%`, q, `%${q}%`, q]
     )
     res.json(rows)
