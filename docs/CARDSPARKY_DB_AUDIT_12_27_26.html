@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card Databases — Audit &amp; Tie-in Plan (12/27/26)</title>
+<style>
+  :root{--ink:#161a25;--muted:#6b7280;--bd:#e5e8f0;--bg:#f4f6fb;--brand:#1b2a6b;--green:#1e8e4e;--red:#c0392b;--amber:#b8860b;--chip:#f1f3f9}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:1040px;margin:0 auto;padding:1.5rem}
+  h1{font-size:1.55rem;margin:.2rem 0}
+  h2{font-size:1.15rem;margin:1.6rem 0 .5rem;border-bottom:2px solid var(--bd);padding-bottom:.3rem}
+  h3{font-size:1rem;margin:1rem 0 .3rem}
+  .sub{color:var(--muted);margin:0 0 1rem}
+  .card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:1rem 1.15rem;margin-bottom:1rem}
+  table{width:100%;border-collapse:collapse;font-size:.83rem;margin:.4rem 0}
+  th,td{text-align:left;padding:.45rem .55rem;border-bottom:1px solid var(--bd);vertical-align:top}
+  th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);background:#fafbfe}
+  .num{text-align:right;white-space:nowrap}
+  code{background:var(--chip);border-radius:4px;padding:1px 5px;font-size:.82rem}
+  .tag{font-size:.68rem;font-weight:800;padding:1px 7px;border-radius:999px;white-space:nowrap}
+  .t-keep{background:rgba(30,142,78,.12);color:var(--green)}
+  .t-drop{background:rgba(192,57,43,.1);color:var(--red)}
+  .t-exp{background:rgba(27,42,107,.1);color:var(--brand)}
+  .t-bk{background:rgba(184,134,11,.14);color:var(--amber)}
+  .site{font-size:.7rem;font-weight:700;background:var(--chip);border-radius:999px;padding:1px 7px}
+  .big{font-size:1.6rem;font-weight:800}
+  pre{background:#0f1830;color:#dbe4ff;border-radius:8px;padding:.8rem 1rem;overflow:auto;font-size:.78rem}
+  .flag{background:#fff6e0;border:1px solid #eac86a;border-radius:10px;padding:.8rem 1rem;font-size:.86rem;color:#6b5200;margin:.5rem 0}
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Card Databases — Audit &amp; Cards↔CardValue Tie-in</h1>
+  <p class="sub">12/27/26 · 25 databases reviewed (the <code>tex7275_*</code> sport/catalog + user DBs). Goal: what each table is, which site uses it, what's still needed, what to clean up or expand, and how to tie the card catalog to user collections.</p>
+
+  <!-- ============ HEADLINE ============ -->
+  <div class="card">
+    <h2 style="margin-top:.2rem;border:none">The one big finding</h2>
+    <p>Every sport database is <b>~85% dead weight</b>. Each one carries the real catalog (a <code>&lt;Sport&gt;Sets</code> table) but also <b>the same ~28 empty "analytics / eBay" tables</b> — <code>card_valuations</code>, <code>competitor_*</code>, <code>demand_forecast</code>, <code>ebay_*</code>, <code>market_*</code>, <code>price_alerts</code>, <code>seasonal_patterns</code>, <code>trend_analysis_log</code>, <code>valuation_log</code> — all <b>0 rows</b>, none referenced by any site's code. These are the same vestigial cluster already dropped from the tracker DB, replicated into every database (plus <code>tex7275_Auth</code> and <code>tex7275_Affiliates</code>). Across ~22 catalog DBs that's <b>600+ empty tables</b> cluttering the schema.</p>
+    <p>Plus, each sport DB has <b>three large <code>_status_backup_*</code> tables</b> (a one-time migration backup — e.g. Baseball's three total ~336k rows) and an empty <code>price_history</code>. Clearing the dead cluster + backups would shrink the footprint dramatically with zero functional impact.</p>
+  </div>
+
+  <!-- ============ SHARED PATTERNS ============ -->
+  <h2>Shared table patterns (so the per-DB list stays short)</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Pattern</th><th>What it is</th><th>Used by</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td><code>&lt;Sport&gt;Sets</code> (BaseballSets, BKSets, Sets…)</td><td><b>Set-level catalog</b> — one row per set (name, year, brand, set size, checklist, totals). The backbone of Set Explorer + price mapping.</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">KEEP (core)</span></td></tr>
+        <tr><td><code>Cards</code> (Baseball only, 700)</td><td><b>Card-level catalog</b> — one row per card, with <code>set_id</code> → Sets, <code>pricecharting_id</code>/<code>sportscardspro_id</code>, and full price tiers. A pilot.</td><td><span class="site">Denick build</span></td><td><span class="tag t-exp">EXPAND</span></td></tr>
+        <tr><td><code>card_price_history</code></td><td>Per-card price snapshots (only Baseball has 700; others 0).</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">KEEP</span></td></tr>
+        <tr><td><code>price_history</code> (0 everywhere)</td><td>Old set-level price log, superseded by card_price_history.</td><td>—</td><td><span class="tag t-drop">DROP</span></td></tr>
+        <tr><td><code>_status_backup_*</code> (3 per DB, large)</td><td>One-time migration backup of CardType/SetType/MFGBrand status columns.</td><td>—</td><td><span class="tag t-bk">ARCHIVE then DROP</span></td></tr>
+        <tr><td><code>stg_pricecharting</code> (Baseball, 0)</td><td>Staging table for a PriceCharting import.</td><td>—</td><td><span class="tag t-drop">DROP</span></td></tr>
+        <tr><td>The ~28 <code>card_valuations</code>/<code>competitor_*</code>/<code>demand_forecast</code>/<code>ebay_*</code>/<code>market_*</code>/<code>price_alerts</code>/<code>seasonal_patterns</code>/<code>trend_analysis_log</code>/<code>valuation_log</code> cluster</td><td>Abandoned market-intelligence / eBay build, replicated into every DB. All 0 rows, unreferenced.</td><td>—</td><td><span class="tag t-drop">DROP (all DBs)</span></td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="font-size:.8rem">Note: the <code>ebay_*</code> here are the dead cluster. CardSparky's real eBay data lives in <code>IndCards</code> under different names (<code>ebay_pricing_rules</code>, <code>ebay_card_promotions</code>, <code>ebay_card_listing_drafts/templates</code>).</p>
+  </div>
+
+  <!-- ============ PER-DB SUMMARY ============ -->
+  <h2>The 25 databases</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Database</th><th>Real catalog table (rows)</th><th>Connected to</th><th>Still needed?</th></tr></thead>
+      <tbody>
+        <tr><td>Baseball</td><td>BaseballSets (89,622) · <b>Cards (700)</b> · card_price_history (700)</td><td><span class="site">CardSparky</span> <span class="site">Denick</span></td><td><span class="tag t-keep">YES — Cards pilot</span></td></tr>
+        <tr><td>Basketball</td><td>BKSets (62,203)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>BasketballCards</td><td>BasketballChecklist (0)</td><td>—</td><td><span class="tag t-drop">NO — empty dup of Basketball</span></td></tr>
+        <tr><td>Boxing</td><td>BXSets (320)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Cricket</td><td>CricketSets (1,343)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Football</td><td>FootballSets (93,556)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Formula1</td><td>F1Sets (860)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Funko</td><td>FunkoSets (1,129)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Gaming</td><td>GamingSets (8,025)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Golf</td><td>GolfSets (1,103)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Hockey</td><td>HockeySets (62,364)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>IndCards</td><td><b>CardValue (43,622)</b> + user satellites (see below)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES — core user data</span></td></tr>
+        <tr><td>Magic</td><td>MagicSets (4,655)</td><td><span class="site">CardSparky</span> <span class="site">Denick</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>MiscSports</td><td>MiscSportsSets (3,275)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>MMA</td><td>MMASets (4,553)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>MultiSports</td><td>MultiSportSets (13,570)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>NonSports</td><td>NonSportsSets (85,733)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Pokemon</td><td>PokemonSets (3,895) · <b>pokemon_cards (20)</b> · pokemon_sets (10) · pokemon_card_prices (0)</td><td><span class="site">CardSparky</span> <span class="site">Denick</span></td><td><span class="tag t-keep">YES — TCG pilot</span></td></tr>
+        <tr><td>Racing</td><td>RCSets (9,651)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Rugby</td><td>RugbySets (1,392)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Soccer</td><td>Sets (20,666) · <b>+ SoccerBeacon tables</b> (competitions, confederations, countries, matches, league_seasons…)</td><td><span class="site">CardSparky</span> <span class="site">SoccerBeacon</span></td><td><span class="tag t-keep">YES — shared</span></td></tr>
+        <tr><td>Softball</td><td>SoftballSets (225)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Tennis</td><td>TennisSets (993)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Wrestling</td><td>WrestlingSets (8,284)</td><td><span class="site">CardSparky</span></td><td><span class="tag t-keep">YES</span></td></tr>
+        <tr><td>Yugioh</td><td>YugiohSets (5,019)</td><td><span class="site">CardSparky</span> <span class="site">Denick</span></td><td><span class="tag t-keep">YES</span></td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="font-size:.8rem">Every row above also carries the ~28-table dead cluster + 3 <code>_status_backup_*</code> + empty <code>price_history</code>, omitted here (see the shared-patterns table for the verdict on those).</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:.2rem">IndCards — the user-data DB (all real, all CardSparky)</h3>
+    <p><b>CardValue</b> (43,622 — everyone's owned cards) · <code>card_audit_log</code> (653) · <code>card_price_history</code> (270) · <code>card_wishlist</code> · <code>wishlist_notifications</code> · <code>mycards_kpi_snapshots</code> (93) · <code>mycards_usage</code> (42) · <code>learn_events</code> (27) · <code>release_calendar</code> (8) · <code>ebay_pricing_rules</code>/<code>ebay_card_promotions</code>/<code>ebay_card_listing_drafts</code>/<code>ebay_card_listing_templates</code> (eBay Manager) · <code>forum_*</code> (Community) · <code>marketplace_*</code> (Marketplace). All current; keep.</p>
+  </div>
+
+  <!-- ============ SoccerBeacon note ============ -->
+  <div class="flag">
+    <b>Shared DB heads-up:</b> <code>tex7275_Soccer</code> serves <b>two sites</b> — its <code>Sets</code> table is CardSparky's soccer-card catalog, while <code>competitions</code> / <code>confederations</code> / <code>countries</code> / <code>matches</code> / <code>league_seasons</code> belong to <b>SoccerBeacon</b>. Don't treat those as card tables or drop them. Same care applies to <code>pokemon_cards</code>/<code>pokemon_sets</code> (driven by Denick).
+  </div>
+
+  <!-- ============ TIE-IN ============ -->
+  <h2>Tying <code>Cards</code> → <code>CardValue</code> + "cards owned by set"</h2>
+  <div class="card">
+    <p>The pieces already line up:</p>
+    <ul>
+      <li><b><code>CardValue</code></b> (owned cards) carries <code>pricecharting_id</code> and <code>sportscardspro_id</code> when a card is mapped, plus text fields <code>Sport / Year / Card (=set name) / Name / Number</code>.</li>
+      <li><b><code>Cards</code></b> (card-level catalog) carries the <b>same</b> <code>pricecharting_id</code>/<code>sportscardspro_id</code>, a <code>set_id</code> → <code>&lt;Sport&gt;Sets.id</code>, and pricing.</li>
+      <li><b><code>&lt;Sport&gt;Sets</code></b> carries the set identity + <code>TotalCards</code> (set size).</li>
+    </ul>
+    <p><b>Best join key: the mapped product id</b> (reliable, handles parallels/variants exactly), with a text fallback for unmapped cards:</p>
+<pre>-- A user's owned cards resolved to catalog cards + their set (per sport DB):
+SELECT cv.ID AS owned_id, c.id AS catalog_card_id, c.set_id, s.SetName, s.Year
+FROM   tex7275_IndCards.CardValue cv
+JOIN   tex7275_Baseball.Cards c
+       ON  (cv.sportscardspro_id &lt;&gt; '' AND cv.sportscardspro_id = c.sportscardspro_id)
+        OR (cv.pricecharting_id  &lt;&gt; '' AND cv.pricecharting_id  = c.pricecharting_id)
+JOIN   tex7275_Baseball.BaseballSets s ON s.id = c.set_id
+WHERE  cv.Sport = 'Baseball';
+
+-- "How many cards do collectors own, by set" (site-wide demand signal):
+SELECT s.SetName, s.Year, COUNT(*) AS owned_copies,
+       COUNT(DISTINCT cv.Owner) AS collectors,
+       COUNT(DISTINCT c.id)     AS distinct_cards_owned,
+       s.TotalCards,
+       ROUND(COUNT(DISTINCT c.id) / NULLIF(s.TotalCards,0) * 100, 1) AS set_coverage_pct
+FROM   tex7275_Baseball.Cards c
+JOIN   tex7275_IndCards.CardValue cv
+       ON cv.sportscardspro_id = c.sportscardspro_id OR cv.pricecharting_id = c.pricecharting_id
+JOIN   tex7275_Baseball.BaseballSets s ON s.id = c.set_id
+GROUP BY c.set_id ORDER BY owned_copies DESC;</pre>
+    <p class="muted" style="font-size:.82rem">Cross-DB joins work because all databases live in the same MySQL account. For a text fallback on unmapped cards, match on <code>Sport + Year + Card + Number</code> (lower-cased/trimmed) — less exact, so prefer the id join and treat text as a hint.</p>
+
+    <h3>Two levels of "owned by set"</h3>
+    <ol>
+      <li><b>Ship now (no Cards table needed):</b> group <code>CardValue</code> by <code>(Sport, Card, Year)</code> and match to <code>&lt;Sport&gt;Sets</code> by set name — gives per-set owned counts + set-completion % immediately. This is essentially what Portfolio → Set Completion already does for the signed-in user; the same aggregate run across all owners gives a <b>site-wide "most-collected sets"</b> signal.</li>
+      <li><b>Expand (needs the Cards table populated per sport):</b> the exact id-join above unlocks per-<em>card</em> truth — true set completion (distinct owned / <code>TotalCards</code>), "most-collected cards," rarity/scarcity, and a per-set "X% of collectors own this" heatmap. Today only Baseball's <code>Cards</code> is populated (700), so this is a <b>catalog-expansion project</b>: backfill <code>Cards</code> for the remaining sports (the Denick pokemon_cards/Baseball pilots are the template).</li>
+    </ol>
+
+    <h3>Recommended feature</h3>
+    <p>A <b>"Set ownership"</b> view: on any set (Set Explorer / a set landing page) show <em>how many collectors own cards from it, how many copies exist on the platform, and the average completion %</em> — a social/demand signal that also feeds the Dashboard ("your sets vs the community") and the planned card/set SEO pages. Backed by a nightly aggregate table (<code>set_ownership_stats</code>) so it's cheap to read.</p>
+  </div>
+
+  <!-- ============ RECOMMENDATIONS ============ -->
+  <h2>Recommendations</h2>
+  <div class="card">
+    <ol>
+      <li><span class="tag t-drop">CLEANUP</span> <b>Drop the ~28-table dead cluster from every DB</b> (+ Auth + Affiliates) — 600+ empty, unreferenced tables. Back up schemas first (as done for the tracker), confirm 0 rows, drop in one reversible migration. Biggest hygiene win.</li>
+      <li><span class="tag t-bk">ARCHIVE</span> <b>Archive + drop the <code>_status_backup_*</code> tables</b> (3 per DB, large) and empty <code>price_history</code> / <code>stg_pricecharting</code> once confirmed they're just migration leftovers.</li>
+      <li><span class="tag t-drop">DROP</span> <b><code>tex7275_BasketballCards</code></b> — a stray DB with one empty table; Basketball is covered by <code>tex7275_Basketball</code>.</li>
+      <li><span class="tag t-exp">EXPAND</span> <b>Populate the card-level <code>Cards</code> table for all sports</b> (Baseball + Pokemon are the pilots). This is the key to per-card features and the CardValue tie-in.</li>
+      <li><span class="tag t-keep">BUILD</span> <b>Nightly <code>set_ownership_stats</code> aggregate</b> + the "Set ownership" view, using the id-join above. Ship the set-name version now; upgrade to the id-join as <code>Cards</code> fills in.</li>
+      <li><span class="tag t-keep">KEEP</span> All <code>&lt;Sport&gt;Sets</code> catalogs, <code>IndCards</code>, and the SoccerBeacon tables in <code>tex7275_Soccer</code> — all actively used.</li>
+    </ol>
+  </div>
+
+  <p class="muted" style="font-size:.8rem">Generated 12/27/26. Row counts are approximate (InnoDB stats). Cross-DB references were confirmed by grepping the CardSparky, CardVaultIndex, SoccerBeacon, and Denick codebases for each database/table name.</p>
+</div>
+</body>
+</html>
