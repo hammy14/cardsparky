@@ -7,6 +7,7 @@ import { API } from '../../config/api'
 import { SPORTS_CARDPRO, ALL_SPORTS } from '../../constants/cardFields'
 import DensityToggle from '../../components/DensityToggle'
 import useDensity from '../../hooks/useDensity'
+import useIsMobile from '../../hooks/useIsMobile'
 import useColResize from '../../hooks/useColResize.jsx'
 import EbayPushModal from '../../components/EbayPushModal'
 import CardPricingModal from '../../components/CardPricingModal'
@@ -337,6 +338,8 @@ function IndividualCardsInner({ selectedSport = '' }) {
   const [density, setDensity] = useDensity()
   const { resizeHandle, colStyle } = useColResize({ Card: 190, Year: 50, Number: 44, Sport: 90, Type: 58, Rookie: 40, Serial: 62, Numbered: 74, Graded: 80, Value: 76, EbayAvg: 80, ScpId: 90 })
   
+  const isMobile = useIsMobile() // phone layout: card list instead of the wide table (#2710)
+
   // Card details drawer state
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false) // CSV import (#2075)
@@ -1104,6 +1107,41 @@ function IndividualCardsInner({ selectedSport = '' }) {
           <div ref={tableWrapRef} className="opp-table-wrap" style={{ height: tableHeight ? `${tableHeight}px` : '65vh', maxHeight: 'none' }}>
             {loading ? <SkeletonTable rows={10} cols={10} /> : rows.length === 0 ? (
               <EmptyState icon="🃏" title="No cards found" message="Try adjusting your filters or search for a different player name." />
+            ) : isMobile ? (
+              <ul className="mcard-list">
+                {rows.map(row => {
+                  const isMapped = !!row.pricecharting_id || !!row.sportscardspro_id
+                  const needsUpdate = !row.UngradedPrice || Number(row.UngradedPrice) === 0
+                  const selected = selectedIds.has(row.ID)
+                  return (
+                    <li key={row.ID} className={`mcard ${selected ? 'is-selected' : ''}`}>
+                      <label className="mcard-select" title="Select">
+                        <input type="checkbox" checked={selected} onChange={() => toggleSelect(row.ID)} aria-label={`Select ${row.Name}`} />
+                      </label>
+                      <div className="mcard-thumb" onClick={() => { setSelectedCardForDrawer(row); setDrawerOpen(true) }}>
+                        {row.ImageUrl
+                          ? <img src={row.ImageUrl} alt={row.Name} loading="lazy" onError={e => { e.target.style.display = 'none' }} />
+                          : <span className="mcard-thumb-ph" aria-hidden="true">🃏</span>}
+                      </div>
+                      <button className="mcard-body" onClick={() => { setSelectedCardForDrawer(row); setDrawerOpen(true) }}>
+                        <span className="mcard-name">{row.Name || '—'}</span>
+                        <span className="mcard-sub">{[row.Year, row.Card].filter(Boolean).join(' ')}{row.Number ? ` · #${row.Number}` : ''}</span>
+                        <span className="mcard-meta">
+                          <span className={`mcard-val ${needsUpdate ? 'is-missing' : ''}`}>{needsUpdate ? 'No value' : fcur(row.UngradedPrice)}</span>
+                          <span className="mcard-qty">Qty {fnum(row.Qty ?? 1)}</span>
+                          {row.GradingCompany ? <span className="mcard-grade">{row.GradingCompany} {row.Grade}</span> : null}
+                          <span className={`mcard-map ${isMapped ? 'ok' : 'no'}`} title={isMapped ? 'Price mapped' : 'Not mapped'}>{isMapped ? '✓ mapped' : '✗ unmapped'}</span>
+                        </span>
+                      </button>
+                      <div className="mcard-actions">
+                        <button onClick={() => { setSelectedCardForDrawer(row); setDrawerOpen(true) }} aria-label={`View details for ${row.Name}`} title="Details">📋</button>
+                        <button onClick={() => openPriceModal(row)} aria-label={`Price lookup for ${row.Name}`} title="Price">💰</button>
+                        <button onClick={() => handleDeleteRow(row)} aria-label={`Delete ${row.Name}`} title="Delete">🗑️</button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
             ) : (
               <table className={`opp-table indcards-table table-density-${density}`} style={{ width: '100%' }}>
                 <thead className="sticky-header">

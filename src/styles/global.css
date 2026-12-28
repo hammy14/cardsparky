@@ -1881,6 +1881,31 @@ a.home-tile:hover,
 .notif-item-when { font-size: var(--text-xs); color: var(--text-muted); opacity: 0.8; }
 .notif-item-read { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--green); cursor: pointer; font-weight: 700; }
 .notif-item-read:hover { background: var(--gray-100); }
+
+/* Mobile card list for the Collection (#2710) — touch-friendly rows that
+   replace the wide Individual Cards table on phones. */
+.mcard-list { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); }
+.mcard { display: grid; grid-template-columns: auto 44px 1fr auto; align-items: center; gap: var(--sp-2); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-2); }
+.mcard.is-selected { border-color: var(--brand); background: var(--brand-subtle); }
+.mcard-select { display: flex; align-items: center; }
+.mcard-select input { width: 18px; height: 18px; accent-color: var(--blue); }
+.mcard-thumb { width: 44px; height: 60px; border-radius: 4px; overflow: hidden; background: var(--gray-100); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.mcard-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.mcard-thumb-ph { font-size: 1.3rem; }
+.mcard-body { display: flex; flex-direction: column; gap: 2px; text-align: left; background: transparent; border: none; cursor: pointer; padding: 0; min-width: 0; }
+.mcard-name { font-size: var(--text-base); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcard-sub { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font-size: var(--text-xs); }
+.mcard-val { font-weight: 700; color: var(--green); }
+.mcard-val.is-missing { color: var(--red); font-weight: 600; }
+.mcard-qty { color: var(--text-muted); }
+.mcard-grade { color: var(--purple); font-weight: 600; }
+.mcard-map { padding: 1px 6px; border-radius: 999px; font-weight: 600; }
+.mcard-map.ok { background: rgba(3,194,82,0.15); color: var(--green); }
+.mcard-map.no { background: rgba(229,62,62,0.15); color: var(--red); }
+.mcard-actions { display: flex; flex-direction: column; gap: 2px; }
+.mcard-actions button { background: none; border: none; font-size: 1.1rem; cursor: pointer; padding: 4px; border-radius: 4px; line-height: 1; min-width: 32px; min-height: 32px; }
+.mcard-actions button:active { background: var(--gray-100); }
 .dash-hero-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .dash-hero-actions .btn--secondary { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.22); }
 .dash-hero-actions .btn--secondary:hover { background: rgba(255,255,255,0.22); }
