@@ -1573,8 +1573,8 @@ async function attachCatalogValues(rows) {
 
 // ── My Cards - Add Card ─────────────────────────────────────────────────────
 app.post('/api/mycards/add', async (req, res) => {
-  const { owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, sportscardspro_id, pricecharting_id } = req.body
-  console.log('Add Card Request:', { owner, Sport, Year, Card, Name, sportscardspro_id, pricecharting_id })
+  const { owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, sportscardspro_id, pricecharting_id, catalog_card_id, set_id } = req.body
+  console.log('Add Card Request:', { owner, Sport, Year, Card, Name, sportscardspro_id, pricecharting_id, catalog_card_id })
   if (!owner || !Sport || !Year || !Card || !Name) return res.status(400).json({ error: 'Sport, Year, Card, and Name are required' })
   try {
     // Enforce per-plan card storage cap
@@ -1590,8 +1590,8 @@ app.post('/api/mycards/add', async (req, res) => {
       }
     }
     const [result] = await pools['IndCards'].query(
-      'INSERT INTO CardValue (Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, Grade1, Grade2, Grade3, Grade4, Grade5, Grade6, Grade7, Grade8, Grade9, Grade9_5, Graded, SGC10, PSA10, BGS10, BGS10Black, CGC10Pristine, UpdatedBy, PotentialProfit, Sold, Profit, Owner, sportscardspro_id, pricecharting_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [Sport, Year, Card, Name, Number || '', Type || '', toBit(RookieCard), parseInt(SerielNumbered) || 0, parseInt(Qty) || 1, parseFloat(UngradedPrice) || 0, parseFloat(Cost) || 0, parseInt(SerialNumber) || 0, ProductType || '', PurchaseName || '', ImageUrl || '', GradingCompany || '', Grade || '', 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, '', 0.00, 0.00, 0.00, 0.00, 0.00, owner, 0.00, 0, 0.00, owner, sportscardspro_id || '', pricecharting_id || '']
+      'INSERT INTO CardValue (Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, Grade1, Grade2, Grade3, Grade4, Grade5, Grade6, Grade7, Grade8, Grade9, Grade9_5, Graded, SGC10, PSA10, BGS10, BGS10Black, CGC10Pristine, UpdatedBy, PotentialProfit, Sold, Profit, Owner, sportscardspro_id, pricecharting_id, catalog_card_id, set_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [Sport, Year, Card, Name, Number || '', Type || '', toBit(RookieCard), parseInt(SerielNumbered) || 0, parseInt(Qty) || 1, parseFloat(UngradedPrice) || 0, parseFloat(Cost) || 0, parseInt(SerialNumber) || 0, ProductType || '', PurchaseName || '', ImageUrl || '', GradingCompany || '', Grade || '', 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, '', 0.00, 0.00, 0.00, 0.00, 0.00, owner, 0.00, 0, 0.00, owner, sportscardspro_id || '', pricecharting_id || '', catalog_card_id ? parseInt(catalog_card_id) : null, set_id ? parseInt(set_id) : null]
     )
     console.log('Card added with ID:', result.insertId, { sportscardspro_id, pricecharting_id })
     res.json({ ok: true, id: result.insertId })
@@ -1599,6 +1599,31 @@ app.post('/api/mycards/add', async (req, res) => {
     console.error('Add card error:', err.message)
     console.error('Error details:', err)
     res.status(500).json({ error: err.message })
+  }
+})
+
+// #2747 — search a sport's Cards catalog so Add Cards can link to the exact
+// card (incl. parallel) instead of typing it. Returns [] (not an error) when
+// the sport has no Cards table yet, so the UI cleanly falls back to manual.
+app.get('/api/mycards/catalog-search', async (req, res) => {
+  const sport = String(req.query.sport || '').trim()
+  const q = String(req.query.q || '').trim()
+  if (!sport) return res.status(400).json({ error: 'sport required' })
+  if (q.length < 2) return res.json([])
+  const entry = buildSportDb()[sport.toLowerCase()]
+  if (!entry || !pools[entry.db]) return res.json([])
+  try {
+    const [rows] = await pools[entry.db].query(
+      `SELECT id AS catalog_card_id, set_id, SetName, Year, Number, Name, Variation, CardType, loose_price
+         FROM Cards
+        WHERE Name LIKE ? OR Number = ? OR CONCAT_WS(' ', Name, Number) LIKE ?
+        ORDER BY (Name = ?) DESC, CAST(Number AS SIGNED), Number LIMIT 40`,
+      [`%${q}%`, q, `%${q}%`, q]
+    )
+    res.json(rows)
+  } catch (err) {
+    // Most likely no Cards table for this sport yet — fall back to manual.
+    res.json([])
   }
 })
 

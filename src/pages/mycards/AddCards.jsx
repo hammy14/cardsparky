@@ -37,7 +37,9 @@ const EMPTY = {
   [CARD_FIELDS.GRADING_COMPANY]: '',
   [CARD_FIELDS.GRADE]: '',
   [CARD_FIELDS.SPORTSCARDSPRO_ID]: '',
-  [CARD_FIELDS.PRICECHARTING_ID]: ''
+  [CARD_FIELDS.PRICECHARTING_ID]: '',
+  catalog_card_id: '',
+  set_id: ''
 }
 
 function loadDraft() {
@@ -177,9 +179,46 @@ export default function AddCards() {
   const [pendingSubmission, setPendingSubmission] = useState(null)
   const [bulkRowPriceApplying, setBulkRowPriceApplying] = useState(null)
   const [showBulkRowPriceSearch, setShowBulkRowPriceSearch] = useState(null)
+  // #2747 catalog picker
+  const [catQ, setCatQ] = useState('')
+  const [catResults, setCatResults] = useState([])
+  const [catLoading, setCatLoading] = useState(false)
+  const catTimer = useRef(null)
   const nameTimer = useRef(null)
   const numberTimer = useRef(null)
   const draftTimer = useRef(null)
+
+  // Search the sport's Cards catalog (#2747). Falls back silently when the
+  // sport isn't catalogued (endpoint returns []).
+  function searchCatalog(q) {
+    clearTimeout(catTimer.current)
+    if (!form.Sport || q.trim().length < 2) { setCatResults([]); return }
+    setCatLoading(true)
+    catTimer.current = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ sport: form.Sport, q: q.trim() })
+        const r = await fetch(`${API.MYCARDS}/catalog-search?${params}`)
+        setCatResults(r.ok ? await r.json() : [])
+      } catch { setCatResults([]) } finally { setCatLoading(false) }
+    }, 250)
+  }
+  function pickCatalogCard(c) {
+    setForm(f => ({
+      ...f,
+      Card: c.SetName || f.Card,
+      Year: c.Year || f.Year,
+      Name: c.Name || f.Name,
+      Number: c.Number || '',
+      Type: c.Variation || c.CardType || f.Type,
+      catalog_card_id: String(c.catalog_card_id),
+      set_id: c.set_id != null ? String(c.set_id) : '',
+      ...(c.loose_price != null ? { UngradedPrice: String(c.loose_price) } : {}),
+    }))
+    setCatResults([]); setCatQ('')
+  }
+  function clearCatalogLink() {
+    setForm(f => ({ ...f, catalog_card_id: '', set_id: '' }))
+  }
 
   function fetchNameSuggestions(q) {
     clearTimeout(nameTimer.current)
@@ -256,6 +295,8 @@ export default function AddCards() {
         Grade: data.Grade || '',
         sportscardspro_id: data.sportscardspro_id || '',
         pricecharting_id: data.pricecharting_id || '',
+        catalog_card_id: data.catalog_card_id || '',
+        set_id: data.set_id || '',
       })
     })
     const json = await res.json()
@@ -573,6 +614,38 @@ export default function AddCards() {
         {mode === 'single' && (
           <form id="add-card-form" onSubmit={handleSubmit} style={{ padding: '1rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', rowGap: '0.6rem', columnGap: '1rem' }}>
             <SectionHeader title="Card Identity" />
+
+            {/* #2747 — catalog picker: search the sport's Cards and link the exact card */}
+            <div style={{ gridColumn: '1 / -1', position: 'relative' }}>
+              {form.catalog_card_id ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--brand-subtle)', border: '1px solid var(--brand)', borderRadius: 'var(--radius)', padding: '0.5rem 0.75rem', fontSize: '0.85rem' }}>
+                  <span>🔗 Linked to catalog card <strong>#{form.catalog_card_id}</strong> — value and details will follow the catalog.</span>
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={clearCatalogLink} style={{ marginLeft: 'auto' }}>Unlink</button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    value={catQ}
+                    disabled={!form.Sport}
+                    onChange={e => { setCatQ(e.target.value); searchCatalog(e.target.value) }}
+                    placeholder={form.Sport ? `🔎 Search the ${form.Sport} catalog by player or number (optional)…` : 'Pick a sport first to search the catalog…'}
+                    style={{ width: '100%', padding: '0.5rem 0.75rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)', color: 'var(--text)', fontSize: '0.85rem' }}
+                  />
+                  {(catLoading || catResults.length > 0) && (
+                    <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', maxHeight: 280, overflowY: 'auto', marginTop: 2 }}>
+                      {catLoading && <div style={{ padding: '0.5rem 0.75rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>Searching…</div>}
+                      {catResults.map(c => (
+                        <button type="button" key={c.catalog_card_id} onClick={() => pickCatalogCard(c)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', padding: '0.45rem 0.75rem', cursor: 'pointer', color: 'var(--text)', fontSize: '0.82rem' }}>
+                          <strong>{c.Name}</strong>{c.Number ? ` #${c.Number}` : ''}{c.Variation ? ` · ${c.Variation}` : ''}<br />
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{c.Year} {c.SetName}{c.loose_price != null ? ` · $${Number(c.loose_price).toFixed(2)}` : ''}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
 
             <Field label="Sport" field="Sport" required>
               <select id="field-Sport" value={form.Sport} onChange={e => set('Sport', e.target.value)} style={inputStyle('Sport')}>
