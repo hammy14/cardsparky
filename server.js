@@ -5780,11 +5780,19 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
     ])
     const r = results[0][0][0]
     const totalCards = Number(r?.totalCards ?? 0)
-    const totalValue = Number(r?.totalValue ?? 0)
+    const liveValue = Number(r?.totalValue ?? 0)
     const gradedCards = Number(r?.gradedCards ?? 0)
+    // #2749 — prefer the nightly catalog-resolved value cache when present (it
+    // reflects linked cards' catalog prices); fall back to the live local sum.
+    let totalValue = liveValue, valueSource = 'local', valueAsOf = null
+    try {
+      const [[cache]] = await P.query('SELECT total_value, computed_at FROM portfolio_value_cache WHERE LOWER(owner) = LOWER(?)', [owner])
+      if (cache && cache.total_value != null) { totalValue = Number(cache.total_value); valueSource = 'catalog'; valueAsOf = cache.computed_at }
+    } catch { /* cache optional */ }
     res.json({
       totalCards,
       totalValue,
+      valueSource, valueAsOf, liveValue,
       avgValue: totalCards ? totalValue / totalCards : 0,
       maxValue: Number(r?.maxValue ?? 0),
       gradedCards,
