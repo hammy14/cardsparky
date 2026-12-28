@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { sports } from '../../config/sports'
 import { API } from '../../config/api'
 
@@ -18,21 +18,27 @@ export default function SetCardImporter({ onBack }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const [err, setErr] = useState(null)
+  const [queue, setQueue] = useState(null)
 
   const api = (m, path, body) => fetch(`${API.BASE}/api/catalog-import${path}`, {
     method: m, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
   }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Request failed'); return d })
+
+  const loadQueue = useCallback(() => { api('GET', '/queue').then(setQueue).catch(() => {}) }, [])
+  useEffect(() => { loadQueue() }, [loadQueue])
 
   async function searchSets() {
     setErr(null); setSetList(null); setBatch(null)
     try { setSetList(await api('GET', `/sets?sport=${sportKey}&q=${encodeURIComponent(q)}`)) }
     catch (e) { setErr(e.message) }
   }
-  async function pull(setId) {
+  async function pull(setId, sportOverride) {
+    const sk = sportOverride || sportKey
+    if (sportOverride && sportOverride !== sportKey) setSportKey(sportOverride)
     setBusy(true); setErr(null); setMsg(null); setBatch(null)
     try {
-      const p = await api('POST', '/pull', { sport: sportKey, setId })
-      const b = await api('GET', `/batch/${p.batchId}?sport=${sportKey}`)
+      const p = await api('POST', '/pull', { sport: sk, setId })
+      const b = await api('GET', `/batch/${p.batchId}?sport=${sk}`)
       setBatch(b)
       setMsg(`Pulled ${p.pulled} products from ${p.provider}${p.capped ? ' (hit the 100-result cap — large set may be partial; add missing cards below)' : ''}.`)
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
@@ -59,6 +65,7 @@ export default function SetCardImporter({ onBack }) {
       const d = await api('POST', '/commit', { sport: sportKey, batchId: batch.batch.import_batch_id })
       setMsg(`Committed ${d.committed} cards. Set catalog status → ${d.catalogStatus}.`)
       setBatch(b => ({ ...b, batch: { ...b.batch, status: 'committed' } }))
+      loadQueue()
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
 
@@ -92,6 +99,22 @@ export default function SetCardImporter({ onBack }) {
 
       {err && <div className="catsync-error" role="alert">⚠ {err}</div>}
       {msg && <div className="catsync-summary">{msg}</div>}
+
+      {!batch && queue && queue.rows.length > 0 && (
+        <section className="catsync-group">
+          <h3>Backfill queue — owned sets to catalog ({queue.queued} sets · {queue.ownedCards} owned cards)</h3>
+          <p className="catsync-sub">Demand-driven: the sets you actually own that aren't catalogued yet. Highest-owned first.</p>
+          {queue.rows.slice(0, 40).map(item => {
+            const sk = Object.entries(sports).find(([, s]) => s.label.toLowerCase() === item.sport.toLowerCase())?.[0] || item.sport
+            return (
+              <div className="catsync-row" key={item.id}>
+                <span className="catsync-console">{item.set_name}<small>{sports[sk]?.label || item.sport} · {item.owned_count} owned{item.source === 'auto' ? ' · auto-queued' : ''}</small></span>
+                <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => pull(item.set_id, sk)}>Pull &amp; review</button>
+              </div>
+            )
+          })}
+        </section>
+      )}
 
       {setList && !batch && (
         <section className="catsync-group">

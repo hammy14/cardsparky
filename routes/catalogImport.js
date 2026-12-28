@@ -241,10 +241,56 @@ function parseProductName(pn) {
 }
 const centsToDollars = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v) / 100
 
+// #2743 — demand-driven backfill queue (central, in IndCards): the owned sets
+// that aren't catalogued yet, so the importer is pointed at what people actually
+// collect (~2,845 across 15 sports) rather than the ~500k set universe.
+function queueDdl() {
+  return `CREATE TABLE IF NOT EXISTS catalog_import_queue (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    sport VARCHAR(32) NOT NULL,
+    set_id INT NOT NULL,
+    set_name VARCHAR(255) DEFAULT '',
+    owned_count INT DEFAULT 0,
+    status VARCHAR(16) NOT NULL DEFAULT 'queued',
+    source VARCHAR(16) DEFAULT 'backfill',
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_sport_set (sport, set_id),
+    KEY idx_status (status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+}
+
 export function createCatalogImportRouter(pools) {
   const router = express.Router()
   const sportFor = k => SPORT_MAP.find(s => s.key === k || s.label.toLowerCase() === String(k || '').toLowerCase())
   const poolFor = sport => pools[sport.db]
+  const ind = () => pools['IndCards']
+
+  // List the backfill queue (highest owned-count first).
+  router.get('/queue', async (req, res) => {
+    try {
+      await ind().query(queueDdl())
+      const [rows] = await ind().query(
+        `SELECT id, sport, set_id, set_name, owned_count, status, source, updated_at
+           FROM catalog_import_queue WHERE status = 'queued' ORDER BY owned_count DESC, sport LIMIT 300`
+      )
+      const [[agg]] = await ind().query(`SELECT COUNT(*) AS queued, COALESCE(SUM(owned_count),0) AS owned FROM catalog_import_queue WHERE status='queued'`)
+      res.json({ queued: Number(agg.queued), ownedCards: Number(agg.owned), rows })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // Mark a queue entry done/skipped (the importer flips it after a commit, or
+  // an admin dismisses it).
+  router.post('/queue/:id/status', async (req, res) => {
+    const st = ['queued', 'done', 'skipped'].includes(req.body?.status) ? req.body.status : null
+    if (!st) return res.status(400).json({ error: 'bad status' })
+    try {
+      await ind().query(queueDdl())
+      await ind().query(`UPDATE catalog_import_queue SET status=? WHERE id=?`, [st, parseInt(req.params.id, 10)])
+      res.json({ ok: true })
+    } catch (err) { res.status(500).json({ error: err.message }) }
+  })
 
   // Set picker for the importer UI: search a sport's sets by name.
   router.get('/sets', async (req, res) => {
@@ -448,6 +494,8 @@ export function createCatalogImportRouter(pools) {
       const status = (!batch.capped && committed >= 10) ? 'full' : 'base'
       await conn.query(`UPDATE \`${sport.table}\` SET catalog_status = ? WHERE id = ?`, [status, batch.set_id])
       await conn.query(`UPDATE card_import_batches SET status='committed', committed=?, committed_at=NOW() WHERE import_batch_id=?`, [committed, batchId])
+      // Clear this set from the backfill queue now that it's catalogued (#2743).
+      try { await ind().query(queueDdl()); await ind().query(`UPDATE catalog_import_queue SET status='done' WHERE sport=? AND set_id=?`, [sport.key, batch.set_id]) } catch { /* queue optional */ }
       res.json({ ok: true, committed, catalogStatus: status })
     } catch (err) {
       res.status(500).json({ error: err.message })

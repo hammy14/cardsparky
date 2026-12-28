@@ -1571,6 +1571,33 @@ async function attachCatalogValues(rows) {
   }
 }
 
+// #2743 — when a card is added/mapped into an as-yet-uncatalogued set, queue
+// that set for the Set-card Importer. Best-effort and non-blocking: matches the
+// manual Card+Year to the sport's Sets row and, if it's uncovered, upserts a
+// queue entry (bumping owned_count). Never throws into the add path.
+async function enqueueSetForImport(sportLabel, card, year) {
+  try {
+    if (!card || !pools['IndCards']) return
+    const sp = SPORT_MAP.find(s => s.label.toLowerCase() === String(sportLabel || '').toLowerCase())
+    if (!sp || !pools[sp.db]) return
+    const [[s]] = await pools[sp.db].query(`SELECT id, SetName, catalog_status FROM \`${sp.table}\` WHERE SetName = ? AND Year = ? LIMIT 1`, [card, year])
+    if (!s || s.catalog_status !== 'none') return
+    await pools['IndCards'].query(`CREATE TABLE IF NOT EXISTS catalog_import_queue (
+      id BIGINT NOT NULL AUTO_INCREMENT, sport VARCHAR(32) NOT NULL, set_id INT NOT NULL,
+      set_name VARCHAR(255) DEFAULT '', owned_count INT DEFAULT 0, status VARCHAR(16) NOT NULL DEFAULT 'queued',
+      source VARCHAR(16) DEFAULT 'backfill', created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id), UNIQUE KEY uq_sport_set (sport, set_id), KEY idx_status (status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`)
+    await pools['IndCards'].query(
+      `INSERT INTO catalog_import_queue (sport, set_id, set_name, owned_count, status, source)
+       VALUES (?, ?, ?, 1, 'queued', 'auto')
+       ON DUPLICATE KEY UPDATE owned_count = owned_count + 1, status = IF(status='done','done','queued')`,
+      [sp.key, s.id, s.SetName]
+    )
+  } catch { /* enqueue is best-effort */ }
+}
+
 // ── My Cards - Add Card ─────────────────────────────────────────────────────
 app.post('/api/mycards/add', async (req, res) => {
   const { owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, sportscardspro_id, pricecharting_id, catalog_card_id, set_id } = req.body
@@ -1594,6 +1621,8 @@ app.post('/api/mycards/add', async (req, res) => {
       [Sport, Year, Card, Name, Number || '', Type || '', toBit(RookieCard), parseInt(SerielNumbered) || 0, parseInt(Qty) || 1, parseFloat(UngradedPrice) || 0, parseFloat(Cost) || 0, parseInt(SerialNumber) || 0, ProductType || '', PurchaseName || '', ImageUrl || '', GradingCompany || '', Grade || '', 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, '', 0.00, 0.00, 0.00, 0.00, 0.00, owner, 0.00, 0, 0.00, owner, sportscardspro_id || '', pricecharting_id || '', catalog_card_id ? parseInt(catalog_card_id) : null, set_id ? parseInt(set_id) : null]
     )
     console.log('Card added with ID:', result.insertId, { sportscardspro_id, pricecharting_id })
+    // If this wasn't linked to a catalog card, queue its set for import (#2743).
+    if (!catalog_card_id) enqueueSetForImport(Sport, Card, Year)
     res.json({ ok: true, id: result.insertId })
   } catch (err) {
     console.error('Add card error:', err.message)
