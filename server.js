@@ -5807,6 +5807,101 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
 
+// #2751 — card-level set completion. Uses the catalog link (catalog_card_id)
+// to count DISTINCT owned catalog cards vs the catalog set size, per set the
+// owner has linked cards in. True card-level (duplicates don't inflate), unlike
+// the set-name registry above. Cross-schema (CardValue in IndCards, Cards in
+// each sport DB); best-effort per sport.
+async function computeSetCompletion(owner) {
+  const [owned] = await pools['IndCards'].query(
+    `SELECT Sport, set_id, COUNT(DISTINCT catalog_card_id) AS owned
+       FROM CardValue WHERE LOWER(Owner)=LOWER(?) AND catalog_card_id IS NOT NULL AND set_id IS NOT NULL
+      GROUP BY Sport, set_id`, [owner]
+  )
+  if (!owned.length) return []
+  const SPORT_DB = buildSportDb()
+  const bySport = {}
+  for (const r of owned) {
+    const key = String(r.Sport || '').toLowerCase()
+    if (SPORT_DB[key]) (bySport[key] ||= []).push(r)
+  }
+  const out = []
+  await Promise.all(Object.entries(bySport).map(async ([key, rows]) => {
+    const { db, table } = SPORT_DB[key]
+    if (!pools[db]) return
+    const ids = rows.map(r => r.set_id)
+    try {
+      const [sizes] = await pools[db].query(
+        `SELECT c.set_id, COUNT(*) AS catalogSize, s.SetName, s.Year, s.TotalCards
+           FROM Cards c JOIN \`${table}\` s ON s.id = c.set_id
+          WHERE c.set_id IN (${ids.map(() => '?').join(',')}) GROUP BY c.set_id`, ids
+      )
+      const szById = {}
+      for (const s of sizes) szById[s.set_id] = s
+      for (const r of rows) {
+        const s = szById[r.set_id]
+        if (!s) continue // set not catalogued (no Cards) — skip
+        const catalogSize = Number(s.catalogSize || 0)
+        const ownedN = Number(r.owned || 0)
+        out.push({
+          sport: r.Sport, set_id: r.set_id, setName: s.SetName, year: s.Year,
+          owned: ownedN, catalogSize, totalCards: s.TotalCards != null ? Number(s.TotalCards) : null,
+          missing: Math.max(0, catalogSize - ownedN),
+          pct: catalogSize ? Math.min(100, Math.round((ownedN / catalogSize) * 1000) / 10) : null,
+        })
+      }
+    } catch { /* no Cards table for this sport yet */ }
+  }))
+  out.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.owned - a.owned)
+  return out
+}
+
+app.get('/api/portfolio/set-completion', async (req, res) => {
+  const owner = req.auth?.owner || req.query.owner
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try { res.json(await computeSetCompletion(owner)) }
+  catch (err) { res.status(500).json({ error: err.message }) }
+})
+
+// #2753 — "closest to finishing": catalogued sets the owner is nearest to
+// completing (missing between 1 and `within`), to guide what to chase next.
+app.get('/api/portfolio/closest-to-finishing', async (req, res) => {
+  const owner = req.auth?.owner || req.query.owner
+  const within = Math.min(Math.max(parseInt(req.query.within) || 10, 1), 50)
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  try {
+    const all = await computeSetCompletion(owner)
+    const close = all.filter(s => s.missing >= 1 && s.missing <= within).sort((a, b) => a.missing - b.missing || (b.pct ?? 0) - (a.pct ?? 0))
+    res.json(close)
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
+// #2752 — the catalog cards in a set the owner does NOT own (want list).
+app.get('/api/portfolio/set-missing', async (req, res) => {
+  const owner = req.auth?.owner || req.query.owner
+  const sport = String(req.query.sport || '').trim()
+  const setId = parseInt(req.query.setId, 10)
+  if (!owner || !sport || !Number.isInteger(setId)) return res.status(400).json({ error: 'owner, sport, setId required' })
+  const entry = buildSportDb()[sport.toLowerCase()]
+  if (!entry || !pools[entry.db]) return res.json([])
+  try {
+    const [ownedRows] = await pools['IndCards'].query(
+      `SELECT DISTINCT catalog_card_id FROM CardValue WHERE LOWER(Owner)=LOWER(?) AND set_id=? AND catalog_card_id IS NOT NULL`, [owner, setId]
+    )
+    const ownedIds = new Set(ownedRows.map(r => r.catalog_card_id))
+    const [cards] = await pools[entry.db].query(
+      `SELECT c.id AS catalog_card_id, c.Number, c.Name, c.Variation, c.CardType, c.loose_price, c.sportscardspro_id, c.pricecharting_id,
+              COALESCE(NULLIF(c.SetName,''), s.SetName, '') AS SetName, COALESCE(NULLIF(c.Year,''), s.Year, '') AS Year
+         FROM Cards c LEFT JOIN \`${entry.table}\` s ON s.id = c.set_id
+        WHERE c.set_id = ? ORDER BY CAST(c.Number AS SIGNED), c.Number`, [setId]
+    )
+    const missing = cards.filter(c => !ownedIds.has(c.catalog_card_id))
+    res.json({ sport, setId, owned: ownedIds.size, catalogSize: cards.length, missing })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
 // Set Registry: the sets the owner is actually collecting, derived from their
 // CardValue rows. Real owned counts, value, graded count, and GPA (average
 // numeric grade). Set-size/completion-% is omitted rather than fabricated —

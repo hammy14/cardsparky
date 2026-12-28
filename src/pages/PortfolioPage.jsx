@@ -3,6 +3,7 @@ import { API } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import EbayPushModal from '../components/EbayPushModal';
 import EmptyState from '../components/EmptyState';
+import SetCompletion from '../components/SetCompletion';
 import '../styles/portfolio.css';
 
 const fcur = n => '$' + Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -102,6 +103,7 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
     { key: 'dashboard', label: 'Portfolio Dashboard', icon: '📊' },
     { key: 'pnl', label: 'P&L Analysis', icon: '📈' },
     { key: 'registry', label: 'My Set Completion Analysis', icon: '📋' },
+    { key: 'completion', label: 'Card-Level Completion', icon: '🎯' },
     { key: 'benchmark', label: 'Portfolio Benchmarking', icon: '🎯' },
     { key: 'alerts', label: 'Investment Alerts', icon: '🔔' },
     { key: 'indexes', label: 'Market Indexes', icon: '📉' },
@@ -308,6 +310,7 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
             )}
           </div>
         )}
+        {activeSection === 'completion' && <SetCompletion />}
         {activeSection === 'benchmark' && (
           <div className="portfolio-section">
             <h2>Portfolio Benchmarking</h2>

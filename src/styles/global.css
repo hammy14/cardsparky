@@ -1932,6 +1932,15 @@ a.home-tile:hover,
 .imp-grid tr.imp-excluded { opacity: 0.45; }
 .imp-in { width: 100%; min-width: 90px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); color: var(--text); font-size: var(--text-sm); }
 .imp-in--sm { min-width: 48px; width: 60px; }
+
+/* Card-level set completion (#2751-2753) */
+.setcomp-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.setcomp-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.setcomp-name { flex: 0 0 240px; min-width: 0; font-weight: 600; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setcomp-name small { font-weight: 400; color: var(--text-muted); }
+.setcomp-stat { flex: 0 0 auto; font-size: var(--text-sm); color: var(--text-muted); min-width: 92px; text-align: right; }
+.setcomp-missing { margin-top: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-4); background: var(--gray-50); }
+.setcomp-missing-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: var(--sp-2); flex-wrap: wrap; }
 .catsync-ok { color: var(--green); font-weight: 700; font-size: var(--text-sm); }
 .catsync-linked { display: flex; flex-wrap: wrap; gap: 6px; }
 .catsync-chip { font-size: var(--text-xs); background: var(--gray-100); color: var(--text-muted); padding: 2px 8px; border-radius: 999px; }
