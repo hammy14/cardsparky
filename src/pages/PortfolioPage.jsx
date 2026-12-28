@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { API } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import EbayPushModal from '../components/EbayPushModal';
+import EmptyState from '../components/EmptyState';
 import '../styles/portfolio.css';
 
 const fcur = n => '$' + Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -149,7 +150,12 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
                 <div className="stat-card"><label>Raw Cards</label><p className="stat-value">{fnum(portfolioData.rawCards)}</p></div>
               </div>
             ) : (
-              <p>No cards yet — add cards in <strong>My Cards</strong> to see your portfolio here.</p>
+              <EmptyState
+                icon="💼"
+                title="Your portfolio is empty"
+                message="Add cards to your collection and CardSparky builds your portfolio value, P/L, and breakdowns here automatically."
+                action={<button className="btn btn--primary btn--sm" onClick={() => onNavigateToTab && onNavigateToTab('mycards')}>＋ Add your first card</button>}
+              />
             )}
 
             {portfolioData && portfolioData.totalCards > 0 && portfolioData.freshness && (

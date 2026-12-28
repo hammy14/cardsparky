@@ -69,16 +69,23 @@ export function AlertsBell({ owner, onNavigate }) {
   const unread = notifs.length
   return (
     <div className="gh-pop" ref={ref}>
-      <button className="gh-ibtn" onClick={() => { setOpen(o => !o); if (!open) load() }} title="Alerts" aria-expanded={open}>
-        🔔{unread > 0 && <span className="gh-dot" />}
+      <button
+        className="gh-ibtn"
+        onClick={() => { setOpen(o => !o); if (!open) load() }}
+        title="Alerts"
+        aria-label={unread > 0 ? `Alerts, ${unread} unread` : 'Alerts'}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <span aria-hidden="true">🔔</span>{unread > 0 && <span className="gh-dot" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="gh-menu" role="menu" style={{ minWidth: 280 }}>
+        <div className="gh-menu" role="menu" aria-label="Price alerts" style={{ minWidth: 280 }}>
           <div className="gh-menu-h">Price alerts</div>
           {notifs.length === 0 && armed.length === 0 && <div className="gh-menu-empty">No alerts. Turn one on from a Wishlist card.</div>}
           {notifs.map(n => (
-            <button key={'n' + n.ID} className="gh-menu-row" onClick={() => { setOpen(false); onNavigate?.('portfolio') }}>
-              <span>🔔</span><span className="gh-menu-row-t"><b>{n.Name}</b><small>Hit target — now {money(n.new_price)}</small></span>
+            <button key={'n' + n.ID} className="gh-menu-row" role="menuitem" onClick={() => { setOpen(false); onNavigate?.('portfolio') }}>
+              <span aria-hidden="true">🔔</span><span className="gh-menu-row-t"><b>{n.Name}</b><small>Hit target — now {money(n.new_price)}</small></span>
             </button>
           ))}
           {armed.slice(0, 6).map(a => {
@@ -86,14 +93,14 @@ export function AlertsBell({ owner, onNavigate }) {
             const tgt = a.target_price == null ? null : Number(a.target_price)
             const met = cur != null && tgt != null && cur <= tgt
             return (
-              <button key={'a' + a.ID} className="gh-menu-row" onClick={() => { setOpen(false); onNavigate?.('wishlist') }}>
-                <span>{met ? '✅' : '👁'}</span>
+              <button key={'a' + a.ID} className="gh-menu-row" role="menuitem" onClick={() => { setOpen(false); onNavigate?.('wishlist') }}>
+                <span aria-hidden="true">{met ? '✅' : '👁'}</span>
                 <span className="gh-menu-row-t"><b>{a.Name}</b><small>{cur == null ? 'No price' : money(cur)}{tgt != null ? ` · target ${money(tgt)}` : ''} {met ? '· at target' : '· watching'}</small></span>
               </button>
             )
           })}
           <div className="gh-menu-div" />
-          <button className="gh-menu-row gh-menu-link" onClick={() => { setOpen(false); onNavigate?.('portfolio') }}>Manage in Portfolio →</button>
+          <button className="gh-menu-row gh-menu-link" role="menuitem" onClick={() => { setOpen(false); onNavigate?.('portfolio') }}>Manage in Portfolio →</button>
         </div>
       )}
     </div>
@@ -109,16 +116,16 @@ export function AccountMenu({ user, dark, onToggleTheme, onNavigate, onSignOut }
   const go = tab => { setOpen(false); onNavigate?.(tab) }
   return (
     <div className="gh-pop" ref={ref}>
-      <button className="gh-avatar" onClick={() => setOpen(o => !o)} title="Account" aria-expanded={open}>{initial}</button>
+      <button className="gh-avatar" onClick={() => setOpen(o => !o)} title="Account" aria-label={user?.name ? `Account: ${user.name}` : 'Account'} aria-haspopup="menu" aria-expanded={open}>{initial}</button>
       {open && (
-        <div className="gh-menu" role="menu" style={{ minWidth: 200 }}>
+        <div className="gh-menu" role="menu" aria-label="Account" style={{ minWidth: 200 }}>
           <div className="gh-menu-h">{user?.name} <span className="gh-role">{user?.role}</span></div>
-          <button className="gh-menu-row" onClick={() => go('premium')}>👑 Plans / Upgrades</button>
-          <button className="gh-menu-row" onClick={() => go('community')}>🤝 Community</button>
-          <button className="gh-menu-row" onClick={() => go('tools')}>🧾 Tools</button>
-          <button className="gh-menu-row" onClick={() => { setOpen(false); onToggleTheme?.() }}>{dark ? '☀️ Light theme' : '🌙 Dark theme'}</button>
+          <button className="gh-menu-row" role="menuitem" onClick={() => go('premium')}><span aria-hidden="true">👑</span> Plans / Upgrades</button>
+          <button className="gh-menu-row" role="menuitem" onClick={() => go('community')}><span aria-hidden="true">🤝</span> Community</button>
+          <button className="gh-menu-row" role="menuitem" onClick={() => go('tools')}><span aria-hidden="true">🧾</span> Tools</button>
+          <button className="gh-menu-row" role="menuitem" onClick={() => { setOpen(false); onToggleTheme?.() }}>{dark ? '☀️ Light theme' : '🌙 Dark theme'}</button>
           <div className="gh-menu-div" />
-          <button className="gh-menu-row" onClick={() => { setOpen(false); onSignOut?.() }}>Sign out</button>
+          <button className="gh-menu-row" role="menuitem" onClick={() => { setOpen(false); onSignOut?.() }}>Sign out</button>
         </div>
       )}
     </div>
@@ -141,7 +148,10 @@ export function GlobalSearch({ owner, onNavigate }) {
   const [cards, setCards] = useState([])
   const inputRef = useRef(null)
   useEffect(() => {
-    const onKey = e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(true) } }
+    const onKey = e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(true) }
+      else if (e.key === 'Escape') setOpen(false)
+    }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
@@ -160,22 +170,22 @@ export function GlobalSearch({ owner, onNavigate }) {
   const pick = tab => { close(); onNavigate?.(tab) }
   return (
     <>
-      <button className="gh-search" onClick={() => setOpen(true)} title="Search (⌘K)">
-        <span>🔎</span><span className="gh-search-ph">Search cards, sets, pages…</span><span className="gh-kbd">⌘K</span>
+      <button className="gh-search" onClick={() => setOpen(true)} title="Search (⌘K)" aria-label="Search cards, sets and pages" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+        <span aria-hidden="true">🔎</span><span className="gh-search-ph">Search cards, sets, pages…</span><span className="gh-kbd" aria-hidden="true">⌘K</span>
       </button>
       {open && (
         <div className="cmd-overlay" onClick={close}>
-          <div className="cmd" onClick={e => e.stopPropagation()}>
-            <input ref={inputRef} className="cmd-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search cards, sets, or jump to a page…" />
+          <div className="cmd" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Command palette">
+            <input ref={inputRef} className="cmd-input" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') close() }} aria-label="Search cards, sets, or jump to a page" placeholder="Search cards, sets, or jump to a page…" />
             <div className="cmd-results">
               {cards.length > 0 && <div className="cmd-group">Your cards</div>}
               {cards.map(c => (
                 <button key={c.ID} className="cmd-row" onClick={() => pick('mycards')}>
-                  🃏 <span>{[c.Year, c.Card, c.Name].filter(Boolean).join(' ')}{c.Number ? ` #${c.Number}` : ''}</span>
+                  <span aria-hidden="true">🃏</span> <span>{[c.Year, c.Card, c.Name].filter(Boolean).join(' ')}{c.Number ? ` #${c.Number}` : ''}</span>
                 </button>
               ))}
               <div className="cmd-group">Go to</div>
-              {pages.map(p => <button key={p.tab + p.label} className="cmd-row" onClick={() => pick(p.tab)}>➜ <span>{p.label}</span></button>)}
+              {pages.map(p => <button key={p.tab + p.label} className="cmd-row" onClick={() => pick(p.tab)}><span aria-hidden="true">➜</span> <span>{p.label}</span></button>)}
               {pages.length === 0 && cards.length === 0 && <div className="cmd-empty">No matches.</div>}
             </div>
           </div>
@@ -211,5 +221,55 @@ export function DashboardHero({ owner, onNavigate }) {
         <button className="btn btn--secondary btn--sm" onClick={() => onNavigate?.('ebay')}>🏷 Sell on eBay</button>
       </div>
     </div>
+  )
+}
+
+// First-run onboarding (task 2711): a short, dismissible "get started" checklist
+// shown on the dashboard until the collector has added cards (or dismisses it).
+// Each step is a clear next action; dismissal is persisted per owner so it
+// doesn't nag returning users. Deliberately a lightweight inline panel rather
+// than a blocking modal wizard — lower friction and lower regression risk.
+const ONBOARD_STEPS = [
+  { icon: '➕', tab: 'mycards',     title: 'Add your first card',        body: 'Search by name or set and add it to your collection to start tracking value.' },
+  { icon: '🔍', tab: 'wishlist',    title: 'Build a wishlist',           body: 'Track cards you want and set a price alert so you know when one hits your target.' },
+  { icon: '🧭', tab: 'setexplorer', title: 'Explore sets to collect',    body: 'Browse checklists and completion across sports and years.' },
+  { icon: '🏷', tab: 'ebay',        title: 'Connect eBay to sell',       body: 'Link your eBay account to list cards and manage orders from here.' },
+]
+
+export function OnboardingChecklist({ owner, onNavigate }) {
+  const storeKey = owner ? `cs_onboard_dismissed_${owner}` : null
+  const [dismissed, setDismissed] = useState(() => (storeKey ? localStorage.getItem(storeKey) === '1' : false))
+  const [hasCards, setHasCards] = useState(null) // null = unknown yet
+  useEffect(() => {
+    if (!owner) return
+    let on = true
+    fetch(`${API.MYCARDS}/summary?owner=${encodeURIComponent(owner)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (on && d) setHasCards(Number(d.totals?.TotalCards ?? 0) > 0) })
+      .catch(() => {})
+    return () => { on = false }
+  }, [owner])
+  // Only for genuinely new collectors: an empty collection, not yet dismissed.
+  if (dismissed || hasCards === null || hasCards) return null
+  const dismiss = () => { if (storeKey) localStorage.setItem(storeKey, '1'); setDismissed(true) }
+  return (
+    <section className="onboard" aria-label="Getting started">
+      <div className="onboard-head">
+        <div>
+          <h2 className="onboard-title">👋 Welcome to CardSparky</h2>
+          <p className="onboard-sub">A few quick steps to get your collection set up.</p>
+        </div>
+        <button className="onboard-dismiss" onClick={dismiss} aria-label="Dismiss getting started">✕</button>
+      </div>
+      <div className="onboard-steps">
+        {ONBOARD_STEPS.map(s => (
+          <button key={s.tab} className="onboard-step" onClick={() => onNavigate?.(s.tab)}>
+            <span className="onboard-step-icon" aria-hidden="true">{s.icon}</span>
+            <span className="onboard-step-t"><b>{s.title}</b><small>{s.body}</small></span>
+            <span className="onboard-step-go" aria-hidden="true">→</span>
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }

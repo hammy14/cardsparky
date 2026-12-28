@@ -27,7 +27,7 @@ import { LearnHubShell } from './components/LearnHub';
 import CommunityForumPage from './pages/CommunityForumPage';
 import { LiveChatWidget } from './components/LiveChat';
 import { AuthProvider, useAuth, ALL_TABS, getVisibleTabKeys, getNavAreas } from './context/AuthContext';
-import { CollectionValueChip, AlertsBell, AccountMenu, GlobalSearch, DashboardHero } from './components/shell/Shell';
+import { CollectionValueChip, AlertsBell, AccountMenu, GlobalSearch, DashboardHero, OnboardingChecklist } from './components/shell/Shell';
 
 const MY_CARDS_SUBS = [
   { key: 'all-summary',        label: 'All Card Summary',      component: AllCardSummaryPage },
@@ -140,7 +140,7 @@ function AppContent() {
       }
       footer={<span>CardSparky · {new Date().getFullYear()}</span>}
     >
-      {activeTab === 'home'     && <div key="home"     className="page-transition"><DashboardHero owner={owner} onNavigate={setActiveTab} /><HomePage onNavigateToSport={() => setActiveTab(currentUser.role === 'admin' ? 'research' : 'setexplorer')} onNavigateToTab={setActiveTab} /></div>}
+      {activeTab === 'home'     && <div key="home"     className="page-transition"><DashboardHero owner={owner} onNavigate={setActiveTab} /><OnboardingChecklist owner={owner} onNavigate={setActiveTab} /><HomePage onNavigateToSport={() => setActiveTab(currentUser.role === 'admin' ? 'research' : 'setexplorer')} onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'learn'     && <div key="learn"    className="page-transition"><LearnHubSection /></div>}
       {activeTab === 'setexplorer' && <div key="setexplorer" className="page-transition"><SetExplorerPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'research'  && <div key="research"  className="page-transition"><ResearchPage /></div>}

@@ -145,6 +145,26 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* A11y (#2712): skip link — off-screen until it receives keyboard focus. */
+.skip-link {
+  position: absolute; left: 8px; top: -48px; z-index: 1000;
+  background: var(--brand); color: #fff; padding: 8px 14px;
+  border-radius: var(--radius); font-weight: 700; font-size: var(--text-sm);
+  text-decoration: none; transition: top 0.15s ease;
+}
+.skip-link:focus { top: 8px; outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A11y (#2712): a visible focus ring for keyboard users on the redesign
+   chrome (sidebar, global-header controls, command palette). Uses
+   :focus-visible so it only shows for keyboard/AT, not mouse clicks. */
+.sidebar-item:focus-visible, .sidebar-subitem:focus-visible,
+.gh-ibtn:focus-visible, .gh-avatar:focus-visible, .gh-value:focus-visible,
+.gh-search:focus-visible, .gh-menu-row:focus-visible, .cmd-row:focus-visible,
+.cmd-input:focus-visible, .sidebar-collapse-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
 h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: var(--text-xl);  font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
 h3 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: var(--text-lg);  font-weight: 700; letter-spacing: -0.01em; line-height: 1.4; }
@@ -1808,6 +1828,22 @@ a.home-tile:hover,
 .dash-hero-value { font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .dash-hero-sub { font-size: 0.85rem; opacity: 0.9; margin-top: 0.1rem; }
 .dash-hero-fresh { font-size: 0.72rem; opacity: 0.7; margin-top: 0.35rem; }
+
+/* First-run onboarding checklist (#2711) */
+.onboard { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: var(--sp-6); margin-bottom: 1.5rem; }
+.onboard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: var(--sp-4); }
+.onboard-title { font-size: var(--text-lg); }
+.onboard-sub { color: var(--text-muted); font-size: var(--text-sm); margin-top: 2px; }
+.onboard-dismiss { background: transparent; border: none; color: var(--text-muted); font-size: 1rem; cursor: pointer; line-height: 1; padding: 4px 6px; border-radius: var(--radius-sm); }
+.onboard-dismiss:hover { background: var(--gray-100); color: var(--text); }
+.onboard-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
+.onboard-step { display: flex; align-items: center; gap: var(--sp-3); text-align: left; background: var(--gray-50); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.onboard-step:hover { border-color: var(--brand); box-shadow: var(--shadow-sm); }
+.onboard-step-icon { font-size: 1.3rem; flex-shrink: 0; }
+.onboard-step-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.onboard-step-t b { font-size: var(--text-base); color: var(--text); }
+.onboard-step-t small { font-size: var(--text-xs); color: var(--text-muted); line-height: 1.4; }
+.onboard-step-go { color: var(--brand); font-weight: 700; flex-shrink: 0; }
 .dash-hero-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .dash-hero-actions .btn--secondary { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.22); }
 .dash-hero-actions .btn--secondary:hover { background: rgba(255,255,255,0.22); }

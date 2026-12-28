@@ -13,6 +13,8 @@ export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTab
       key={t.key}
       className={`sidebar-item ${activeTab === t.key ? 'sidebar-item-active' : ''} ${t.locked ? 'sidebar-item-locked' : ''}`}
       onClick={() => onTabChange(t.locked ? 'premium' : t.key)}
+      aria-label={t.label}
+      aria-current={activeTab === t.key ? 'page' : undefined}
       title={collapsed ? t.label : (t.locked ? `${t.requiredTier} plan — click to upgrade` : undefined)}
     >
       <span className="sidebar-icon">{t.icon}</span>
@@ -31,6 +33,9 @@ export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTab
       <div key={a.key} className="nav-area">
         <button
           className={`sidebar-item ${areaActive ? 'sidebar-item-active' : ''}`}
+          aria-label={a.label}
+          aria-current={activeTab === a.key ? 'page' : undefined}
+          aria-expanded={hasItems ? isOpen : undefined}
           title={collapsed ? a.label : undefined}
           onClick={() => {
             if (!hasItems) { onTabChange(a.key); return }
@@ -49,6 +54,7 @@ export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTab
           <button
             key={it.key}
             className={`sidebar-subitem ${activeTab === it.key ? 'sidebar-subitem-active' : ''} ${it.locked ? 'sidebar-item-locked' : ''}`}
+            aria-current={activeTab === it.key ? 'page' : undefined}
             title={it.locked ? `${it.requiredTier} plan — click to upgrade` : undefined}
             onClick={() => onTabChange(it.locked ? 'premium' : it.key)}
           >
@@ -61,10 +67,18 @@ export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTab
 
   return (
     <div className="layout">
+      {/* Keyboard users can jump straight to content, bypassing the sidebar. */}
+      <a href="#layout-main" className="skip-link">Skip to main content</a>
       {/* Top bar */}
       <header className="layout-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button className="sidebar-collapse-btn" onClick={() => setCollapsed(c => !c)} title="Toggle sidebar">
+          <button
+            className="sidebar-collapse-btn"
+            onClick={() => setCollapsed(c => !c)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+            title="Toggle sidebar"
+          >
             {collapsed ? '▶' : '◀'}
           </button>
           <div className="layout-topbar-left">{topbarLeft}</div>
@@ -75,7 +89,7 @@ export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTab
       <div className="layout-body">
         {/* Sidebar */}
         {(navAreas || navGroups || tabs) && (
-          <nav className={`layout-sidebar ${collapsed ? 'layout-sidebar-collapsed' : ''}`}>
+          <nav className={`layout-sidebar ${collapsed ? 'layout-sidebar-collapsed' : ''}`} aria-label="Primary">
             {navAreas
               ? (<>
                   <div className="nav-areas-top">{navAreas.filter(a => !a.admin).map(renderArea)}</div>
@@ -98,7 +112,7 @@ export default function MainLayout({ tabs, navGroups, navAreas, activeTab, onTab
         )}
 
         {/* Main content */}
-        <main className="layout-main">
+        <main className="layout-main" id="layout-main" tabIndex={-1}>
           {children}
           {footer && (
             <footer className="layout-footer">
