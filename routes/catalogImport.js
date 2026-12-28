@@ -60,6 +60,10 @@ function cardsDdl() {
     retail_cib_sell DECIMAL(12,2) DEFAULT NULL,
     retail_new_sell DECIMAL(12,2) DEFAULT NULL,
     sales_volume INT DEFAULT NULL,
+    ebay_avg_price DECIMAL(12,2) DEFAULT NULL,
+    ebay_median_price DECIMAL(12,2) DEFAULT NULL,
+    ebay_active_count INT DEFAULT NULL,
+    ebay_checked_at TIMESTAMP NULL DEFAULT NULL,
     price_updated_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -129,9 +133,89 @@ async function ensureImportTables(conn) {
 }
 async function ensureCardsTable(conn) {
   await conn.query(cardsDdl())
-  // Older Baseball Cards table pre-dates uq_setnumvar; add it if missing so the
-  // commit upsert key works everywhere. Ignore if it already exists.
+  // Older Baseball Cards table pre-dates uq_setnumvar + the eBay columns; add
+  // them if missing so the commit upsert key and #2744 pricing work everywhere.
   try { await conn.query('ALTER TABLE Cards ADD UNIQUE KEY uq_setnumvar (set_id, Number, Variation)') } catch { /* exists */ }
+  for (const c of [
+    'ADD COLUMN IF NOT EXISTS ebay_avg_price DECIMAL(12,2) DEFAULT NULL',
+    'ADD COLUMN IF NOT EXISTS ebay_median_price DECIMAL(12,2) DEFAULT NULL',
+    'ADD COLUMN IF NOT EXISTS ebay_active_count INT DEFAULT NULL',
+    'ADD COLUMN IF NOT EXISTS ebay_checked_at TIMESTAMP NULL DEFAULT NULL',
+  ]) { try { await conn.query(`ALTER TABLE Cards ${c}`) } catch { /* exists */ } }
+}
+
+// Catalog price-history: one point per card per refresh (per-sport DB), so the
+// catalog has its own series independent of any owner (#2744/#2749).
+function catalogPriceHistoryDdl() {
+  return `CREATE TABLE IF NOT EXISTS catalog_price_history (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    catalog_card_id BIGINT NOT NULL,
+    set_id INT UNSIGNED DEFAULT NULL,
+    loose_price DECIMAL(12,2) DEFAULT NULL,
+    recorded_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_card (catalog_card_id),
+    KEY idx_recorded (recorded_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+}
+
+// Map a SCP/PC /api/product response (cents) to Cards price columns (dollars).
+function productToPrices(d) {
+  const c = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v) / 100
+  return {
+    loose_price: c(d['loose-price']), grade7_price: c(d['cib-price']), grade8_price: c(d['new-price']),
+    grade9_price: c(d['graded-price']), grade95_price: c(d['box-only-price']), psa10_price: c(d['manual-only-price']),
+    bgs10_price: c(d['bgs-10-price']), cgc10_price: c(d['condition-17-price']), sgc10_price: c(d['condition-18-price']),
+    retail_loose_buy: c(d['retail-loose-buy']), retail_loose_sell: c(d['retail-loose-sell']),
+    retail_cib_buy: c(d['retail-cib-buy']), retail_cib_sell: c(d['retail-cib-sell']),
+    retail_new_buy: c(d['retail-new-buy']), retail_new_sell: c(d['retail-new-sell']),
+    sales_volume: d['sales-volume'] ?? null,
+  }
+}
+
+async function fetchProduct(base, id) {
+  try {
+    const r = await fetch(`${base.url}/api/product?t=${base.key}&id=${encodeURIComponent(id)}`)
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok || j.status === 'error') return null
+    return j
+  } catch { return null }
+}
+
+// Refresh current SCP/PC prices for every priced card in a set, update Cards,
+// and write a catalog_price_history point. Reused by the per-set endpoint
+// (#2744) and the bulk/nightly refresh (#2749). Throttled to respect quota.
+export async function refreshSetPrices(conn, sport, setId, { throttleMs = 120 } = {}) {
+  const useScp = SPORTS_CARDPRO.includes(sport.label)
+  const base = useScp
+    ? { key: process.env.SPORTSCARDSPRO_API_KEY, url: process.env.SPORTSCARDSPRO_API_URL || 'https://www.sportscardspro.com' }
+    : { key: process.env.PRICECHARTING_API_KEY, url: process.env.PRICECHARTING_API_URL || 'https://www.pricecharting.com' }
+  if (!base.key) return { error: 'price API key not configured', updated: 0 }
+  await conn.query(catalogPriceHistoryDdl())
+  const idCol = useScp ? 'sportscardspro_id' : 'pricecharting_id'
+  const [cards] = await conn.query(
+    `SELECT id, ${idCol} AS pid FROM Cards WHERE set_id = ? AND ${idCol} IS NOT NULL AND ${idCol} <> ''`, [setId]
+  )
+  let updated = 0
+  for (const card of cards) {
+    const d = await fetchProduct(base, card.pid)
+    if (d) {
+      const p = productToPrices(d)
+      await conn.query(
+        `UPDATE Cards SET loose_price=?, grade7_price=?, grade8_price=?, grade9_price=?, grade95_price=?,
+           psa10_price=?, bgs10_price=?, cgc10_price=?, sgc10_price=?,
+           retail_loose_buy=?, retail_loose_sell=?, retail_cib_buy=?, retail_cib_sell=?, retail_new_buy=?, retail_new_sell=?,
+           sales_volume=?, price_updated_at=NOW() WHERE id=?`,
+        [p.loose_price, p.grade7_price, p.grade8_price, p.grade9_price, p.grade95_price, p.psa10_price,
+         p.bgs10_price, p.cgc10_price, p.sgc10_price, p.retail_loose_buy, p.retail_loose_sell,
+         p.retail_cib_buy, p.retail_cib_sell, p.retail_new_buy, p.retail_new_sell, p.sales_volume, card.id]
+      )
+      await conn.query(`INSERT INTO catalog_price_history (catalog_card_id, set_id, loose_price) VALUES (?, ?, ?)`, [card.id, setId, p.loose_price])
+      updated++
+    }
+    if (throttleMs) await new Promise(r => setTimeout(r, throttleMs))
+  }
+  return { updated, total: cards.length }
 }
 
 async function fetchProducts(base, q) {
@@ -306,6 +390,24 @@ export function createCatalogImportRouter(pools) {
       )
       res.json({ ok: true })
     } catch (err) { res.status(500).json({ error: err.message }) }
+  })
+
+  // #2744 — refresh a set's catalog prices once (not per owned copy).
+  router.post('/refresh', async (req, res) => {
+    const sport = sportFor(req.body?.sport)
+    const setId = parseInt(req.body?.setId, 10)
+    if (!sport || !Number.isInteger(setId)) return res.status(400).json({ error: 'sport and setId required' })
+    const pool = poolFor(sport)
+    if (!pool) return res.status(400).json({ error: 'DB not configured' })
+    const conn = await pool.getConnection()
+    try {
+      await ensureCardsTable(conn)
+      const r = await refreshSetPrices(conn, sport, setId)
+      if (r.error) return res.status(500).json(r)
+      res.json({ ok: true, ...r })
+    } catch (err) {
+      res.status(500).json({ error: err.message })
+    } finally { conn.release() }
   })
 
   // #2742 — commit: upsert included rows into Cards, flip the set's status.

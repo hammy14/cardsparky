@@ -1521,6 +1521,56 @@ function centsToDollars(data) {
   return out
 }
 
+// #2746 — dual-mode value resolution. Pick the catalog price column that matches
+// an owned card's grade + grading company; ungraded/low grades fall back to the
+// loose (ungraded) price. Returns the dollar value from a catalog Cards row, or
+// null if that tier has no price.
+function catalogValueForGrade(grade, company, cat) {
+  if (!cat) return null
+  const g = String(grade ?? '').trim()
+  const num = parseFloat(g)
+  const co = String(company ?? '').toUpperCase()
+  let col = 'loose_price'
+  if (!g || isNaN(num)) col = 'loose_price'
+  else if (num >= 10) col = co.includes('BGS') ? 'bgs10_price' : co.includes('CGC') ? 'cgc10_price' : co.includes('SGC') ? 'sgc10_price' : 'psa10_price'
+  else if (num >= 9.5) col = 'grade95_price'
+  else if (num >= 9) col = 'grade9_price'
+  else if (num >= 8) col = 'grade8_price'
+  else if (num >= 7) col = 'grade7_price'
+  else col = 'loose_price'
+  const v = cat[col] != null ? Number(cat[col]) : (cat.loose_price != null ? Number(cat.loose_price) : null)
+  return (v == null || isNaN(v)) ? null : v
+}
+// Attach a catalog-derived `catalog_value` to any linked rows (#2746). Groups by
+// sport DB, reads the linked Cards row's grade-matched tier. Best-effort: a
+// sport without a Cards table is simply skipped (rows keep local UngradedPrice).
+async function attachCatalogValues(rows) {
+  const linked = rows.filter(r => r.catalog_card_id)
+  if (!linked.length) return
+  const SPORT_DB = buildSportDb()
+  const byDb = {}
+  for (const r of linked) {
+    const db = SPORT_DB[String(r.Sport || '').toLowerCase()]?.db
+    if (db && pools[db]) (byDb[db] ||= new Set()).add(r.catalog_card_id)
+  }
+  const priceById = {}
+  for (const [db, idSet] of Object.entries(byDb)) {
+    const ids = [...idSet]
+    try {
+      const [crows] = await pools[db].query(
+        `SELECT id, loose_price, grade7_price, grade8_price, grade9_price, grade95_price, psa10_price, bgs10_price, cgc10_price, sgc10_price FROM Cards WHERE id IN (${ids.map(() => '?').join(',')})`,
+        ids
+      )
+      for (const c of crows) priceById[`${db}:${c.id}`] = c
+    } catch { /* no Cards table in this sport DB yet — skip */ }
+  }
+  for (const r of linked) {
+    const db = SPORT_DB[String(r.Sport || '').toLowerCase()]?.db
+    const cat = db && priceById[`${db}:${r.catalog_card_id}`]
+    r.catalog_value = cat ? catalogValueForGrade(r.Grade, r.GradingCompany, cat) : null
+  }
+}
+
 // ── My Cards - Add Card ─────────────────────────────────────────────────────
 app.post('/api/mycards/add', async (req, res) => {
   const { owner, Sport, Year, Card, Name, Number, Type, RookieCard, SerielNumbered, Qty, UngradedPrice, Cost, SerialNumber, ProductType, PurchaseName, ImageUrl, GradingCompany, Grade, sportscardspro_id, pricecharting_id } = req.body
@@ -1772,7 +1822,7 @@ app.get('/api/mycards/individual', async (req, res) => {
 
   try {
     const [[rows], [countResult], [stats], [mappingStats]] = await Promise.all([
-      pools['IndCards'].query(`SELECT ID, Year, Card, Name, Number, Type, Graded, RookieCard, SerielNumbered, SerialNumber, Qty, UngradedPrice, Cost, Sport, ImageUrl, GradingCompany, Grade, pricecharting_id, sportscardspro_id, price_checked_at, ebay_avg_price, ebay_median_price, ebay_active_count, ebay_checked_at FROM CardValue ${tableWhereSql} ORDER BY ${sortCol} ${sortDir}, CAST(Number AS SIGNED), Number LIMIT ? OFFSET ?`, [...tableParams, limit, offset]),
+      pools['IndCards'].query(`SELECT ID, Year, Card, Name, Number, Type, Graded, RookieCard, SerielNumbered, SerialNumber, Qty, UngradedPrice, Cost, Sport, ImageUrl, GradingCompany, Grade, pricecharting_id, sportscardspro_id, catalog_card_id, set_id, price_checked_at, ebay_avg_price, ebay_median_price, ebay_active_count, ebay_checked_at FROM CardValue ${tableWhereSql} ORDER BY ${sortCol} ${sortDir}, CAST(Number AS SIGNED), Number LIMIT ? OFFSET ?`, [...tableParams, limit, offset]),
       pools['IndCards'].query(`SELECT COUNT(*) AS total FROM CardValue ${tableWhereSql}`, tableParams),
       pools['IndCards'].query(`SELECT COUNT(*) AS total, SUM(CASE WHEN RookieCard=1 THEN 1 ELSE 0 END) AS rookies, SUM(CASE WHEN SerielNumbered>0 THEN 1 ELSE 0 END) AS serial, SUM(UngradedPrice) AS value_sum, SUM(Cost) AS cost_sum FROM CardValue ${baseWhereSql}`, baseParams),
       pools['IndCards'].query(`SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue ${baseWhereSql}`, baseParams),
@@ -1780,6 +1830,8 @@ app.get('/api/mycards/individual', async (req, res) => {
     const mappedCount = mappingStats[0]?.mapped_cards || 0
     const totalCount = mappingStats[0]?.total_cards || 0
     const mappingPercentage = totalCount > 0 ? Math.round((mappedCount / totalCount) * 100) : 0
+    // #2746 — attach catalog-derived values to linked rows (local price stays the fallback).
+    await attachCatalogValues(rows)
     // Record a daily KPI snapshot and pull recent history for sparklines (best-effort)
     const history = await recordKpiSnapshot(owner, sport, stats[0])
     // Never cache the card list - it changes as prices/stats are edited, and a

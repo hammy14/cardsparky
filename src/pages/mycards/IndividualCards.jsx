@@ -1233,6 +1233,8 @@ function IndividualCardsInner({ selectedSport = '' }) {
                           }}>
                             {c.render
                               ? c.render(row)
+                              : (c.key === 'Value' && row.catalog_value != null)
+                              ? <span title={`From catalog${row.catalog_card_id ? ` (card #${row.catalog_card_id})` : ''}${row.Grade ? ` · grade ${row.Grade}` : ' · ungraded'}`} style={{ borderBottom: '1px dotted var(--green)', cursor: 'default' }}>{fcur(row.catalog_value)}<span style={{ fontSize: '0.6rem', color: 'var(--green)', marginLeft: 3, verticalAlign: 'super' }}>cat</span></span>
                               : <EditableCell rowId={row.ID} column={c.dataKey} initialValue={row[c.dataKey]} type={c.type} options={c.options} owner={owner} onSaved={handleSaved} truncate={c.truncate} readOnly={c.readOnly} rowIndex={rowIndex} colKey={c.key} title={c.key === 'Value' && row.price_checked_at ? `Value updated ${new Date(row.price_checked_at).toLocaleDateString()}` : (c.key && c.key.startsWith('Ebay') && row.ebay_checked_at ? `eBay snapshot from ${new Date(row.ebay_checked_at).toLocaleDateString()}` : undefined)} />}
                           </td>
                         ))}
