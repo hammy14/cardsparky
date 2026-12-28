@@ -2158,6 +2158,74 @@ app.get('/api/mycards/summary', async (req, res) => {
   }
 })
 
+// ── My Cards - Weekly digest content (task 2715) ───────────────────────────
+// Computes the "your collection moved +$X; N wishlist cards hit target" summary
+// that powers the in-app weekly digest preview (and, once an email provider is
+// configured, the opt-in weekly email). Reads the KPI snapshot series for the
+// value delta and the wishlist notifications for recent target hits. Fail-soft:
+// missing history just yields nulls, never an error.
+app.get('/api/mycards/digest', async (req, res) => {
+  const { owner } = req.query
+  const days = Math.min(Math.max(parseInt(req.query.days) || 7, 1), 31)
+  if (!owner) return res.status(400).json({ error: 'Owner required' })
+  if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards not configured' })
+  const P = pools['IndCards']
+  try {
+    // Latest snapshot and the one closest to `days` ago (all-sports row: sport='').
+    const [latestRows] = await P.query(
+      `SELECT value_sum, cost_sum, total, snap_date FROM mycards_kpi_snapshots
+        WHERE owner = ? AND sport = '' ORDER BY snap_date DESC LIMIT 1`, [owner]
+    ).catch(() => [[]])
+    const [priorRows] = await P.query(
+      `SELECT value_sum, snap_date FROM mycards_kpi_snapshots
+        WHERE owner = ? AND sport = '' AND snap_date <= (CURDATE() - INTERVAL ? DAY)
+        ORDER BY snap_date DESC LIMIT 1`, [owner, days]
+    ).catch(() => [[]])
+    // Fallback: if no snapshot old enough, use the earliest we have.
+    let prior = priorRows[0]
+    if (!prior) {
+      const [earliest] = await P.query(
+        `SELECT value_sum, snap_date FROM mycards_kpi_snapshots
+          WHERE owner = ? AND sport = '' ORDER BY snap_date ASC LIMIT 1`, [owner]
+      ).catch(() => [[]])
+      prior = earliest[0]
+    }
+    // Wishlist target hits in the window.
+    const [hits] = await P.query(
+      `SELECT Name, new_price, target_price, created_at FROM wishlist_notifications
+        WHERE LOWER(Owner) = LOWER(?) AND created_at >= (NOW() - INTERVAL ? DAY)
+        ORDER BY created_at DESC LIMIT 20`, [owner, days]
+    ).catch(() => [[]])
+
+    const valueNow = latestRows[0] ? Number(latestRows[0].value_sum) : null
+    const valueThen = prior ? Number(prior.value_sum) : null
+    const valueChange = (valueNow != null && valueThen != null) ? valueNow - valueThen : null
+    const valueChangePct = (valueChange != null && valueThen) ? (valueChange / valueThen) * 100 : null
+
+    res.json({
+      periodDays: days,
+      generatedAt: new Date().toISOString(),
+      value: {
+        now: valueNow,
+        then: valueThen,
+        change: valueChange,
+        changePct: valueChangePct,
+        since: prior?.snap_date || null,
+        totalCards: latestRows[0] ? Number(latestRows[0].total) : null,
+      },
+      wishlistHits: (hits || []).map(h => ({
+        name: h.Name, price: h.new_price == null ? null : Number(h.new_price),
+        target: h.target_price == null ? null : Number(h.target_price), at: h.created_at,
+      })),
+      // Email delivery is not wired yet (no email provider configured); this
+      // content powers the in-app preview and is the ready seam for sending.
+      emailDelivery: 'not_configured',
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // ── My Cards - Collection Insights (health score, coverage, top movers) ─────
 app.get('/api/mycards/insights', async (req, res) => {
   const { owner } = req.query

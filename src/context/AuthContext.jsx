@@ -21,6 +21,7 @@ export const ALL_TABS = [
   { key: 'shipping', label: 'Shipping',        icon: '📦', locked: [] },
   { key: 'search',   label: 'Advanced Search', icon: '🔎', locked: [] },
   { key: 'wishlist', label: 'Wishlist',        icon: '❤️', locked: [] },
+  { key: 'notifications', label: 'Notifications', icon: '🔔', locked: [] },
   { key: 'premium',  label: 'Plans/Upgrades',  icon: '👑', locked: [] },
   { key: 'portfolio', label: 'Portfolio',      icon: '💼', locked: [] },
   { key: 'community', label: 'Community',      icon: '🤝', locked: [] },

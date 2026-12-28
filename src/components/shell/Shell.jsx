@@ -100,7 +100,7 @@ export function AlertsBell({ owner, onNavigate }) {
             )
           })}
           <div className="gh-menu-div" />
-          <button className="gh-menu-row gh-menu-link" role="menuitem" onClick={() => { setOpen(false); onNavigate?.('portfolio') }}>Manage in Portfolio →</button>
+          <button className="gh-menu-row gh-menu-link" role="menuitem" onClick={() => { setOpen(false); onNavigate?.('notifications') }}>View all notifications →</button>
         </div>
       )}
     </div>

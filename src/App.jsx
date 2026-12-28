@@ -22,6 +22,7 @@ import Wishlist from './components/Wishlist';
 import LoginPage from './pages/LoginPage';
 import PremiumPage from './pages/PremiumPage';
 import PortfolioPage from './pages/PortfolioPage';
+import NotificationsPage from './pages/NotificationsPage';
 import ToolsPage from './pages/ToolsPage';
 import { LearnHubShell } from './components/LearnHub';
 import CommunityForumPage from './pages/CommunityForumPage';
@@ -153,6 +154,7 @@ function AppContent() {
       {activeTab === 'shipping'  && <div key="shipping"  className="page-transition"><ShippingLabelGenerator /></div>}
       {activeTab === 'search'    && <div key="search"    className="page-transition"><AdvancedSearchPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'wishlist'  && <div key="wishlist"  className="page-transition"><Wishlist /></div>}
+      {activeTab === 'notifications' && <div key="notifications" className="page-transition"><NotificationsPage owner={owner} onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'premium'   && <div key="premium"   className="page-transition"><PremiumPage /></div>}
       {activeTab === 'portfolio' && <div key="portfolio" className="page-transition"><PortfolioPage onNavigateToTab={setActiveTab} /></div>}
       {activeTab === 'community' && <div key="community" className="page-transition"><CommunityForumPage /></div>}

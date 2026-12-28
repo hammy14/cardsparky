@@ -205,6 +205,24 @@ export function createWishlistRouter(pools) {
     }
   })
 
+  // POST /api/wishlist/notifications/read-all — mark every notification read
+  // for this owner (notifications center "mark all read"). Owner-scoped.
+  router.post('/notifications/read-all', async (req, res) => {
+    const owner = req.body?.owner
+    if (!owner) return res.status(400).json({ error: 'Owner required' })
+    try {
+      await ready()
+      const [r] = await pool().query(
+        'UPDATE wishlist_notifications SET is_read = 1 WHERE LOWER(Owner) = LOWER(?) AND is_read = 0',
+        [owner]
+      )
+      res.json({ ok: true, updated: r.affectedRows ?? 0 })
+    } catch (err) {
+      console.error('Error marking all notifications read:', err)
+      res.status(500).json({ error: 'Failed to update notifications' })
+    }
+  })
+
   // POST /api/wishlist/refresh-prices — refresh mapped items' current price and
   // raise a notification whenever an alert-enabled item drops to/through target.
   // Called interactively and by scripts/wishlist-price-refresh.mjs on a cron.
