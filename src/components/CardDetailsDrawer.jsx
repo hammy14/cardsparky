@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PriceSparkline from './PriceSparkline'
 import CardAuditLog from './CardAuditLog'
+import ImageUploader from './ImageUploader'
 import { API } from '../config/api'
 
 /**
@@ -147,38 +148,14 @@ export default function CardDetailsDrawer({ card, isOpen, onClose, sport, owner,
 
         {/* Content */}
         <div style={{ padding: '1rem' }}>
-          {/* Card Image */}
+          {/* Card Image — upload / replace (task 2714) */}
           <div style={{ marginBottom: '1rem' }}>
-            {card.ImageUrl ? (
-              <img
-                src={card.ImageUrl}
-                alt={`${card.Name} ${card.Number}`}
-                style={{
-                  width: '100%',
-                  borderRadius: 'var(--radius)',
-                  border: '1px solid var(--border)',
-                  maxHeight: '300px',
-                  objectFit: 'cover'
-                }}
-              />
-            ) : (
-              <div
-                style={{
-                  width: '100%',
-                  height: '200px',
-                  background: 'var(--gray-100)',
-                  borderRadius: 'var(--radius)',
-                  border: '1px dashed var(--border)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--text-muted)',
-                  fontSize: '0.85rem'
-                }}
-              >
-                No image
-              </div>
-            )}
+            <ImageUploader
+              value={card.ImageUrl || null}
+              cardId={card.ID}
+              label="Add a card photo"
+              onUploaded={url => onFieldSaved?.(card.ID, 'ImageUrl', url)}
+            />
           </div>
 
           {/* Card Info */}

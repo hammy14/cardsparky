@@ -4,6 +4,10 @@ import cors from 'cors'
 import dotenv from 'dotenv'
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
+import path from 'path'
+import fs from 'fs'
+import { fileURLToPath } from 'url'
+import multer from 'multer'
 import ebayAdvancedRoutes from './routes/ebayAdvanced.js'
 import ebayTasks888_895Routes from './routes/ebayTasks888_895.js'
 import mobileRoutes, { setMobileWishlistPool } from './routes/mobile.js'
@@ -52,6 +56,39 @@ app.use((req, res, next) => {
 })
 
 app.use(express.json({ limit: '25mb' })) // headroom for large Set Finder CSV imports
+
+// ── Card image uploads (task 2714) ─────────────────────────────────────────
+// Uploaded card images live in <appdir>/uploads/cards and are served as public
+// HTTPS files at /api/uploads/cards/<file>. The API is proxied under
+// cardsparky.com/api and the /api auth middleware lets anonymous requests
+// through, so these URLs are publicly fetchable (required by eBay listing and
+// by <img> tags/crawlers) with no separate host/CDN. Filenames are random
+// hashes, so the files are safe to cache immutably. Served *before* the
+// no-store /api middleware below so static files keep their own cache headers
+// and short-circuit the dynamic no-cache path. The dir persists across deploys
+// (the backend rsync syncs only server.js/routes/src, never uploads/).
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const UPLOADS_DIR = path.join(__dirname, 'uploads', 'cards')
+fs.mkdirSync(UPLOADS_DIR, { recursive: true })
+const UPLOAD_PUBLIC_BASE = (process.env.SITE_BASE_URL || 'https://cardsparky.com').replace(/\/$/, '')
+app.use('/api/uploads', express.static(path.join(__dirname, 'uploads'), {
+  maxAge: '365d',
+  immutable: true,
+  fallthrough: true, // a missing file falls through to the 404 path, not an error
+  index: false,
+  dotfiles: 'ignore',
+}))
+
+// Accept a single image, store it on disk under a random hashed name, cap size.
+const UPLOAD_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
+const uploadImage = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, UPLOADS_DIR),
+    filename: (req, file, cb) => cb(null, `${crypto.randomBytes(16).toString('hex')}.${UPLOAD_EXT[file.mimetype] || 'bin'}`),
+  }),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 }, // 8 MB is comfortably above a phone photo
+  fileFilter: (req, file, cb) => cb(null, Boolean(UPLOAD_EXT[file.mimetype])),
+}).single('image')
 
 // ── No-cache for dynamic API responses ─────────────────────────────────────────
 // Express auto-generates a (weak) ETag for JSON responses but sets no
@@ -286,6 +323,38 @@ function forceOwnerFromToken(req) {
 }
 
 app.use('/api/mycards', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
+
+// ── Card image upload (task 2714) ──────────────────────────────────────────
+// POST multipart/form-data with field `image` (and optional `cardId`). Stores
+// the file and returns a public HTTPS URL. If cardId is given, the image is
+// also saved onto that card's ImageUrl (scoped to the signed-in owner, so a
+// user can only ever set images on their own cards). Requires auth.
+app.post('/api/upload', requireAuth, (req, res) => {
+  uploadImage(req, res, async (err) => {
+    if (err) {
+      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Image is too large (max 8 MB).' : 'Upload failed.'
+      return res.status(400).json({ error: msg })
+    }
+    if (!req.file) return res.status(400).json({ error: 'Please choose a JPG, PNG, WEBP, or GIF image.' })
+    const url = `${UPLOAD_PUBLIC_BASE}/api/uploads/cards/${req.file.filename}`
+    const cardId = req.body?.cardId
+    const owner = req.auth?.owner || ''
+    if (cardId && owner && pools['IndCards']) {
+      try {
+        await pools['IndCards'].query(
+          'UPDATE CardValue SET ImageUrl = ? WHERE ID = ? AND LOWER(Owner) = LOWER(?)',
+          [url, cardId, owner]
+        )
+      } catch (e) {
+        // The upload itself succeeded; surface the URL even if the card update
+        // fails so the client can still use/save it.
+        return res.json({ url, cardId, saved: false, warning: 'Image uploaded but could not be attached to the card.' })
+      }
+      return res.json({ url, cardId, saved: true })
+    }
+    res.json({ url })
+  })
+})
 
 // ── Test ──────────────────────────────────────────────────────────────────────
 app.get('/api/:db/test', async (req, res) => {
