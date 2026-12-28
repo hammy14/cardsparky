@@ -122,8 +122,12 @@ app.post('/api/ebay/deletion-notification', async (req, res) => {
     console.log(`[eBay Deletion Notification] Received deletion request - notificationId=${notificationId} userId=${userId} username=${username}`)
 
     // Purge any eBay-sourced data tied to this user from our own tables.
-    // ebay_orders is the only table that currently stores eBay user identifiers
-    // (buyerId / buyerUsername) - see migrations/phase2_ebay_tables.sql.
+    // ebay_orders was the only table designed to persist eBay user identifiers
+    // (buyerId / buyerUsername), but it was never populated and was removed in
+    // the Dec 2026 DB audit as a vestigial table. CardSparky fetches eBay
+    // orders live and does not retain eBay buyer PII, so there is normally
+    // nothing to purge; we still attempt the delete in case the table is
+    // reintroduced, and treat "table doesn't exist" as a clean no-op.
     if (userId && pools['IndCards']) {
       try {
         await pools['IndCards'].query(
@@ -131,9 +135,13 @@ app.post('/api/ebay/deletion-notification', async (req, res) => {
           [userId, username || null]
         )
       } catch (dbErr) {
-        // Log but still acknowledge - eBay disables the keyset if we don't
-        // return 2xx within 24h, and retrying won't fix a query/schema error.
-        console.error('[eBay Deletion Notification] Failed to purge buyer data:', dbErr.message)
+        // ER_NO_SUCH_TABLE (1146): the vestigial table is gone and we persist
+        // no eBay buyer PII, so there is nothing to purge - not an error.
+        if (dbErr.code !== 'ER_NO_SUCH_TABLE' && dbErr.errno !== 1146) {
+          // Log but still acknowledge - eBay disables the keyset if we don't
+          // return 2xx within 24h, and retrying won't fix a query/schema error.
+          console.error('[eBay Deletion Notification] Failed to purge buyer data:', dbErr.message)
+        }
       }
     }
 
@@ -1610,20 +1618,39 @@ async function ensureKpiSnapTable() {
   _kpiSnapTableReady = true
 }
 
-// Upserts today's snapshot for owner+sport and returns the last 14 days of
-// history as parallel arrays for the frontend sparklines. Best-effort: any
-// failure returns null so the main KPI response is never blocked.
+// Tracks the last time we wrote a snapshot for each owner+sport so the upsert
+// runs at most once an hour per key instead of on every list fetch. The
+// snapshot row is keyed by (owner, sport, date), so repeat writes are
+// idempotent; this just collapses the write amplification of one INSERT per
+// page/sort/filter change (a single sort/page burst is dozens of fetches in a
+// few seconds) into one write. We throttle on elapsed time (not a date string)
+// so the write always lands in MySQL's own CURDATE() row, with no missed-day
+// gap at a UTC-vs-DB midnight boundary; a 1h window still guarantees any day
+// with activity gets a snapshot. In-memory and per-process: a restart costs at
+// most one extra write.
+const _kpiSnapWriteAt = new Map()
+const KPI_SNAP_THROTTLE_MS = 60 * 60 * 1000 // once per hour per key
+
+// Upserts today's snapshot for owner+sport (throttled) and returns the last 14
+// days of history as parallel arrays for the frontend sparklines. Best-effort:
+// any failure returns null so the main KPI response is never blocked.
 async function recordKpiSnapshot(owner, sport, stats) {
   if (!pools['IndCards'] || !stats) return null
   const s = (sport && sport !== 'All') ? sport : ''
   try {
     await ensureKpiSnapTable()
-    await pools['IndCards'].query(
-      `INSERT INTO mycards_kpi_snapshots (owner, sport, snap_date, total, value_sum, cost_sum)
-       VALUES (?, ?, CURDATE(), ?, ?, ?)
-       ON DUPLICATE KEY UPDATE total=VALUES(total), value_sum=VALUES(value_sum), cost_sum=VALUES(cost_sum)`,
-      [owner, s, Number(stats.total || 0), Number(stats.value_sum || 0), Number(stats.cost_sum || 0)]
-    )
+    const key = `${owner}\u0000${s}`
+    const now = Date.now()
+    const last = _kpiSnapWriteAt.get(key) || 0
+    if (now - last >= KPI_SNAP_THROTTLE_MS) {
+      await pools['IndCards'].query(
+        `INSERT INTO mycards_kpi_snapshots (owner, sport, snap_date, total, value_sum, cost_sum)
+         VALUES (?, ?, CURDATE(), ?, ?, ?)
+         ON DUPLICATE KEY UPDATE total=VALUES(total), value_sum=VALUES(value_sum), cost_sum=VALUES(cost_sum)`,
+        [owner, s, Number(stats.total || 0), Number(stats.value_sum || 0), Number(stats.cost_sum || 0)]
+      )
+      _kpiSnapWriteAt.set(key, now)
+    }
     const [hist] = await pools['IndCards'].query(
       `SELECT total, value_sum, cost_sum FROM mycards_kpi_snapshots
        WHERE owner = ? AND sport = ? ORDER BY snap_date DESC LIMIT 14`,
@@ -2026,10 +2053,14 @@ app.get('/api/mycards/summary', async (req, res) => {
   if (!owner) return res.status(400).json({ error: 'Owner required' })
   if (!pools['IndCards']) return res.status(400).json({ error: 'IndCards database not configured' })
   try {
-    const [[rows], [totals], [overallMapping]] = await Promise.all([
+    const [[rows], [totals], [overallMapping], [freshness]] = await Promise.all([
       pools['IndCards'].query(`SELECT Sport, COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS MappedCards FROM CardValue WHERE Owner = ? GROUP BY Sport ORDER BY Sport`, [owner]),
       pools['IndCards'].query(`SELECT COUNT(*) AS TotalCards, SUM(UngradedPrice) AS TotalValue, SUM(Cost) AS TotalCost FROM CardValue WHERE Owner = ?`, [owner]),
       pools['IndCards'].query(`SELECT COUNT(*) AS total_cards, SUM(CASE WHEN (sportscardspro_id IS NOT NULL AND sportscardspro_id != '') OR (pricecharting_id IS NOT NULL AND pricecharting_id != '') THEN 1 ELSE 0 END) AS mapped_cards FROM CardValue WHERE Owner = ?`, [owner]),
+      // Price freshness for trust signals (#2717): when values were last/first
+      // refreshed and how many cards carry a checked price. Source is always
+      // SportsCardsPro (sports) / PriceCharting (non-sports).
+      pools['IndCards'].query(`SELECT MAX(price_checked_at) AS last_checked, MIN(price_checked_at) AS oldest_checked, COUNT(price_checked_at) AS priced_cards FROM CardValue WHERE Owner = ?`, [owner]),
     ])
     
     // Calculate completion percentage for each sport
@@ -2045,7 +2076,13 @@ app.get('/api/mycards/summary', async (req, res) => {
     res.json({ 
       rows: enrichedRows, 
       totals: totals[0],
-      mapping: { mapped_cards: overallMappedCount, total_cards: overallTotalCount, percentage: overallMappingPercentage }
+      mapping: { mapped_cards: overallMappedCount, total_cards: overallTotalCount, percentage: overallMappingPercentage },
+      freshness: {
+        last_checked: freshness[0]?.last_checked || null,
+        oldest_checked: freshness[0]?.oldest_checked || null,
+        priced_cards: Number(freshness[0]?.priced_cards || 0),
+        source: 'SportsCardsPro / PriceCharting',
+      }
     })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -5452,7 +5489,8 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
         `SELECT COUNT(*) AS totalCards,
                 COALESCE(SUM(UngradedPrice), 0) AS totalValue,
                 COALESCE(MAX(UngradedPrice), 0) AS \`maxValue\`,
-                SUM(CASE WHEN GradingCompany IS NOT NULL AND GradingCompany <> '' THEN 1 ELSE 0 END) AS gradedCards
+                SUM(CASE WHEN GradingCompany IS NOT NULL AND GradingCompany <> '' THEN 1 ELSE 0 END) AS gradedCards,
+                MAX(price_checked_at) AS lastChecked
            FROM CardValue WHERE LOWER(Owner) = LOWER(?)`, [owner]),
       // By sport
       P.query(
@@ -5500,6 +5538,8 @@ app.get('/api/portfolio/dashboard', async (req, res) => {
       byType: results[2][0].map(x => ({ type: x.type, cards: Number(x.cards), value: Number(x.value) })),
       byManufacturer: results[3][0].map(x => ({ manufacturer: x.manufacturer, cards: Number(x.cards), value: Number(x.value) })),
       byAcquisition: results[4][0].map(x => ({ period: x.period, cards: Number(x.cards), cost: Number(x.cost) })).reverse(),
+      // Trust signal (#2717): price freshness + source for the value displays.
+      freshness: { last_checked: r?.lastChecked || null, source: 'SportsCardsPro / PriceCharting' },
     })
   } catch (err) { res.status(500).json({ error: err.message }) }
 })

@@ -9,6 +9,18 @@ import { API } from '../../config/api'
 
 const money = v => '$' + Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })
 
+// Trust signal (#2717): a short "source · updated {date}" label for any
+// collection-value display, built from the /summary `freshness` block. Returns
+// '' when we have no freshness data so callers can omit the label cleanly.
+function freshnessLabel(freshness) {
+  if (!freshness) return ''
+  const src = freshness.source || 'SportsCardsPro / PriceCharting'
+  if (!freshness.last_checked) return `Values from ${src}`
+  const d = new Date(freshness.last_checked)
+  if (isNaN(d)) return `Values from ${src}`
+  return `Values from ${src} · updated ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+}
+
 function useOutside(ref, onClose, active) {
   useEffect(() => {
     if (!active) return
@@ -31,10 +43,11 @@ export function CollectionValueChip({ owner, onNavigate }) {
     return () => { on = false }
   }, [owner])
   if (!data) return null
+  const fresh = freshnessLabel(data.freshness)
   return (
-    <button className="gh-value" onClick={() => onNavigate?.('portfolio')} title="Open Portfolio">
-      <span className="gh-value-v">{money(data.totalValue)}</span>
-      <span className="gh-value-l">{Number(data.totalCards ?? 0).toLocaleString()} cards</span>
+    <button className="gh-value" onClick={() => onNavigate?.('portfolio')} title={fresh ? `${fresh}. Open Portfolio` : 'Open Portfolio'}>
+      <span className="gh-value-v">{money(data.totals?.TotalValue)}</span>
+      <span className="gh-value-l">{Number(data.totals?.TotalCards ?? 0).toLocaleString()} cards</span>
     </button>
   )
 }
@@ -185,8 +198,11 @@ export function DashboardHero({ owner, onNavigate }) {
     <div className="dash-hero">
       <div className="dash-hero-main">
         <div className="dash-hero-label">Collection value</div>
-        <div className="dash-hero-value">{data ? money(data.totalValue) : '—'}</div>
-        <div className="dash-hero-sub">{data ? `${Number(data.totalCards ?? 0).toLocaleString()} cards · ${Number(data.sports ?? 0)} sports` : 'Loading…'}</div>
+        <div className="dash-hero-value">{data ? money(data.totals?.TotalValue) : '—'}</div>
+        <div className="dash-hero-sub">{data ? `${Number(data.totals?.TotalCards ?? 0).toLocaleString()} cards · ${Number(data.rows?.length ?? 0)} sports` : 'Loading…'}</div>
+        {data && freshnessLabel(data.freshness) && (
+          <div className="dash-hero-fresh" title="Market values are pulled from SportsCardsPro (sports) and PriceCharting (non-sports) on each price refresh.">{freshnessLabel(data.freshness)}</div>
+        )}
       </div>
       <div className="dash-hero-actions">
         <button className="btn btn--primary btn--sm" onClick={() => onNavigate?.('mycards')}>＋ Add cards</button>

@@ -152,6 +152,16 @@ export default function PortfolioPage({ onNavigateToTab } = {}) {
               <p>No cards yet — add cards in <strong>My Cards</strong> to see your portfolio here.</p>
             )}
 
+            {portfolioData && portfolioData.totalCards > 0 && portfolioData.freshness && (
+              <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}
+                 title="Market values are pulled from SportsCardsPro (sports) and PriceCharting (non-sports) on each price refresh.">
+                Values from {portfolioData.freshness.source}
+                {portfolioData.freshness.last_checked
+                  ? ` · updated ${new Date(portfolioData.freshness.last_checked).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                  : ''}
+              </p>
+            )}
+
             {portfolioData && portfolioData.totalCards > 0 && (
               <div className="dashboard-breakdowns">
                 <Breakdown title="By Sport" rows={portfolioData.bySport} labelKey="sport" cols={['Sport', 'Cards', 'Value']} />
