@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { sports, categories } from '../../config/sports'
 import SportPage from './SportPage'
 import SetCatalogSync from './SetCatalogSync'
+import SetCardImporter from './SetCardImporter'
 import { useUserPrefs } from '../../hooks/useUserPrefs'
 import { PageHeader, Breadcrumb } from '../../components/MainLayout'
 
 export default function ResearchPage() {
   const [selectedSport, setSelectedSport] = useState(null)
   const [showSync, setShowSync] = useState(false)
+  const [showImporter, setShowImporter] = useState(false)
   // addRecent still fires on select so server-side recent-views tracking is
   // preserved, even though this page no longer renders a Recently Viewed block.
   const { addRecent } = useUserPrefs()
@@ -25,6 +27,18 @@ export default function ResearchPage() {
           { label: 'Set Catalog Sync' },
         ]} />
         <SetCatalogSync onBack={() => setShowSync(false)} />
+      </div>
+    )
+  }
+
+  if (showImporter) {
+    return (
+      <div>
+        <Breadcrumb crumbs={[
+          { label: 'Research', onClick: () => setShowImporter(false) },
+          { label: 'Set-card Importer' },
+        ]} />
+        <SetCardImporter onBack={() => setShowImporter(false)} />
       </div>
     )
   }
@@ -47,7 +61,10 @@ export default function ResearchPage() {
       <PageHeader
         title="Research"
         subtitle="Browse and update card set data by sport"
-        action={<button className="btn btn--primary btn--sm" onClick={() => setShowSync(true)}>🔄 Set Catalog Sync</button>}
+        action={<span style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn--secondary btn--sm" onClick={() => setShowImporter(true)}>📥 Set-card Importer</button>
+          <button className="btn btn--primary btn--sm" onClick={() => setShowSync(true)}>🔄 Set Catalog Sync</button>
+        </span>}
       />
 
       {Object.entries(categories).map(([category, keys]) => (

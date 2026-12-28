@@ -15,6 +15,7 @@ import { createWishlistRouter } from './routes/wishlist.js'
 import { createMarketplaceRouter } from './routes/marketplace.js'
 import { createCommunityForumRouter } from './routes/community-forum.js'
 import { createCatalogSyncRouter } from './routes/catalogSync.js'
+import { createCatalogImportRouter } from './routes/catalogImport.js'
 
 // sport label (lowercased) -> { db, table } for the per-sport set catalogs,
 // used to compute real set-completion % from the research databases.
@@ -5293,6 +5294,8 @@ app.use('/api/community-forum', createCommunityForumRouter(pools))
 
 // Set Catalog Sync (#2739) — admin-only (Research workbench).
 app.use('/api/catalog-sync', requireAdmin, createCatalogSyncRouter(pools))
+// Set-card Importer (#2740-2742) — admin-only.
+app.use('/api/catalog-import', requireAdmin, createCatalogImportRouter(pools))
 
 // ── Learn Hub progress (server-backed, per-user) ──────────────────────────────
 // Per-account learning completion + daily streak, scoped by owner from the token

@@ -1922,6 +1922,16 @@ a.home-tile:hover,
 .catsync-console small { font-weight: 400; color: var(--text-muted); font-size: var(--text-xs); }
 .catsync-row--conflict { border-left: 3px solid var(--orange); }
 .catsync-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.catsync-sub { color: var(--text-muted); font-size: var(--text-sm); }
+
+/* Set-card Importer review grid (#2742) */
+.imp-grid-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); margin-top: var(--sp-2); }
+.imp-grid { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.imp-grid th, .imp-grid td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.imp-grid th { background: var(--gray-50); color: var(--text-muted); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.03em; position: sticky; top: 0; }
+.imp-grid tr.imp-excluded { opacity: 0.45; }
+.imp-in { width: 100%; min-width: 90px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); color: var(--text); font-size: var(--text-sm); }
+.imp-in--sm { min-width: 48px; width: 60px; }
 .catsync-ok { color: var(--green); font-weight: 700; font-size: var(--text-sm); }
 .catsync-linked { display: flex; flex-wrap: wrap; gap: 6px; }
 .catsync-chip { font-size: var(--text-xs); background: var(--gray-100); color: var(--text-muted); padding: 2px 8px; border-radius: 999px; }
