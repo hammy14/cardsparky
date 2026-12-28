@@ -14,6 +14,7 @@ import mobileRoutes, { setMobileWishlistPool } from './routes/mobile.js'
 import { createWishlistRouter } from './routes/wishlist.js'
 import { createMarketplaceRouter } from './routes/marketplace.js'
 import { createCommunityForumRouter } from './routes/community-forum.js'
+import { createCatalogSyncRouter } from './routes/catalogSync.js'
 
 // sport label (lowercased) -> { db, table } for the per-sport set catalogs,
 // used to compute real set-completion % from the research databases.
@@ -5289,6 +5290,9 @@ app.use('/api/marketplace', createMarketplaceRouter(pools))
 // dormant CommonJS community-forum.js/service the audit flagged. Signed-in only.
 app.use('/api/community-forum', requireAuth, (req, res, next) => { forceOwnerFromToken(req); next() })
 app.use('/api/community-forum', createCommunityForumRouter(pools))
+
+// Set Catalog Sync (#2739) — admin-only (Research workbench).
+app.use('/api/catalog-sync', requireAdmin, createCatalogSyncRouter(pools))
 
 // ── Learn Hub progress (server-backed, per-user) ──────────────────────────────
 // Per-account learning completion + daily streak, scoped by owner from the token

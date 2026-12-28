@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { sports, categories } from '../../config/sports'
 import SportPage from './SportPage'
+import SetCatalogSync from './SetCatalogSync'
 import { useUserPrefs } from '../../hooks/useUserPrefs'
 import { PageHeader, Breadcrumb } from '../../components/MainLayout'
 
 export default function ResearchPage() {
   const [selectedSport, setSelectedSport] = useState(null)
+  const [showSync, setShowSync] = useState(false)
   // addRecent still fires on select so server-side recent-views tracking is
   // preserved, even though this page no longer renders a Recently Viewed block.
   const { addRecent } = useUserPrefs()
@@ -13,6 +15,18 @@ export default function ResearchPage() {
   function handleSelectSport(key) {
     addRecent(key)
     setSelectedSport(key)
+  }
+
+  if (showSync) {
+    return (
+      <div>
+        <Breadcrumb crumbs={[
+          { label: 'Research', onClick: () => setShowSync(false) },
+          { label: 'Set Catalog Sync' },
+        ]} />
+        <SetCatalogSync onBack={() => setShowSync(false)} />
+      </div>
+    )
   }
 
   if (selectedSport) {
@@ -30,7 +44,11 @@ export default function ResearchPage() {
 
   return (
     <div>
-      <PageHeader title="Research" subtitle="Browse and update card set data by sport" />
+      <PageHeader
+        title="Research"
+        subtitle="Browse and update card set data by sport"
+        action={<button className="btn btn--primary btn--sm" onClick={() => setShowSync(true)}>🔄 Set Catalog Sync</button>}
+      />
 
       {Object.entries(categories).map(([category, keys]) => (
         <div key={category} style={{ marginBottom: '1.25rem' }}>

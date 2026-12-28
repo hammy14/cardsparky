@@ -1906,6 +1906,25 @@ a.home-tile:hover,
 .mcard-actions { display: flex; flex-direction: column; gap: 2px; }
 .mcard-actions button { background: none; border: none; font-size: 1.1rem; cursor: pointer; padding: 4px; border-radius: 4px; line-height: 1; min-width: 32px; min-height: 32px; }
 .mcard-actions button:active { background: var(--gray-100); }
+
+/* Set Catalog Sync admin tool (#2739) */
+.catsync-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: var(--sp-4); }
+.catsync-controls { display: flex; align-items: flex-end; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-4); }
+.catsync-controls label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-xs); color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.catsync-controls select, .catsync-controls input { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font-size: var(--text-base); }
+.catsync-error { color: var(--red); background: rgba(229,62,62,0.08); border: 1px solid rgba(229,62,62,0.3); border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-4); }
+.catsync-summary { display: flex; flex-wrap: wrap; gap: var(--sp-4); background: var(--gray-50); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-4); font-size: var(--text-sm); }
+.catsync-warn { color: var(--orange); font-weight: 600; }
+.catsync-group { margin-bottom: var(--sp-6); }
+.catsync-group h3 { font-size: var(--text-md); margin-bottom: var(--sp-2); }
+.catsync-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--sp-2); background: var(--card); }
+.catsync-console { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 600; font-size: var(--text-base); }
+.catsync-console small { font-weight: 400; color: var(--text-muted); font-size: var(--text-xs); }
+.catsync-row--conflict { border-left: 3px solid var(--orange); }
+.catsync-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.catsync-ok { color: var(--green); font-weight: 700; font-size: var(--text-sm); }
+.catsync-linked { display: flex; flex-wrap: wrap; gap: 6px; }
+.catsync-chip { font-size: var(--text-xs); background: var(--gray-100); color: var(--text-muted); padding: 2px 8px; border-radius: 999px; }
 .dash-hero-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .dash-hero-actions .btn--secondary { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.22); }
 .dash-hero-actions .btn--secondary:hover { background: rgba(255,255,255,0.22); }
