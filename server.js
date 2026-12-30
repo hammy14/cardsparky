@@ -636,7 +636,7 @@ app.post('/api/:db/research/:table/batch', async (req, res) => {
 
 // ── Add a new set (Set Finder / TCDB "Add Set" button) ──────────────────────
 // Inserts a minimal new set row. Provides all NOT-NULL columns that lack a
-// default (Name, UpdatedBy, PassFail, the three *Status flags) so the insert
+// default (UpdatedBy, PassFail, the three *Status flags) so the insert
 // succeeds across every sport's Sets table (shared schema).
 app.post('/api/:db/research/:table/add', async (req, res) => {
   const { db, table } = req.params
@@ -645,9 +645,9 @@ app.post('/api/:db/research/:table/add', async (req, res) => {
   if (!SetName) return res.status(400).json({ error: 'SetName is required' })
   try {
     const [result] = await pools[db].query(
-      `INSERT INTO \`${table}\` (SetName, Name, Year, UpdatedBy, PassFail, CardTypeStatus, MFGBrandStatus, SetTypeStatus)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [SetName, SetName, Year, 'SetFinder', '', 0, 0, 0]
+      `INSERT INTO \`${table}\` (SetName, Year, UpdatedBy, PassFail, CardTypeStatus, MFGBrandStatus, SetTypeStatus)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [SetName, Year, 'SetFinder', '', 0, 0, 0]
     )
     res.json({ ok: true, id: result.insertId })
   } catch (err) {
@@ -712,7 +712,6 @@ app.post('/api/:db/research/:table/upsert', async (req, res) => {
         const obj = {}
         for (const c of writeCols) obj[c] = sanitize(c, row[c])
         obj.SetName = SetName
-        if (!obj.Name) obj.Name = SetName
         if (obj.UpdatedBy == null) obj.UpdatedBy = 'SetFinder'
         if (obj.PassFail == null) obj.PassFail = ''
         if (obj.CardTypeStatus == null) obj.CardTypeStatus = 0
