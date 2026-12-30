@@ -4,18 +4,21 @@
  * Task 1317: PWA Capabilities
  */
 
-const CACHE_NAME = 'cardsparky-v3';
-const RUNTIME_CACHE = 'cardsparky-runtime-v3';
+const CACHE_NAME = 'cardsparky-v4';
+const RUNTIME_CACHE = 'cardsparky-runtime-v4';
 // NOTE: the HTML shell ('/', '/index.html') is intentionally NOT in this list.
 // It references hashed asset filenames (e.g. /assets/index-BIF_IpLm.js) that
 // change on every deploy, so it must always be fetched network-first (see the
 // fetch handler below). Precaching + serving it cache-first would strand
 // visitors on old asset hashes that no longer exist on the server, causing
 // NS_ERROR_CORRUPTED_CONTENT / MIME-type errors once those files are removed.
+// Only precache files that actually exist in the built output. The app's real
+// CSS/JS are hashed bundles under /assets/* (handled network-cached at runtime);
+// the previous list referenced /styles/global.css + /styles/mobile.css which do
+// NOT exist, so cache.addAll() rejected and the whole SW install failed — which
+// left the network-first shell handling (that prevents stale index.html) inert.
 const STATIC_ASSETS = [
-  '/manifest.json',
-  '/styles/global.css',
-  '/styles/mobile.css'
+  '/manifest.json'
 ];
 
 // Install event - cache static assets
