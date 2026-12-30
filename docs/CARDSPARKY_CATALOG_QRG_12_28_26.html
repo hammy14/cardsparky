@@ -74,11 +74,12 @@
 <ol>
   <li><b>Find a set</b> (search by name) or pick one from the <b>Backfill queue</b> (owned sets first) → <b>Pull checklist</b>.</li>
   <li>The grid fills with the set's cards from SCP/PC (base + parallels auto-detected from the <code>[variation]</code> in the name; boxes/no-number items are auto-excluded).</li>
-  <li><b>Review:</b> edit #, name, variation; toggle a card in/out; <b>+ Add missing card</b> for any the source didn't return.</li>
+  <li><b>📋 Paste checklist</b> (recommended for big sets) — copy a full checklist from <b>Beckett</b> or <b>TCDB</b> (or a CSV) and paste it; it merges into the same grid, deduped by number + variation. This fills the cards SCP/PC's 100-card cap missed, so you get the true set size.</li>
+  <li><b>Review:</b> edit #, name, variation; toggle a card in/out; <b>+ Add one</b> for any still missing.</li>
   <li><b>Commit</b> — only the included rows go into <code>Cards</code>, and the set's <code>catalog_status</code> flips to full/base.</li>
 </ol>
 </div>
-<p class="note">SCP/PC returns up to 100 cards per set with no paging. Large base sets may come back partial (you'll see a "result cap hit" warning) — add the rest with <b>+ Add missing card</b>.</p>
+<p class="note">SCP/PC returns up to 100 cards per set with no paging (you'll see a "result cap hit" warning on big sets) — the <b>Paste checklist</b> step is how you get the rest. One card per line, e.g. <code>150 Mike Trout</code>, <code>150, Mike Trout, Gold</code>, or <code>#150 Mike Trout - Gold</code>.</p>
 
 <h3>3 · Backfill queue — what to catalog next</h3>
 <p>The sets your collectors actually own that aren't catalogued yet, highest-owned first (currently ~2,289 sets covering ~36,674 owned cards). Each row has <b>Pull &amp; review</b>, which drops you straight into the importer. Committing a set clears it from the queue. Adding a card into an uncatalogued set auto-queues that set.</p>
@@ -106,6 +107,9 @@ In <span class="path">My Cards → Add Cards</span>: pick a <b>Sport</b>, then u
 </ul>
 <p class="note">Completion only appears for <b>catalogued</b> sets with your cards <b>linked</b>. Catalog a set in the importer, and (for older cards) coverage grows as you link them; completion then lights up automatically.</p>
 
+<h3>Set size &amp; missing in Set Finder <span class="muted">(Research → Set Finder)</span> <span class="pill admin">Admin</span></h3>
+<p>Each set row has a <b>🎯 Cards</b> button that opens the set's <b>catalog size</b>, how many you <b>own</b>, and the <b>missing-card list</b> — so you can check size and gaps right where you browse and edit sets (same data as Portfolio completion, from the catalog).</p>
+
 <h2 class="grp">Behind the scenes</h2>
 <table>
   <tr><th>What</th><th>How</th></tr>
@@ -131,7 +135,7 @@ Until it's scheduled, catalog prices and the portfolio value cache only update w
 <h2 class="grp">Typical first run</h2>
 <div class="step">
 <ol>
-  <li><b>Research → Set-card Importer → Backfill queue</b>: pick a high-owned set → <b>Pull &amp; review</b> → tidy the grid → <b>Commit</b>.</li>
+  <li><b>Research → Set-card Importer → Backfill queue</b>: pick a high-owned set → <b>Pull &amp; review</b>; for a big set, <b>📋 Paste checklist</b> from Beckett/TCDB to complete it → tidy the grid → <b>Commit</b>.</li>
   <li>Your matching owned cards link automatically; their My Cards value switches to the catalog price.</li>
   <li><b>Portfolio → Card-Level Completion</b>: see that set's %, and <b>+ Wishlist</b> the cards you still need.</li>
   <li>Repeat down the queue. Completion, values, and SEO pages all sharpen as coverage grows.</li>
