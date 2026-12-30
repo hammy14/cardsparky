@@ -136,7 +136,6 @@ export default function PriceGuideImport({ sport }) {
         set_id: r.set_id,
         Number: r.Number,
         Name: r.Name,
-        'set-type': r['set-type'],
         loose_price: r.loose_price,
         graded_price: r.graded_price,
         sales_volume: r.sales_volume,

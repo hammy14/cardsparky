@@ -646,22 +646,21 @@ export function createCatalogImportRouter(pools) {
         if (!setId) { skipped.noSetId++; continue }
         const number = str(r.Number)
         if (!number) { skipped.noNumber++; continue }
-        const st = str(r['set-type']) || 'Base'
-        const isBase = st.toLowerCase() === 'base'
-        const variation = isBase ? '' : st.slice(0, 191)
-        const cardType = (isBase ? 'Base' : 'Parallel').slice(0, 16)
+        // set-type is a review-only column in the template — not stored on Cards.
+        // Each set-type group is expected to map to its own set_id, so (set_id,
+        // Number) is the identity and Variation stays at its default.
         await conn.query(
-          `INSERT INTO Cards (set_id, Number, Name, CardType, Variation, sportscardspro_id,
+          `INSERT INTO Cards (set_id, Number, Name, sportscardspro_id,
                               loose_price, psa10_price, sales_volume,
                               retail_loose_buy, retail_loose_sell, release_date, price_updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-           ON DUPLICATE KEY UPDATE Name=VALUES(Name), CardType=VALUES(CardType),
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+           ON DUPLICATE KEY UPDATE Name=VALUES(Name),
              sportscardspro_id=COALESCE(VALUES(sportscardspro_id), sportscardspro_id),
              loose_price=VALUES(loose_price), psa10_price=VALUES(psa10_price),
              sales_volume=VALUES(sales_volume), retail_loose_buy=VALUES(retail_loose_buy),
              retail_loose_sell=VALUES(retail_loose_sell), release_date=VALUES(release_date),
              price_updated_at=NOW()`,
-          [setId, number.slice(0, 32), str(r.Name).slice(0, 191), cardType, variation,
+          [setId, number.slice(0, 32), str(r.Name).slice(0, 191),
            str(r.sportscardspro_id).slice(0, 32) || null,
            num(r.loose_price), num(r.graded_price), num(r.sales_volume),
            num(r.retail_loose_buy), num(r.retail_loose_sell), toDate(r.release_date)]
