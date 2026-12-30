@@ -114,14 +114,14 @@ In <span class="path">My Cards → Add Cards</span>: pick a <b>Sport</b>, then u
 <table>
   <tr><th>What</th><th>How</th></tr>
   <tr><td>Catalog prices</td><td>Pulled from SportsCardsPro (sports) / PriceCharting (non-sports), stored once per card — one refresh covers every owner.</td></tr>
-  <tr><td>Portfolio value</td><td>Derives from the catalog for linked cards (a nightly per-user cached total for fast reads), local price for unlinked.</td></tr>
-  <tr><td>Nightly refresh</td><td><code>scripts/catalog-price-refresh.mjs</code> refreshes catalogued sets' prices + rebuilds the value cache.</td></tr>
+  <tr><td>Portfolio value</td><td>Derives from the catalog for linked cards (a cached per-user total for fast reads, rebuilt on each refresh), local price for unlinked.</td></tr>
+  <tr><td>Weekly refresh</td><td><code>scripts/catalog-price-refresh.mjs</code> refreshes catalogued sets' prices + rebuilds the value cache. Price history is written change-only (a point only when a price moved) and kept ~2 years, so it stays small at any scale.</td></tr>
   <tr><td>SEO pages</td><td>Catalogued cards/sets/players get crawlable pages at <code>/card/…</code>, <code>/set/…</code>, <code>/player/…</code> (built at deploy; they grow as you catalog).</td></tr>
 </table>
 
 <div class="note grp">
-<b>One setup step (admin / host):</b> schedule the nightly refresh via cPanel cron (same as the existing price refresh):<br>
-<code>0 3 * * * cd ~/cardsparky-app &amp;&amp; node scripts/catalog-price-refresh.mjs &gt;&gt; logs/catalog-refresh.log 2>&1</code><br>
+<b>One setup step (admin / host):</b> schedule the weekly refresh via cPanel cron (same as the existing price refresh):<br>
+<code>0 3 * * 0 cd ~/cardsparky-app &amp;&amp; node scripts/catalog-price-refresh.mjs &gt;&gt; logs/catalog-refresh.log 2>&1</code><br>
 Until it's scheduled, catalog prices and the portfolio value cache only update when run by hand.
 </div>
 
