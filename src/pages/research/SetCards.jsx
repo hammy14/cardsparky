@@ -229,32 +229,45 @@ export default function SetCards({ sport }) {
       </div>
 
       <div className="opp-section">
+        <style>{`
+          .setcards-tbl td, .setcards-tbl th { padding-top: 3px; padding-bottom: 3px; line-height: 1.15; font-size: 0.8rem; }
+          .setcards-tbl td.scp, .setcards-tbl th.scp { background: rgba(19,115,51,0.06); }
+          .setcards-tbl td.ebay, .setcards-tbl th.ebay { background: rgba(2,113,235,0.07); }
+          .setcards-tbl th.grp { text-align: center; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
+        `}</style>
         <div className="opp-table-wrap" style={{ maxHeight: '70vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading…</div> : (
-            <table className="opp-table">
+            <table className="opp-table setcards-tbl">
               <thead className="sticky-header">
+                <tr>
+                  <th colSpan={3}></th>
+                  <th className="grp scp" colSpan={9} style={{ color: 'var(--green)' }}>SCP / PriceCharting</th>
+                  <th className="grp ebay" colSpan={4} style={{ color: 'var(--blue)' }}>eBay</th>
+                  <th colSpan={2}></th>
+                </tr>
                 <tr>
                   <th style={{ width: 60 }}>#</th>
                   <th style={{ minWidth: 180 }}>Player</th>
                   <th style={{ width: 50, textAlign: 'center' }}>RC</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>Ungraded</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>Grade 7</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>Grade 8</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>Grade 9</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>PSA 10</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>Buy Ung.</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>Sell Ung.</th>
-                  <th style={{ width: 70, textAlign: 'right' }}>Vol</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>eBay Avg</th>
-                  <th style={{ width: 90, textAlign: 'right' }}>eBay Med</th>
-                  <th style={{ width: 70, textAlign: 'right' }}>eBay #</th>
-                  <th style={{ width: 90 }}>eBay Chk</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Ungraded</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Grade 7</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Grade 8</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Grade 9</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>PSA 10</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Retail Buy</th>
+                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Retail Sell</th>
+                  <th className="scp" style={{ width: 70, textAlign: 'right' }}>Vol</th>
+                  <th className="scp" style={{ width: 95 }}>Updated</th>
+                  <th className="ebay" style={{ width: 90, textAlign: 'right' }}>eBay Avg</th>
+                  <th className="ebay" style={{ width: 90, textAlign: 'right' }}>eBay Med</th>
+                  <th className="ebay" style={{ width: 60, textAlign: 'right' }}>eBay #</th>
+                  <th className="ebay" style={{ width: 95 }}>eBay Checked</th>
                   <th style={{ width: 110 }}>ID</th>
                   <th style={{ width: 90, textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={17} className="opp-empty">No cards match.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={18} className="opp-empty">No cards match.</td></tr>}
                 {rows.map(c => (
                   <tr key={c.id}>
                     <td style={{ color: 'var(--text-muted)' }}>{c.Number || '—'}</td>
@@ -263,18 +276,19 @@ export default function SetCards({ sport }) {
                       {c.CardType && c.CardType !== 'Base' ? <span className="badge" style={{ marginLeft: 6, fontSize: '0.6rem' }}>{c.CardType}</span> : null}
                     </td>
                     <td style={{ textAlign: 'center' }}>{Number(c.RookieCard) === 1 ? '⭐' : ''}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.loose_price)}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.grade7_price)}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.grade8_price)}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.grade9_price)}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.psa10_price)}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_buy)}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_sell)}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.sales_volume ?? '—'}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.ebay_avg_price)}</td>
-                    <td style={{ textAlign: 'right' }}>{money(c.ebay_median_price)}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.ebay_active_count ?? '—'}</td>
-                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.ebay_checked_at)}</td>
+                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.loose_price)}</td>
+                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade7_price)}</td>
+                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade8_price)}</td>
+                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade9_price)}</td>
+                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.psa10_price)}</td>
+                    <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_buy)}</td>
+                    <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_sell)}</td>
+                    <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.sales_volume ?? '—'}</td>
+                    <td className="scp" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.price_updated_at)}</td>
+                    <td className="ebay" style={{ textAlign: 'right' }}>{money(c.ebay_avg_price)}</td>
+                    <td className="ebay" style={{ textAlign: 'right' }}>{money(c.ebay_median_price)}</td>
+                    <td className="ebay" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.ebay_active_count ?? '—'}</td>
+                    <td className="ebay" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.ebay_checked_at)}</td>
                     <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.sportscardspro_id || c.pricecharting_id || '—'}</td>
                     <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                       <button className="btn-save" style={{ padding: '0.15rem 0.4rem', fontSize: '0.75rem', marginRight: 4 }}
