@@ -638,6 +638,11 @@ export function createCatalogImportRouter(pools) {
     const conn = await pool.getConnection()
     try {
       await ensureCardsTable(conn)
+      // The price-guide `id` is a product id on whichever site serves this sport:
+      // SportsCardsPro for the SPORTS_CARDPRO list, PriceCharting for everyone
+      // else (Pokemon, Magic, Yu-Gi-Oh, gaming, …). Store it in the column the
+      // weekly refresh reads, or it won't auto-update.
+      const useScp = SPORTS_CARDPRO.includes(sport.label)
       let committed = 0
       const skipped = { noSetId: 0, noNumber: 0 }
       const setIds = new Set()
@@ -646,22 +651,25 @@ export function createCatalogImportRouter(pools) {
         if (!setId) { skipped.noSetId++; continue }
         const number = str(r.Number)
         if (!number) { skipped.noNumber++; continue }
+        const pid = str(r.sportscardspro_id).slice(0, 32) || null
+        const scpId = useScp ? pid : null
+        const pcId = useScp ? null : pid
         // set-type is a review-only column in the template — not stored on Cards.
         // Each set-type group is expected to map to its own set_id, so (set_id,
         // Number) is the identity and Variation stays at its default.
         await conn.query(
-          `INSERT INTO Cards (set_id, Number, Name, sportscardspro_id,
+          `INSERT INTO Cards (set_id, Number, Name, sportscardspro_id, pricecharting_id,
                               loose_price, psa10_price, sales_volume,
                               retail_loose_buy, retail_loose_sell, release_date, price_updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
            ON DUPLICATE KEY UPDATE Name=VALUES(Name),
              sportscardspro_id=COALESCE(VALUES(sportscardspro_id), sportscardspro_id),
+             pricecharting_id=COALESCE(VALUES(pricecharting_id), pricecharting_id),
              loose_price=VALUES(loose_price), psa10_price=VALUES(psa10_price),
              sales_volume=VALUES(sales_volume), retail_loose_buy=VALUES(retail_loose_buy),
              retail_loose_sell=VALUES(retail_loose_sell), release_date=VALUES(release_date),
              price_updated_at=NOW()`,
-          [setId, number.slice(0, 32), str(r.Name).slice(0, 191),
-           str(r.sportscardspro_id).slice(0, 32) || null,
+          [setId, number.slice(0, 32), str(r.Name).slice(0, 191), scpId, pcId,
            num(r.loose_price), num(r.graded_price), num(r.sales_volume),
            num(r.retail_loose_buy), num(r.retail_loose_sell), toDate(r.release_date)]
         )
