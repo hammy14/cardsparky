@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CardSparky — Cron Setup Guide: Weekly Catalog Refresh</title>
+<style>
+  @page { size: letter; margin: 0.6in 0.55in; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a1f2b; font-size: 10.8px; line-height: 1.45; margin: 0; }
+  h1 { font-size: 20px; margin: 0 0 2px; color: #0271eb; }
+  h2 { font-size: 13px; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #0271eb; color: #0b1f3a; }
+  h3 { font-size: 11.5px; margin: 11px 0 4px; color: #0b1f3a; }
+  .sub { color: #5b6472; font-size: 10px; margin: 0 0 10px; }
+  p { margin: 4px 0; }
+  ol { margin: 6px 0; padding-left: 20px; }
+  ol li { margin: 5px 0; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  code { background: #eef1f5; padding: 0 3px; border-radius: 3px; font-size: 9.6px; }
+  pre { background: #0b1f3a; color: #e8eef7; padding: 9px 11px; border-radius: 8px; font-size: 9.4px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  th, td { border: 1px solid #d5dae2; padding: 4px 7px; text-align: left; }
+  th { background: #eef4fe; color: #0b1f3a; }
+  .step { background: #eef4fe; border-left: 3px solid #0271eb; padding: 2px 12px; margin: 6px 0; }
+  .note { background: #fff8e6; border-left: 3px solid #f59e0b; padding: 6px 10px; margin: 6px 0; }
+  .ok { background: #e7f6ec; border-left: 3px solid #087443; padding: 6px 10px; margin: 6px 0; }
+  .foot { margin-top: 16px; color: #5b6472; font-size: 9px; border-top: 1px solid #d5dae2; padding-top: 6px; }
+  .grp { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>CardSparky — Cron Setup Guide</h1>
+<p class="sub">Schedule the weekly catalog price &amp; value refresh in cPanel · December 2026</p>
+
+<h2>What this sets up</h2>
+<p>A weekly job that runs <code>scripts/catalog-price-refresh.mjs</code>, which:</p>
+<ul>
+  <li>Refreshes <b>SportsCardsPro / PriceCharting prices</b> on every catalogued set's cards (once per card — covers all owners).</li>
+  <li>Rebuilds the <b>per-user collection-value cache</b> that Portfolio reads.</li>
+  <li>Records a <b>price-history point only when a price changed</b> (kept ~2 years), so storage stays small.</li>
+</ul>
+<p>It's safe to run anytime and makes no changes beyond prices/value cache. The on-demand per-card price check in the app is unaffected — this is just the scheduled bulk refresh.</p>
+
+<h2 class="grp">The command to schedule</h2>
+<p>Paste this exactly as the cron <b>command</b> (one line):</p>
+<pre>cd /home/cardsparky/cardsparky-app &amp;&amp; /home/cardsparky/.nvm/versions/node/v20.20.2/bin/node scripts/catalog-price-refresh.mjs &gt;&gt; logs/catalog-refresh.log 2&gt;&amp;1</pre>
+<div class="note"><b>Why the long path to node?</b> cPanel cron runs with a minimal environment and won't find <code>node</code> on its own (Node is installed under nvm). The absolute path above is required — it's been pre-tested and works. If you ever upgrade Node, update the <code>v20.20.2</code> part (find the new one by running <code>which node</code> over SSH).</p>
+
+<h2 class="grp">Step-by-step in cPanel</h2>
+<div class="step">
+<ol>
+  <li>Log in to <b>cPanel</b> (your hosting control panel).</li>
+  <li>In the <b>Advanced</b> section, click <b>Cron Jobs</b>.</li>
+  <li><i>(Optional)</i> At the top, set a <b>Cron Email</b> so any output/errors get emailed to you. Leave blank for no email.</li>
+  <li>Under <b>Add New Cron Job</b>, set the schedule to <b>weekly</b>:
+    <ul>
+      <li>From <b>Common Settings</b> choose <b>"Once Per Week (0 3 * * 0)"</b>, or set the fields manually:</li>
+    </ul>
+    <table>
+      <tr><th>Minute</th><th>Hour</th><th>Day</th><th>Month</th><th>Weekday</th></tr>
+      <tr><td>0</td><td>3</td><td>*</td><td>*</td><td>0 (Sunday)</td></tr>
+    </table>
+  </li>
+  <li>In the <b>Command</b> box, paste the command from the section above.</li>
+  <li>Click <b>Add New Cron Job</b>.</li>
+  <li>Confirm it now appears in the <b>Current Cron Jobs</b> list at the bottom.</li>
+</ol>
+</div>
+<p class="sub">That's it — it will run every Sunday at 3:00 AM server time.</p>
+
+<h2 class="grp">Verify it works</h2>
+<p>You don't have to wait until Sunday. Either:</p>
+<ul>
+  <li><b>In cPanel:</b> temporarily change the schedule to a few minutes from now (e.g. set Minute to the next minute, Hour <code>*</code>), save, wait, then set it back to weekly; <b>or</b></li>
+  <li><b>Over SSH:</b> run the command once by hand:
+    <pre>cd /home/cardsparky/cardsparky-app &amp;&amp; /home/cardsparky/.nvm/versions/node/v20.20.2/bin/node scripts/catalog-price-refresh.mjs &gt;&gt; logs/catalog-refresh.log 2&gt;&amp;1</pre>
+  </li>
+</ul>
+<p>Then check the log:</p>
+<pre>tail -20 /home/cardsparky/cardsparky-app/logs/catalog-refresh.log</pre>
+<div class="ok"><b>A good run shows</b> lines like <code>phase 1: catalog price refresh</code>, per-set <code>updated X/Y, history +N</code>, <code>value cache rebuilt for N owners</code>, and <code>done</code>. In the app, a catalogued set's cards get a fresh <code>price_updated_at</code> and Portfolio value shows <code>valueSource: catalog</code>.</p>
+
+<h2 class="grp">Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Fix</th></tr>
+  <tr><td>Log says <code>node: command not found</code></td><td>The command is missing the absolute Node path — use the full <code>/home/cardsparky/.nvm/.../node</code> path shown above.</td></tr>
+  <tr><td>Nothing in the log / no file</td><td>Make sure the <code>logs/</code> folder exists (it was created during setup). The <code>cd</code> at the start of the command is required so <code>.env</code> and relative paths resolve.</td></tr>
+  <tr><td>Worked before, now fails after a hosting update</td><td>Node may have been upgraded — the version in the path changed. Run <code>which node</code> over SSH and update the path in the cron command.</td></tr>
+  <tr><td>Prices didn't change</td><td>Expected if the market didn't move — history is only written on change. Check <code>price_updated_at</code> advanced (that proves it ran).</td></tr>
+</table>
+
+<h2 class="grp">Good to know</h2>
+<ul>
+  <li><b>Cadence:</b> weekly is intentional — card prices don't swing day-to-day, and weekly is ~7× less API usage and storage than nightly.</li>
+  <li><b>Cost/scale:</b> change-only history + ~2-year retention keep the price time-series small even at millions of catalogued cards.</li>
+  <li><b>It grows with your catalog:</b> the job only touches sets you've catalogued, so as you import more sets it automatically covers them.</li>
+</ul>
+
+<p class="foot">CardSparky · Cron Setup Guide. Target script: scripts/catalog-price-refresh.mjs (app on port 3003, data via .env). Project: "Cron job for refreshes".</p>
+
+</body>
+</html>
