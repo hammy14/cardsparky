@@ -194,9 +194,9 @@ export async function refreshSetPrices(conn, sport, setId, { throttleMs = 120 } 
   await conn.query(catalogPriceHistoryDdl())
   const idCol = useScp ? 'sportscardspro_id' : 'pricecharting_id'
   const [cards] = await conn.query(
-    `SELECT id, ${idCol} AS pid FROM Cards WHERE set_id = ? AND ${idCol} IS NOT NULL AND ${idCol} <> ''`, [setId]
+    `SELECT id, ${idCol} AS pid, loose_price AS oldLoose FROM Cards WHERE set_id = ? AND ${idCol} IS NOT NULL AND ${idCol} <> ''`, [setId]
   )
-  let updated = 0
+  let updated = 0, historyWritten = 0
   for (const card of cards) {
     const d = await fetchProduct(base, card.pid)
     if (d) {
@@ -210,12 +210,20 @@ export async function refreshSetPrices(conn, sport, setId, { throttleMs = 120 } 
          p.bgs10_price, p.cgc10_price, p.sgc10_price, p.retail_loose_buy, p.retail_loose_sell,
          p.retail_cib_buy, p.retail_cib_sell, p.retail_new_buy, p.retail_new_sell, p.sales_volume, card.id]
       )
-      await conn.query(`INSERT INTO catalog_price_history (catalog_card_id, set_id, loose_price) VALUES (?, ?, ?)`, [card.id, setId, p.loose_price])
+      // Change-only history: only record a point when the loose price actually
+      // moved since last refresh. Most cards don't change week to week, so this
+      // keeps catalog_price_history tiny regardless of catalog size.
+      const oldN = card.oldLoose == null ? null : Number(card.oldLoose)
+      const newN = p.loose_price == null ? null : Number(p.loose_price)
+      if (newN != null && newN !== oldN) {
+        await conn.query(`INSERT INTO catalog_price_history (catalog_card_id, set_id, loose_price) VALUES (?, ?, ?)`, [card.id, setId, p.loose_price])
+        historyWritten++
+      }
       updated++
     }
     if (throttleMs) await new Promise(r => setTimeout(r, throttleMs))
   }
-  return { updated, total: cards.length }
+  return { updated, total: cards.length, historyWritten }
 }
 
 async function fetchProducts(base, q) {

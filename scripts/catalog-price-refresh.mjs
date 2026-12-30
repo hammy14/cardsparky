@@ -14,10 +14,17 @@
  *     from the stored UngradedPrice where it isn't, into portfolio_value_cache
  *     for fast portfolio/dashboard reads.
  *
+ * Price history is written change-only (a point only when a card's loose price
+ * actually moved) and pruned to ~2 years, so the time-series stays small even
+ * at millions of cards. Runs WEEKLY (prices don't swing day-to-day, and it's
+ * ~7x less API + storage than nightly; the on-demand per-card check covers
+ * anything you want live).
+ *
  * Flags: --skip-prices (cache only), --skip-cache (prices only).
- * Cron example (daily 3am):
- *   0 3 * * *  cd /home/USER/cardsparky-app && node scripts/catalog-price-refresh.mjs >> logs/catalog-refresh.log 2>&1
+ * Cron example (weekly, Sunday 3am):
+ *   0 3 * * 0  cd /home/USER/cardsparky-app && node scripts/catalog-price-refresh.mjs >> logs/catalog-refresh.log 2>&1
  */
+const HISTORY_RETENTION_DAYS = 730 // ~2 years
 import mysql from 'mysql2/promise'
 import dotenv from 'dotenv'
 import { SPORT_MAP } from '../src/config/sports.js'
@@ -54,10 +61,20 @@ async function refreshPrices(ind) {
       const [sets] = await pool.query(
         `SELECT DISTINCT c.set_id FROM Cards c JOIN \`${sp.table}\` s ON s.id=c.set_id WHERE s.catalog_status <> 'none' AND c.set_id IS NOT NULL`
       )
+      let totHist = 0
       for (const { set_id } of sets) {
         const r = await refreshSetPrices(pool, sp, set_id, { throttleMs: 120 })
-        log(`prices ${sp.label} set ${set_id}: updated ${r.updated}/${r.total}`)
+        totHist += r.historyWritten || 0
+        log(`prices ${sp.label} set ${set_id}: updated ${r.updated}/${r.total}, history +${r.historyWritten || 0}`)
       }
+      // Retention: drop history points older than the cap so the series stays bounded.
+      if (sets.length) {
+        const [del] = await pool.query(
+          `DELETE FROM catalog_price_history WHERE recorded_at < (NOW() - INTERVAL ? DAY)`, [HISTORY_RETENTION_DAYS]
+        ).catch(() => [{ affectedRows: 0 }])
+        if (del.affectedRows) log(`prices ${sp.label}: pruned ${del.affectedRows} history points older than ${HISTORY_RETENTION_DAYS}d`)
+      }
+      if (totHist) log(`prices ${sp.label}: ${totHist} changed-price points written`)
     } catch (e) { log(`prices ${sp.label}: ${e.message}`) } finally { await pool.end() }
   }
 }
