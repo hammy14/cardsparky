@@ -30,7 +30,7 @@ export default function ResearchPage() {
   }
 
   if (selectedSport) {
-    const sport = sports[selectedSport]
+    const sport = { key: selectedSport, ...sports[selectedSport] }
     return (
       <div>
         <Breadcrumb crumbs={[

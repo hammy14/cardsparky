@@ -147,7 +147,7 @@ export default function PriceGuideImport({ sport }) {
       const res = await fetch(`${API.BASE}/api/catalog-import/price-guide`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sport: sport.key, rows: payload }),
+        body: JSON.stringify({ sport: sport.key || sport.label, rows: payload }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Import failed')
