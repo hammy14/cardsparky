@@ -15,7 +15,7 @@ import { createWishlistRouter } from './routes/wishlist.js'
 import { createMarketplaceRouter } from './routes/marketplace.js'
 import { createCommunityForumRouter } from './routes/community-forum.js'
 import { createCatalogSyncRouter } from './routes/catalogSync.js'
-import { createCatalogImportRouter } from './routes/catalogImport.js'
+import { createCatalogImportRouter, refreshCatalogCard } from './routes/catalogImport.js'
 
 // sport label (lowercased) -> { db, table } for the per-sport set catalogs,
 // used to compute real set-completion % from the research databases.
@@ -898,7 +898,8 @@ app.get('/api/:db/setcards/:table', async (req, res) => {
         `SELECT id, set_id, Number, Name, Team, RookieCard, CardType, Variation, InsertName,
                 loose_price, grade7_price, grade8_price, grade9_price, psa10_price,
                 retail_loose_buy, retail_loose_sell, sales_volume, release_date,
-                sportscardspro_id, price_updated_at
+                sportscardspro_id, pricecharting_id, price_updated_at,
+                ebay_avg_price, ebay_median_price, ebay_active_count, ebay_checked_at
          FROM Cards ${whereSql}
          ORDER BY CAST(NULLIF(Number,'') AS UNSIGNED), Number ASC
          LIMIT ? OFFSET ?`, [...params, limit, offset]),
@@ -5407,6 +5408,65 @@ app.use('/api/community-forum', createCommunityForumRouter(pools))
 app.use('/api/catalog-sync', requireAdmin, createCatalogSyncRouter(pools))
 // Set-card Importer (#2740-2742) — admin-only.
 app.use('/api/catalog-import', requireAdmin, createCatalogImportRouter(pools))
+
+// ── Catalog card-level price actions (Cards in Set view) — admin-only ─────────
+const catalogSportFor = k => SPORT_MAP.find(s => s.key === k || s.label.toLowerCase() === String(k || '').toLowerCase())
+
+// Refresh one catalog card's SCP/PriceCharting prices on demand.
+app.post('/api/catalog/refresh-card', requireAdmin, async (req, res) => {
+  const sport = catalogSportFor(req.body?.sport)
+  const cardId = parseInt(req.body?.cardId, 10)
+  if (!sport) return res.status(400).json({ error: 'Unknown sport' })
+  if (!cardId) return res.status(400).json({ error: 'cardId required' })
+  const pool = pools[sport.db]
+  if (!pool) return res.status(400).json({ error: 'DB not configured' })
+  const conn = await pool.getConnection()
+  try {
+    const r = await refreshCatalogCard(conn, sport, cardId)
+    if (r.error) return res.status(400).json(r)
+    res.json(r)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  } finally {
+    conn.release()
+  }
+})
+
+// Look up one catalog card's eBay active-listing stats and persist them to Cards.
+app.post('/api/catalog/ebay-card', requireAdmin, async (req, res) => {
+  const sport = catalogSportFor(req.body?.sport)
+  const cardId = parseInt(req.body?.cardId, 10)
+  if (!sport) return res.status(400).json({ error: 'Unknown sport' })
+  if (!cardId) return res.status(400).json({ error: 'cardId required' })
+  const pool = pools[sport.db]
+  if (!pool) return res.status(400).json({ error: 'DB not configured' })
+  try {
+    const [[card]] = await pool.query(
+      `SELECT c.id, c.Number, c.Name, COALESCE(NULLIF(c.Year,''), s.Year, '') AS Year
+         FROM Cards c LEFT JOIN \`${sport.table}\` s ON s.id = c.set_id WHERE c.id = ?`, [cardId])
+    if (!card) return res.status(404).json({ error: 'Card not found' })
+
+    const query = [card.Year, card.Name, card.Number ? `#${card.Number}` : '', sport.label, 'card']
+      .filter(Boolean).join(' ').trim()
+    const { default: EbayBrowseService } = await import('./src/services/ebayBrowse.js')
+    const oauth = await getEbayOAuth()
+    const browse = new EbayBrowseService(oauth)
+    const result = await browse.searchItems(query, { limit: 50 })
+    const prices = (result.items || [])
+      .map(it => parseFloat(it.price?.value || 0)).filter(v => v > 0).sort((a, b) => a - b)
+    const count = prices.length
+    const avg = count ? Math.round((prices.reduce((a, b) => a + b, 0) / count) * 100) / 100 : null
+    const median = count ? prices[Math.floor(count / 2)] : null
+
+    await pool.query(
+      `UPDATE Cards SET ebay_avg_price = ?, ebay_median_price = ?, ebay_active_count = ?, ebay_checked_at = NOW() WHERE id = ?`,
+      [avg, median, count, cardId])
+    res.json({ ok: true, card: { id: cardId, ebay_avg_price: avg, ebay_median_price: median, ebay_active_count: count, ebay_checked_at: new Date().toISOString() }, query, count })
+  } catch (err) {
+    if (err?.code === 'EBAY_NOT_CONNECTED') return res.status(409).json({ error: err.message, code: err.code, connectUrl: '/api/ebay/oauth/login' })
+    res.status(500).json({ error: err.message })
+  }
+})
 
 // ── Learn Hub progress (server-backed, per-user) ──────────────────────────────
 // Per-account learning completion + daily streak, scoped by owner from the token

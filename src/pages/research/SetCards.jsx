@@ -27,8 +27,68 @@ export default function SetCards({ sport }) {
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
   const [missing, setMissing]   = useState(false)
+  const [rowBusy, setRowBusy]   = useState({})   // { [cardId]: true }
+  const [bulk, setBulk]         = useState(null) // bulk-action status text
+  const [note, setNote]         = useState(null) // transient success/error banner
 
+  const sportKey = sport.key || sport.label
   const totalpages = Math.ceil(total / perpage)
+
+  const patchRow = (id, fields) => setRows(rs => rs.map(r => (r.id === id ? { ...r, ...fields } : r)))
+  const setBusy1 = (id, v) => setRowBusy(b => ({ ...b, [id]: v }))
+
+  async function post(path, body) {
+    const r = await fetch(`${API.BASE}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(d.error || 'Request failed')
+    return d
+  }
+
+  // Per-card SCP/PriceCharting price lookup.
+  async function refreshCard(id) {
+    setBusy1(id, true); setNote(null)
+    try { const d = await post('/api/catalog/refresh-card', { sport: sportKey, cardId: id }); patchRow(id, d.card) }
+    catch (e) { setNote({ type: 'err', text: `Price lookup failed: ${e.message}` }) }
+    finally { setBusy1(id, false) }
+  }
+
+  // Per-card eBay active-listing lookup.
+  async function ebayCard(id) {
+    setBusy1(id, true); setNote(null)
+    try { const d = await post('/api/catalog/ebay-card', { sport: sportKey, cardId: id }); patchRow(id, d.card) }
+    catch (e) { setNote({ type: 'err', text: `eBay lookup failed: ${e.message}` }) }
+    finally { setBusy1(id, false) }
+  }
+
+  // Whole-set SCP/PriceCharting refresh (reuses the importer's /refresh).
+  async function updateAllPrices() {
+    if (!window.confirm('Refresh SCP/PriceCharting prices for every card in this set? Large sets may take a minute.')) return
+    setBulk('Updating all prices…'); setNote(null)
+    try {
+      const d = await post('/api/catalog-import/refresh', { sport: sportKey, setId: Number(setId) })
+      setNote({ type: 'ok', text: `Prices updated: ${d.updated ?? 0}/${d.total ?? 0} cards.` })
+      loadCards()
+    } catch (e) { setNote({ type: 'err', text: `Update all prices failed: ${e.message}` }) }
+    finally { setBulk(null) }
+  }
+
+  // eBay lookup for every card on the current page (sequential + throttled).
+  async function updateEbayPage() {
+    const ids = rows.map(r => r.id)
+    let done = 0, found = 0
+    setNote(null)
+    for (const id of ids) {
+      setBulk(`eBay lookup ${done + 1}/${ids.length}…`)
+      try { const d = await post('/api/catalog/ebay-card', { sport: sportKey, cardId: id }); patchRow(id, d.card); if (d.count > 0) found++ }
+      catch { /* keep going; per-row failure shouldn't stop the batch */ }
+      done++
+      await new Promise(r => setTimeout(r, 350))
+    }
+    setBulk(null)
+    setNote({ type: 'ok', text: `eBay checked ${done} cards on this page (${found} with listings).` })
+  }
 
   // Load the pick-list of sets that have catalog cards
   const loadSets = useCallback(() => {
@@ -157,6 +217,17 @@ export default function SetCards({ sport }) {
         </div>
       </div>
 
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap' }}>
+        <button className="btn-save" disabled={!!bulk} onClick={updateAllPrices} title="Refresh SCP/PriceCharting prices for the whole set">
+          💲 Update All Prices (set)
+        </button>
+        <button className="btn-save" disabled={!!bulk || rows.length === 0} onClick={updateEbayPage} title="Look up eBay active listings for the cards shown on this page">
+          🔨 Update eBay (this page)
+        </button>
+        {bulk && <span style={{ fontSize: '0.8rem', color: 'var(--blue)' }}>⏳ {bulk}</span>}
+        {note && <span style={{ fontSize: '0.8rem', color: note.type === 'err' ? 'var(--red, #c5221f)' : 'var(--green, #137333)' }}>{note.type === 'err' ? '⚠ ' : '✓ '}{note.text}</span>}
+      </div>
+
       <div className="opp-section">
         <div className="opp-table-wrap" style={{ maxHeight: '70vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading…</div> : (
@@ -174,11 +245,16 @@ export default function SetCards({ sport }) {
                   <th style={{ width: 90, textAlign: 'right' }}>Buy Ung.</th>
                   <th style={{ width: 90, textAlign: 'right' }}>Sell Ung.</th>
                   <th style={{ width: 70, textAlign: 'right' }}>Vol</th>
-                  <th style={{ width: 110 }}>SCP ID</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>eBay Avg</th>
+                  <th style={{ width: 90, textAlign: 'right' }}>eBay Med</th>
+                  <th style={{ width: 70, textAlign: 'right' }}>eBay #</th>
+                  <th style={{ width: 90 }}>eBay Chk</th>
+                  <th style={{ width: 110 }}>ID</th>
+                  <th style={{ width: 90, textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={12} className="opp-empty">No cards match.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={17} className="opp-empty">No cards match.</td></tr>}
                 {rows.map(c => (
                   <tr key={c.id}>
                     <td style={{ color: 'var(--text-muted)' }}>{c.Number || '—'}</td>
@@ -195,7 +271,21 @@ export default function SetCards({ sport }) {
                     <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_buy)}</td>
                     <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_sell)}</td>
                     <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.sales_volume ?? '—'}</td>
-                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.sportscardspro_id || '—'}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.ebay_avg_price)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(c.ebay_median_price)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.ebay_active_count ?? '—'}</td>
+                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.ebay_checked_at)}</td>
+                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.sportscardspro_id || c.pricecharting_id || '—'}</td>
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <button className="btn-save" style={{ padding: '0.15rem 0.4rem', fontSize: '0.75rem', marginRight: 4 }}
+                        disabled={!!rowBusy[c.id]} title="Price lookup (SCP/PriceCharting)" onClick={() => refreshCard(c.id)}>
+                        {rowBusy[c.id] ? '…' : '💲'}
+                      </button>
+                      <button className="btn-save" style={{ padding: '0.15rem 0.4rem', fontSize: '0.75rem' }}
+                        disabled={!!rowBusy[c.id]} title="eBay active-listing lookup" onClick={() => ebayCard(c.id)}>
+                        {rowBusy[c.id] ? '…' : '🔨'}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

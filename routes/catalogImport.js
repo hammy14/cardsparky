@@ -228,6 +228,43 @@ export async function refreshSetPrices(conn, sport, setId, { throttleMs = 120 } 
   return { updated, total: cards.length, historyWritten }
 }
 
+// Refresh one catalog card's prices from SCP/PriceCharting (whichever serves the
+// sport) and return the refreshed price columns so the caller can update the row
+// in place. Mirrors refreshSetPrices' change-only history behaviour.
+export async function refreshCatalogCard(conn, sport, cardId) {
+  const useScp = SPORTS_CARDPRO.includes(sport.label)
+  const base = useScp
+    ? { key: process.env.SPORTSCARDSPRO_API_KEY, url: process.env.SPORTSCARDSPRO_API_URL || 'https://www.sportscardspro.com' }
+    : { key: process.env.PRICECHARTING_API_KEY, url: process.env.PRICECHARTING_API_URL || 'https://www.pricecharting.com' }
+  if (!base.key) return { error: 'Price API key not configured' }
+  const idCol = useScp ? 'sportscardspro_id' : 'pricecharting_id'
+  const [[card]] = await conn.query(
+    `SELECT id, set_id, ${idCol} AS pid, loose_price AS oldLoose FROM Cards WHERE id = ?`, [cardId])
+  if (!card) return { error: 'Card not found' }
+  if (!card.pid) return { error: `This card has no ${idCol} to look up` }
+  const d = await fetchProduct(base, card.pid)
+  if (!d) return { error: 'No price data returned for this product id' }
+  const p = productToPrices(d)
+  await conn.query(
+    `UPDATE Cards SET loose_price=?, grade7_price=?, grade8_price=?, grade9_price=?, grade95_price=?,
+       psa10_price=?, bgs10_price=?, cgc10_price=?, sgc10_price=?,
+       retail_loose_buy=?, retail_loose_sell=?, retail_cib_buy=?, retail_cib_sell=?, retail_new_buy=?, retail_new_sell=?,
+       sales_volume=?, price_updated_at=NOW() WHERE id=?`,
+    [p.loose_price, p.grade7_price, p.grade8_price, p.grade9_price, p.grade95_price, p.psa10_price,
+     p.bgs10_price, p.cgc10_price, p.sgc10_price, p.retail_loose_buy, p.retail_loose_sell,
+     p.retail_cib_buy, p.retail_cib_sell, p.retail_new_buy, p.retail_new_sell, p.sales_volume, card.id])
+  const oldN = card.oldLoose == null ? null : Number(card.oldLoose)
+  const newN = p.loose_price == null ? null : Number(p.loose_price)
+  if (newN != null && newN !== oldN) {
+    await conn.query(catalogPriceHistoryDdl())
+    await conn.query(`INSERT INTO catalog_price_history (catalog_card_id, set_id, loose_price) VALUES (?, ?, ?)`, [card.id, card.set_id, p.loose_price])
+  }
+  const [[fresh]] = await conn.query(
+    `SELECT id, loose_price, grade7_price, grade8_price, grade9_price, psa10_price,
+            retail_loose_buy, retail_loose_sell, sales_volume, price_updated_at FROM Cards WHERE id = ?`, [card.id])
+  return { ok: true, card: fresh }
+}
+
 async function fetchProducts(base, q) {
   try {
     const r = await fetch(`${base.url}/api/products?t=${base.key}&q=${encodeURIComponent(q)}`)
