@@ -19,6 +19,8 @@ export default function SetCardImporter({ onBack }) {
   const [msg, setMsg] = useState(null)
   const [err, setErr] = useState(null)
   const [queue, setQueue] = useState(null)
+  const [showPaste, setShowPaste] = useState(false)
+  const [pasteText, setPasteText] = useState('')
 
   const api = (m, path, body) => fetch(`${API.BASE}/api/catalog-import${path}`, {
     method: m, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
@@ -49,6 +51,16 @@ export default function SetCardImporter({ onBack }) {
   async function saveRow(r, patch) {
     patchRow(r.id, patch)
     try { await api('PUT', `/staging/${r.id}`, { sport: sportKey, ...patch }) } catch (e) { setErr(e.message) }
+  }
+  async function pasteChecklist() {
+    if (!pasteText.trim()) return
+    setBusy(true); setErr(null)
+    try {
+      const d = await api('POST', '/paste', { sport: sportKey, setId: batch.batch.set_id, batchId: batch.batch.import_batch_id, text: pasteText })
+      setBatch(await api('GET', `/batch/${batch.batch.import_batch_id}?sport=${sportKey}`))
+      setMsg(`Added ${d.added} cards from paste${d.skipped ? ` (${d.skipped} already present)` : ''}.`)
+      setPasteText(''); setShowPaste(false)
+    } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
   async function addManual() {
     const Number = prompt('Card number?'); if (Number == null) return
@@ -134,12 +146,24 @@ export default function SetCardImporter({ onBack }) {
           <div className="catsync-head">
             <h3 style={{ margin: 0 }}>{batch.batch.set_name} — {included} of {rows.length} included</h3>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn btn--ghost btn--sm" onClick={addManual} disabled={busy || batch.batch.status === 'committed'}>+ Add missing card</button>
+              <button className="btn btn--ghost btn--sm" onClick={() => setShowPaste(v => !v)} disabled={batch.batch.status === 'committed'}>📋 Paste checklist</button>
+              <button className="btn btn--ghost btn--sm" onClick={addManual} disabled={busy || batch.batch.status === 'committed'}>+ Add one</button>
               <button className="btn btn--primary btn--sm" onClick={commit} disabled={busy || batch.batch.status === 'committed' || included === 0}>
                 {batch.batch.status === 'committed' ? '✓ Committed' : `Commit ${included} cards`}
               </button>
             </div>
           </div>
+
+          {showPaste && batch.batch.status !== 'committed' && (
+            <div className="imp-paste">
+              <p className="catsync-sub">Paste a checklist copied from <b>Beckett</b> or <b>TCDB</b> (or a CSV) to fill the gaps SCP/PC's 100-card cap missed. One card per line — e.g. <code>150 Mike Trout</code>, <code>150, Mike Trout, Gold</code>, or <code>#150 Mike Trout - Gold</code>. Duplicates (by number + variation) are skipped.</p>
+              <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={6} placeholder={'1 Ronald Acuna Jr\n2 Juan Soto\n3 Shohei Ohtani - Gold'} style={{ width: '100%', fontFamily: 'monospace', fontSize: '0.8rem', padding: '0.5rem', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--card)', color: 'var(--text)' }} />
+              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                <button className="btn btn--primary btn--sm" onClick={pasteChecklist} disabled={busy || !pasteText.trim()}>Add from paste</button>
+                <button className="btn btn--ghost btn--sm" onClick={() => { setShowPaste(false); setPasteText('') }}>Cancel</button>
+              </div>
+            </div>
+          )}
           <div className="imp-grid-wrap">
             <table className="imp-grid">
               <thead><tr><th></th><th>#</th><th>Name</th><th>Variation</th><th>Type</th><th>Loose</th><th>Flags</th></tr></thead>

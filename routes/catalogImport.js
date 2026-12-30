@@ -241,6 +241,41 @@ function parseProductName(pn) {
 }
 const centsToDollars = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v) / 100
 
+// Parse a pasted/uploaded checklist (#2789). Tolerates the common shapes you'd
+// copy from Beckett / TCDB or a CSV, one card per line:
+//   "150 Mike Trout"  ·  "#150 Mike Trout"  ·  "150\tMike Trout\tGold"
+//   "150,Mike Trout,Gold"  ·  "150 Mike Trout - Gold"  ·  "150 Mike Trout (Gold)"
+// Returns { Number, Name, Variation } rows; junk/header lines fall through to
+// the review grid where the admin can exclude them.
+function parseChecklistText(text) {
+  const rows = []
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    let line = raw.trim()
+    if (!line) continue
+    let number = '', name = '', variation = ''
+    if (line.includes('\t') || line.includes(',')) {
+      const parts = line.split(/\t|,/).map(s => s.trim())
+      number = (parts[0] || '').replace(/^#/, ''); name = parts[1] || ''; variation = parts[2] || ''
+    } else {
+      line = line.replace(/^#/, '')
+      const m = line.match(/^(\S+)\s+(.*)$/)
+      if (m) { number = m[1]; name = m[2] } else { name = line }
+    }
+    if (!variation && name) {
+      const vb = name.match(/[[(]([^\])]+)[\])]\s*$/)
+      const vd = name.match(/\s[-\u2013]\s(.+)$/)
+      if (vb) { variation = vb[1].trim(); name = name.slice(0, vb.index).trim() }
+      else if (vd) { variation = vd[1].trim(); name = name.slice(0, vd.index).trim() }
+    }
+    name = name.trim()
+    // Skip a line that parsed to nothing usable, or an obvious header row.
+    if (!number && !name) continue
+    if (/^(card\s*#?|number|no\.?|name|player)\b/i.test(number + ' ' + name) && !/\d/.test(number)) continue
+    rows.push({ Number: number, Name: name, Variation: variation })
+  }
+  return rows
+}
+
 // #2743 — demand-driven backfill queue (central, in IndCards): the owned sets
 // that aren't catalogued yet, so the importer is pointed at what people actually
 // collect (~2,845 across 15 sports) rather than the ~500k set universe.
@@ -382,6 +417,62 @@ export function createCatalogImportRouter(pools) {
     } finally {
       conn.release()
     }
+  })
+
+  // #2789 — manual checklist paste/upload. SCP/PC caps at 100 cards/set, so big
+  // sets import partial; let the admin paste a full checklist copied from Beckett
+  // or TCDB (or a CSV) and merge it into the SAME staging grid, deduped against
+  // the SCP/PC pull by (Number, Variation). Creates a batch if none is given.
+  router.post('/paste', async (req, res) => {
+    const sport = sportFor(req.body?.sport)
+    const setId = parseInt(req.body?.setId, 10)
+    const text = String(req.body?.text || '')
+    if (!sport || !Number.isInteger(setId)) return res.status(400).json({ error: 'sport and setId required' })
+    if (!text.trim()) return res.status(400).json({ error: 'Paste a checklist first' })
+    const pool = poolFor(sport)
+    if (!pool) return res.status(400).json({ error: 'DB not configured' })
+    const conn = await pool.getConnection()
+    try {
+      await ensureImportTables(conn)
+      const [[setRow]] = await conn.query(`SELECT id, SetName, Year FROM \`${sport.table}\` WHERE id = ?`, [setId])
+      if (!setRow) return res.status(404).json({ error: 'Set not found' })
+
+      let batchId = req.body?.batchId
+      if (batchId) {
+        const [[b]] = await conn.query(`SELECT import_batch_id FROM card_import_batches WHERE import_batch_id=? AND set_id=?`, [batchId, setId])
+        if (!b) batchId = null
+      }
+      if (!batchId) {
+        batchId = `${sport.key}-${setId}-${Date.now().toString(36)}`
+        await conn.query(
+          `INSERT INTO card_import_batches (import_batch_id, set_id, set_name, provider, console_name, status, pulled, capped, created_by)
+           VALUES (?, ?, ?, 'manual', NULL, 'open', 0, 0, ?)`,
+          [batchId, setId, setRow.SetName, req.auth?.owner || 'admin']
+        )
+      }
+
+      // Dedupe against what's already staged for this batch.
+      const [existing] = await conn.query(`SELECT Number, Variation FROM card_import_staging WHERE import_batch_id=?`, [batchId])
+      const seen = new Set(existing.map(r => `${norm(r.Number)}|${norm(r.Variation)}`))
+
+      const parsed = parseChecklistText(text)
+      let added = 0, skipped = 0
+      for (const r of parsed) {
+        const key = `${norm(r.Number)}|${norm(r.Variation)}`
+        if (seen.has(key)) { skipped++; continue }
+        seen.add(key)
+        await conn.query(
+          `INSERT INTO card_import_staging (import_batch_id, set_id, SetName, Year, Number, Name, CardType, Variation, in_tcdb, recon_flag, status, is_manual)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'included', 1)`,
+          [batchId, setId, setRow.SetName, setRow.Year || '', r.Number, r.Name, r.Variation ? 'Parallel' : 'Base', r.Variation, r.Number ? null : 'no_number']
+        )
+        added++
+      }
+      await conn.query(`UPDATE card_import_batches SET pulled = pulled + ? WHERE import_batch_id=?`, [added, batchId])
+      res.json({ batchId, setName: setRow.SetName, parsed: parsed.length, added, skipped })
+    } catch (err) {
+      res.status(500).json({ error: err.message })
+    } finally { conn.release() }
   })
 
   // #2742 — review: list a batch's staging rows.

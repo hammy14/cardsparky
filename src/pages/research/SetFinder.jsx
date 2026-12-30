@@ -260,6 +260,16 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
   // Bulk-add modal state.
   const [bulkOpen, setBulkOpen] = useState(false)
   const [bulkText, setBulkText] = useState('')
+  // #2790 — set completion / missing-card modal
+  const [compSet, setCompSet] = useState(null)   // { id, name }
+  const [compData, setCompData] = useState(null)  // set-missing response
+  async function openCompletion(row) {
+    setCompSet({ id: row.id, name: row.SetName }); setCompData(null)
+    try {
+      const r = await fetch(`${API.BASE}/api/portfolio/set-missing?sport=${encodeURIComponent(sport.label)}&setId=${row.id}`)
+      setCompData(r.ok ? await r.json() : { error: true })
+    } catch { setCompData({ error: true }) }
+  }
   const [bulkYear, setBulkYear] = useState('')
   const [bulkSaving, setBulkSaving] = useState(false)
   const [bulkProgress, setBulkProgress] = useState(null) // { done, total }
@@ -531,6 +541,9 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
                           <FieldCell label="ID" width={70}>
                             <span title="Set ID (for linking card lists)" style={{ fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--text-muted)', userSelect: 'all', padding: '0.2rem 0.35rem', display: 'inline-block' }}>{row.id}</span>
                           </FieldCell>
+                          <FieldCell label="Cards" width={90}>
+                            <button className="btn btn--secondary btn--sm" title="Catalog size, owned & missing cards" onClick={() => openCompletion(row)}>🎯 Cards</button>
+                          </FieldCell>
                         </div>
                       </td>
                     </tr>
@@ -691,6 +704,38 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* #2790 — set completion / missing cards */}
+      {compSet && (
+        <div className="cmd-overlay" onClick={() => setCompSet(null)} style={{ zIndex: 3000 }}>
+          <div className="cmd" onClick={e => e.stopPropagation()} role="dialog" aria-label="Set completion" style={{ maxWidth: 560, width: '94vw', maxHeight: '85vh', overflowY: 'auto', padding: '1rem 1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+              <h3 style={{ margin: 0 }}>🎯 {compSet.name}</h3>
+              <button className="btn btn--ghost btn--sm" onClick={() => setCompSet(null)}>✕</button>
+            </div>
+            {compData === null ? <p className="catsync-sub">Loading…</p>
+              : compData.error ? <p className="catsync-sub">Couldn't load completion.</p>
+              : compData.catalogSize === 0 ? <p className="catsync-sub">This set isn't catalogued yet — import its cards via the Set-card Importer, then completion and the missing list show here.</p>
+              : (
+                <>
+                  <p style={{ margin: '0.5rem 0' }}><b>{compData.owned}</b> of <b>{compData.catalogSize}</b> cards owned · <b>{compData.missing.length}</b> missing ({Math.round((compData.owned / compData.catalogSize) * 100)}%)</p>
+                  {compData.missing.length === 0 ? <p className="catsync-ok">Complete 🎉</p> : (
+                    <div className="imp-grid-wrap" style={{ maxHeight: '55vh' }}>
+                      <table className="imp-grid">
+                        <thead><tr><th>#</th><th>Name</th><th>Variation</th><th>Loose</th></tr></thead>
+                        <tbody>
+                          {compData.missing.map(c => (
+                            <tr key={c.catalog_card_id}><td>{c.Number}</td><td>{c.Name}</td><td>{c.Variation}</td><td>{c.loose_price != null ? `$${Number(c.loose_price).toFixed(2)}` : ''}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
           </div>
         </div>
       )}
