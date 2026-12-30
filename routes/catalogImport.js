@@ -37,8 +37,6 @@ function cardsDdl() {
     InsertName VARCHAR(191) DEFAULT '',
     RookieCard TINYINT(1) DEFAULT 0,
     SerialTo INT DEFAULT NULL,
-    Manufacturer VARCHAR(64) DEFAULT '',
-    Brand VARCHAR(64) DEFAULT '',
     release_date DATE DEFAULT NULL,
     pricecharting_id VARCHAR(32) DEFAULT NULL,
     sportscardspro_id VARCHAR(32) DEFAULT NULL,
@@ -141,6 +139,10 @@ async function ensureCardsTable(conn) {
     'ADD COLUMN IF NOT EXISTS ebay_median_price DECIMAL(12,2) DEFAULT NULL',
     'ADD COLUMN IF NOT EXISTS ebay_active_count INT DEFAULT NULL',
     'ADD COLUMN IF NOT EXISTS ebay_checked_at TIMESTAMP NULL DEFAULT NULL',
+    // Manufacturer/Brand were never read or written by any catalog path — Brand
+    // lives on the Set. Drop them from older tables (no-op if already gone).
+    'DROP COLUMN IF EXISTS Manufacturer',
+    'DROP COLUMN IF EXISTS Brand',
   ]) { try { await conn.query(`ALTER TABLE Cards ${c}`) } catch { /* exists */ } }
 }
 
