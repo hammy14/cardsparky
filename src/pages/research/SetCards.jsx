@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { API } from '../../config/api'
 
 const money = v => (v == null || v === '' ? '—' : `$${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
-const fmtDate = v => (v ? new Date(v).toLocaleDateString() : '—')
+const fmtDate = v => (v ? new Date(v).toLocaleDateString(undefined, { year: '2-digit', month: '2-digit', day: '2-digit' }) : '—')
 
 function Kpi({ label, value, color }) {
   return (
@@ -230,10 +230,15 @@ export default function SetCards({ sport }) {
 
       <div className="opp-section">
         <style>{`
-          .setcards-tbl td, .setcards-tbl th { padding-top: 3px; padding-bottom: 3px; line-height: 1.15; font-size: 0.8rem; }
+          .setcards-tbl td, .setcards-tbl th { padding-top: 3px; padding-bottom: 3px; line-height: 1.15; font-size: 0.8rem; white-space: nowrap; }
           .setcards-tbl td.scp, .setcards-tbl th.scp { background: rgba(19,115,51,0.06); }
           .setcards-tbl td.ebay, .setcards-tbl th.ebay { background: rgba(2,113,235,0.07); }
           .setcards-tbl th.grp { text-align: center; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
+          /* Freeze the first two columns (# and Player) during horizontal scroll */
+          .setcards-tbl th.freeze, .setcards-tbl td.freeze { position: sticky; z-index: 2; background: var(--card); }
+          .setcards-tbl th.freeze { z-index: 3; }
+          .setcards-tbl .col-num { left: 0; }
+          .setcards-tbl .col-name { left: 48px; }
         `}</style>
         <div className="opp-table-wrap" style={{ maxHeight: '70vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading…</div> : (
@@ -241,44 +246,41 @@ export default function SetCards({ sport }) {
               <thead className="sticky-header">
                 <tr>
                   <th colSpan={3}></th>
-                  <th className="grp scp" colSpan={9} style={{ color: 'var(--green)' }}>SCP / PriceCharting</th>
+                  <th className="grp scp" colSpan={7} style={{ color: 'var(--green)' }}>SCP / PriceCharting</th>
                   <th className="grp ebay" colSpan={4} style={{ color: 'var(--blue)' }}>eBay</th>
-                  <th colSpan={2}></th>
+                  <th colSpan={3}></th>
                 </tr>
                 <tr>
-                  <th style={{ width: 60 }}>#</th>
-                  <th style={{ minWidth: 180 }}>Player</th>
-                  <th style={{ width: 50, textAlign: 'center' }}>RC</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Ungraded</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Grade 7</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Grade 8</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Grade 9</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>PSA 10</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Retail Buy</th>
-                  <th className="scp" style={{ width: 90, textAlign: 'right' }}>Retail Sell</th>
-                  <th className="scp" style={{ width: 70, textAlign: 'right' }}>Vol</th>
-                  <th className="scp" style={{ width: 95 }}>Updated</th>
-                  <th className="ebay" style={{ width: 90, textAlign: 'right' }}>eBay Avg</th>
-                  <th className="ebay" style={{ width: 90, textAlign: 'right' }}>eBay Med</th>
-                  <th className="ebay" style={{ width: 60, textAlign: 'right' }}>eBay #</th>
-                  <th className="ebay" style={{ width: 95 }}>eBay Checked</th>
-                  <th style={{ width: 110 }}>ID</th>
-                  <th style={{ width: 90, textAlign: 'center' }}>Actions</th>
+                  <th className="freeze col-num" style={{ width: 48 }}>#</th>
+                  <th className="freeze col-name" style={{ minWidth: 150 }}>Player</th>
+                  <th style={{ width: 40, textAlign: 'center' }}>RC</th>
+                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Ungraded</th>
+                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Grade 9</th>
+                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>PSA 10</th>
+                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Retail Buy</th>
+                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Retail Sell</th>
+                  <th className="scp" style={{ width: 55, textAlign: 'right' }}>Vol</th>
+                  <th className="scp" style={{ width: 74 }}>Price Upd</th>
+                  <th className="ebay" style={{ width: 72, textAlign: 'right' }}>eBay Avg</th>
+                  <th className="ebay" style={{ width: 72, textAlign: 'right' }}>eBay Med</th>
+                  <th className="ebay" style={{ width: 55, textAlign: 'right' }}>eBay #</th>
+                  <th className="ebay" style={{ width: 74 }}>eBay Chk</th>
+                  <th style={{ width: 100 }}>ID</th>
+                  <th style={{ width: 74 }}>Row Upd</th>
+                  <th style={{ width: 84, textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={18} className="opp-empty">No cards match.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={17} className="opp-empty">No cards match.</td></tr>}
                 {rows.map(c => (
                   <tr key={c.id}>
-                    <td style={{ color: 'var(--text-muted)' }}>{c.Number || '—'}</td>
-                    <td style={{ fontWeight: 500 }}>
+                    <td className="freeze col-num" style={{ color: 'var(--text-muted)' }}>{c.Number || '—'}</td>
+                    <td className="freeze col-name" style={{ fontWeight: 500 }}>
                       {c.Name || '—'}
                       {c.CardType && c.CardType !== 'Base' ? <span className="badge" style={{ marginLeft: 6, fontSize: '0.6rem' }}>{c.CardType}</span> : null}
                     </td>
                     <td style={{ textAlign: 'center' }}>{Number(c.RookieCard) === 1 ? '⭐' : ''}</td>
                     <td className="scp" style={{ textAlign: 'right' }}>{money(c.loose_price)}</td>
-                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade7_price)}</td>
-                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade8_price)}</td>
                     <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade9_price)}</td>
                     <td className="scp" style={{ textAlign: 'right' }}>{money(c.psa10_price)}</td>
                     <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_buy)}</td>
@@ -290,6 +292,7 @@ export default function SetCards({ sport }) {
                     <td className="ebay" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.ebay_active_count ?? '—'}</td>
                     <td className="ebay" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.ebay_checked_at)}</td>
                     <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.sportscardspro_id || c.pricecharting_id || '—'}</td>
+                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.updated_at)}</td>
                     <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                       <button className="btn-save" style={{ padding: '0.15rem 0.4rem', fontSize: '0.75rem', marginRight: 4 }}
                         disabled={!!rowBusy[c.id]} title="Price lookup (SCP/PriceCharting)" onClick={() => refreshCard(c.id)}>

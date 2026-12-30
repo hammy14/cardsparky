@@ -898,7 +898,7 @@ app.get('/api/:db/setcards/:table', async (req, res) => {
         `SELECT id, set_id, Number, Name, Team, RookieCard, CardType, Variation, InsertName,
                 loose_price, grade7_price, grade8_price, grade9_price, psa10_price,
                 retail_loose_buy, retail_loose_sell, sales_volume, release_date,
-                sportscardspro_id, pricecharting_id, price_updated_at,
+                sportscardspro_id, pricecharting_id, price_updated_at, updated_at,
                 ebay_avg_price, ebay_median_price, ebay_active_count, ebay_checked_at
          FROM Cards ${whereSql}
          ORDER BY CAST(NULLIF(Number,'') AS UNSIGNED), Number ASC
