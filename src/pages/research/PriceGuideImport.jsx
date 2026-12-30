@@ -125,7 +125,10 @@ export default function PriceGuideImport({ sport }) {
     setErr(null); setResult(null); setBusy(true)
     try {
       const buf = await file.arrayBuffer()
-      const wb = XLSX.read(buf)
+      // Pass bytes explicitly as an array — without a type, SheetJS falls back to
+      // atob() in Safari, which throws "The string did not match the expected
+      // pattern." Chrome happens to auto-detect an ArrayBuffer, Safari doesn't.
+      const wb = XLSX.read(new Uint8Array(buf), { type: 'array' })
       const ws = wb.Sheets[wb.SheetNames[0]]
       const rows = XLSX.utils.sheet_to_json(ws, { defval: '' })
       if (!rows.length) throw new Error('No rows found in the first sheet')
