@@ -30,6 +30,8 @@ export default function SetCards({ sport }) {
   const [rowBusy, setRowBusy]   = useState({})   // { [cardId]: true }
   const [bulk, setBulk]         = useState(null) // bulk-action status text
   const [note, setNote]         = useState(null) // transient success/error banner
+  const [scpOpen, setScpOpen]   = useState(false) // expand SCP/PC extra columns
+  const [ebayOpen, setEbayOpen] = useState(false) // expand eBay extra columns
 
   const sportKey = sport.key || sport.label
   const totalpages = Math.ceil(total / perpage)
@@ -89,6 +91,34 @@ export default function SetCards({ sport }) {
     setBulk(null)
     setNote({ type: 'ok', text: `eBay checked ${done} cards on this page (${found} with listings).` })
   }
+
+  // Column groups. `always` columns stay visible when the group is collapsed;
+  // the rest show only when the group is expanded. ID + Row Upd live in SCP/PC.
+  const scpCols = [
+    { key: 'loose',  label: 'Ungraded',    w: 72, align: 'right', always: true, cell: c => money(c.loose_price) },
+    { key: 'g9',     label: 'Grade 9',     w: 72, align: 'right',               cell: c => money(c.grade9_price) },
+    { key: 'psa10',  label: 'PSA 10',      w: 72, align: 'right', always: true, cell: c => money(c.psa10_price) },
+    { key: 'rbuy',   label: 'Retail Buy',  w: 72, align: 'right', muted: true,  cell: c => money(c.retail_loose_buy) },
+    { key: 'rsell',  label: 'Retail Sell', w: 72, align: 'right', muted: true, always: true, cell: c => money(c.retail_loose_sell) },
+    { key: 'vol',    label: 'Vol',         w: 55, align: 'right', muted: true,  cell: c => c.sales_volume ?? '—' },
+    { key: 'pupd',   label: 'Price Upd',   w: 74, date: true, always: true,     cell: c => fmtDate(c.price_updated_at) },
+    { key: 'id',     label: 'ID',          w: 100, date: true,                  cell: c => c.sportscardspro_id || c.pricecharting_id || '—' },
+    { key: 'rowupd', label: 'Row Upd',     w: 74, date: true,                   cell: c => fmtDate(c.updated_at) },
+  ]
+  const ebayCols = [
+    { key: 'eavg', label: 'eBay Avg', w: 72, align: 'right', always: true, cell: c => money(c.ebay_avg_price) },
+    { key: 'emed', label: 'eBay Med', w: 72, align: 'right', always: true, cell: c => money(c.ebay_median_price) },
+    { key: 'ecnt', label: 'eBay #',   w: 55, align: 'right', muted: true, always: true, cell: c => c.ebay_active_count ?? '—' },
+    { key: 'echk', label: 'eBay Chk', w: 74, date: true,                  cell: c => fmtDate(c.ebay_checked_at) },
+  ]
+  const visScp = scpCols.filter(col => col.always || scpOpen)
+  const visEbay = ebayCols.filter(col => col.always || ebayOpen)
+  const colCount = 3 + visScp.length + visEbay.length + 1
+  const cellStyle = col => ({
+    textAlign: col.align || 'left',
+    ...(col.muted || col.date ? { color: 'var(--text-muted)' } : {}),
+    ...(col.date ? { fontSize: '0.72rem' } : {}),
+  })
 
   // Load the pick-list of sets that have catalog cards
   const loadSets = useCallback(() => {
@@ -230,15 +260,20 @@ export default function SetCards({ sport }) {
 
       <div className="opp-section">
         <style>{`
-          .setcards-tbl td, .setcards-tbl th { padding-top: 3px; padding-bottom: 3px; line-height: 1.15; font-size: 0.8rem; white-space: nowrap; }
+          .setcards-tbl { --cs-primary: var(--primary, var(--blue, #0271eb)); }
+          .setcards-tbl td, .setcards-tbl th { padding: 3px 6px; line-height: 1.15; font-size: 0.8rem; white-space: nowrap; }
           .setcards-tbl td.scp, .setcards-tbl th.scp { background: rgba(19,115,51,0.06); }
           .setcards-tbl td.ebay, .setcards-tbl th.ebay { background: rgba(2,113,235,0.07); }
           .setcards-tbl th.grp { text-align: center; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
+          .setcards-tbl th.grp button { background: none; border: none; cursor: pointer; font: inherit; color: inherit; font-weight: 800; }
+          /* Coloured separators bracketing each group */
+          .setcards-tbl .gstart { border-left: 2px solid var(--cs-primary); }
+          .setcards-tbl th.grp.gbox { border-top: 2px solid var(--cs-primary); border-left: 2px solid var(--cs-primary); border-right: 2px solid var(--cs-primary); }
           /* Freeze the first two columns (# and Player) during horizontal scroll */
           .setcards-tbl th.freeze, .setcards-tbl td.freeze { position: sticky; z-index: 2; background: var(--card); }
           .setcards-tbl th.freeze { z-index: 3; }
           .setcards-tbl .col-num { left: 0; }
-          .setcards-tbl .col-name { left: 48px; }
+          .setcards-tbl .col-name { left: 44px; }
         `}</style>
         <div className="opp-table-wrap" style={{ maxHeight: '70vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading…</div> : (
@@ -246,32 +281,33 @@ export default function SetCards({ sport }) {
               <thead className="sticky-header">
                 <tr>
                   <th colSpan={3}></th>
-                  <th className="grp scp" colSpan={7} style={{ color: 'var(--green)' }}>SCP / PriceCharting</th>
-                  <th className="grp ebay" colSpan={4} style={{ color: 'var(--blue)' }}>eBay</th>
-                  <th colSpan={3}></th>
+                  <th className="grp gbox scp" colSpan={visScp.length} style={{ color: 'var(--green)' }}>
+                    <button onClick={() => setScpOpen(o => !o)} title="Expand / collapse SCP/PriceCharting columns">
+                      {scpOpen ? '▾' : '▸'} SCP / PriceCharting
+                    </button>
+                  </th>
+                  <th className="grp gbox ebay" colSpan={visEbay.length} style={{ color: 'var(--blue)' }}>
+                    <button onClick={() => setEbayOpen(o => !o)} title="Expand / collapse eBay columns">
+                      {ebayOpen ? '▾' : '▸'} eBay
+                    </button>
+                  </th>
+                  <th colSpan={1}></th>
                 </tr>
                 <tr>
-                  <th className="freeze col-num" style={{ width: 48 }}>#</th>
+                  <th className="freeze col-num" style={{ width: 44 }}>#</th>
                   <th className="freeze col-name" style={{ minWidth: 150 }}>Player</th>
                   <th style={{ width: 40, textAlign: 'center' }}>RC</th>
-                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Ungraded</th>
-                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Grade 9</th>
-                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>PSA 10</th>
-                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Retail Buy</th>
-                  <th className="scp" style={{ width: 72, textAlign: 'right' }}>Retail Sell</th>
-                  <th className="scp" style={{ width: 55, textAlign: 'right' }}>Vol</th>
-                  <th className="scp" style={{ width: 74 }}>Price Upd</th>
-                  <th className="ebay" style={{ width: 72, textAlign: 'right' }}>eBay Avg</th>
-                  <th className="ebay" style={{ width: 72, textAlign: 'right' }}>eBay Med</th>
-                  <th className="ebay" style={{ width: 55, textAlign: 'right' }}>eBay #</th>
-                  <th className="ebay" style={{ width: 74 }}>eBay Chk</th>
-                  <th style={{ width: 100 }}>ID</th>
-                  <th style={{ width: 74 }}>Row Upd</th>
-                  <th style={{ width: 84, textAlign: 'center' }}>Actions</th>
+                  {visScp.map((col, i) => (
+                    <th key={col.key} className={`scp${i === 0 ? ' gstart' : ''}`} style={{ width: col.w, textAlign: col.align || 'left' }}>{col.label}</th>
+                  ))}
+                  {visEbay.map((col, i) => (
+                    <th key={col.key} className={`ebay${i === 0 ? ' gstart' : ''}`} style={{ width: col.w, textAlign: col.align || 'left' }}>{col.label}</th>
+                  ))}
+                  <th className="gstart" style={{ width: 84, textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={17} className="opp-empty">No cards match.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={colCount} className="opp-empty">No cards match.</td></tr>}
                 {rows.map(c => (
                   <tr key={c.id}>
                     <td className="freeze col-num" style={{ color: 'var(--text-muted)' }}>{c.Number || '—'}</td>
@@ -280,20 +316,13 @@ export default function SetCards({ sport }) {
                       {c.CardType && c.CardType !== 'Base' ? <span className="badge" style={{ marginLeft: 6, fontSize: '0.6rem' }}>{c.CardType}</span> : null}
                     </td>
                     <td style={{ textAlign: 'center' }}>{Number(c.RookieCard) === 1 ? '⭐' : ''}</td>
-                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.loose_price)}</td>
-                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.grade9_price)}</td>
-                    <td className="scp" style={{ textAlign: 'right' }}>{money(c.psa10_price)}</td>
-                    <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_buy)}</td>
-                    <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{money(c.retail_loose_sell)}</td>
-                    <td className="scp" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.sales_volume ?? '—'}</td>
-                    <td className="scp" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.price_updated_at)}</td>
-                    <td className="ebay" style={{ textAlign: 'right' }}>{money(c.ebay_avg_price)}</td>
-                    <td className="ebay" style={{ textAlign: 'right' }}>{money(c.ebay_median_price)}</td>
-                    <td className="ebay" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{c.ebay_active_count ?? '—'}</td>
-                    <td className="ebay" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.ebay_checked_at)}</td>
-                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.sportscardspro_id || c.pricecharting_id || '—'}</td>
-                    <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{fmtDate(c.updated_at)}</td>
-                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                    {visScp.map((col, i) => (
+                      <td key={col.key} className={`scp${i === 0 ? ' gstart' : ''}`} style={cellStyle(col)}>{col.cell(c)}</td>
+                    ))}
+                    {visEbay.map((col, i) => (
+                      <td key={col.key} className={`ebay${i === 0 ? ' gstart' : ''}`} style={cellStyle(col)}>{col.cell(c)}</td>
+                    ))}
+                    <td className="gstart" style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                       <button className="btn-save" style={{ padding: '0.15rem 0.4rem', fontSize: '0.75rem', marginRight: 4 }}
                         disabled={!!rowBusy[c.id]} title="Price lookup (SCP/PriceCharting)" onClick={() => refreshCard(c.id)}>
                         {rowBusy[c.id] ? '…' : '💲'}
