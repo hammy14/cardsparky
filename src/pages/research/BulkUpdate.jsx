@@ -22,10 +22,10 @@ function splitCsvLine(line, delim) {
 }
 function normHeader(h) { return String(h).trim().toLowerCase().replace(/[\s_]/g, '').replace(/\//g, '') }
 const SET_COLUMNS = [
-  'id', 'PriceInfo', 'CardList', 'TCDB', 'SetName', 'TotalValue', 'TotalCards', 'Memorabilia',
-  'Rookie', 'Autograph', 'Serial', 'Brand', 'Manufacturer', 'CardType', 'ParallelInsertVariation',
-  'InsertName', 'Average', 'Link', 'Checklist', 'Name', 'Year', 'Category', 'SetType', 'NoValue',
-  'UpdatedBy', 'PassFail', 'CardTypeStatus', 'MFGBrandStatus', 'SetTypeStatus', 'ReleaseDate', 'SerialTo',
+  'id', 'PriceInfo', 'TCDB', 'SetName', 'TotalCards', 'Brand', 'Manufacturer',
+  'CardType', 'ParallelInsertVariation', 'InsertName', 'Year', 'Category', 'SetType',
+  'NoValue', 'PassFail', 'catalog_status', 'CardTypeStatus', 'MFGBrandStatus',
+  'SetTypeStatus', 'ReleaseDate', 'SerialTo',
 ]
 const BULK_COL_ALIASES = {}
 SET_COLUMNS.forEach(c => { BULK_COL_ALIASES[normHeader(c)] = c })
@@ -98,6 +98,8 @@ export default function BulkUpdate({ sport }) {
   const [markImportedYear, setMarkImportedYear] = useState(true)
   const [deleteText, setDeleteText] = useState('') // paste IDs to delete
   const [deleting, setDeleting] = useState(false)
+  const [exportYear, setExportYear] = useState('') // blank = all years
+  const [exportBusy, setExportBusy] = useState(false)
 
   const fetchData = useCallback(() => {
     setLoading(true)
@@ -149,7 +151,8 @@ export default function BulkUpdate({ sport }) {
   function downloadTemplate() {
     const headers = SET_COLUMNS
     const example = SET_COLUMNS.map(c =>
-      c === 'SetName' ? '2025 Topps Chrome' : c === 'Year' ? (bulkYear || '2025') : c === 'CardType' ? 'Base' : c === 'Brand' ? 'Topps' : ''
+      c === 'SetName' ? '2025 Topps Chrome' : c === 'Year' ? (bulkYear || '2025') : c === 'CardType' ? 'Base'
+        : c === 'Brand' ? 'Topps' : c === 'catalog_status' ? 'none' : ''
     )
     const csv = headers.join(',') + '\n' + example.join(',') + '\n'
     const blob = new Blob([csv], { type: 'text/csv' })
@@ -157,6 +160,32 @@ export default function BulkUpdate({ sport }) {
     const a = document.createElement('a')
     a.href = url; a.download = `${sport.table}_template.csv`; a.click()
     URL.revokeObjectURL(url)
+  }
+
+  // ── Export current Sets data (new-template columns), optionally by year ─────
+  const csvEsc = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
+  async function exportCsv() {
+    setExportBusy(true)
+    try {
+      const yr = exportYear.trim()
+      const qs = yr ? `?year=${encodeURIComponent(yr)}` : ''
+      const res = await fetch(`${API.BASE}/api/${sport.db}/research/${sport.table}/export${qs}`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Export failed')
+      const exportRows = data.rows || []
+      if (!exportRows.length) { window.alert(`No sets to export${yr ? ` for ${yr}` : ''}.`); return }
+      const csv = SET_COLUMNS.join(',') + '\n' +
+        exportRows.map(r => SET_COLUMNS.map(c => csvEsc(r[c])).join(',')).join('\n') + '\n'
+      const blob = new Blob([csv], { type: 'text/csv' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = `${sport.table}${yr ? '_' + yr : ''}_export.csv`; a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      window.alert('Export failed: ' + e.message)
+    } finally {
+      setExportBusy(false)
+    }
   }
 
   const parsed = useMemo(() => parseBulk(bulkText, bulkYear), [bulkText, bulkYear])
@@ -297,6 +326,25 @@ export default function BulkUpdate({ sport }) {
               {parsed.filter(r => !(r.id && String(r.id).trim())).length} new
             </span>
           )}
+        </div>
+      </div>
+
+      {/* Export panel */}
+      <div className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem' }}>
+        <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700 }}>⬇ Export CSV</h3>
+        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem', lineHeight: 1.4 }}>
+          Export <strong>{sport.label}</strong> sets in the same template columns (so the file re-imports cleanly).
+          Leave the year blank to export every year.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--gray-600)', marginBottom: '0.15rem' }}>Year filter (optional)</label>
+            <input value={exportYear} onChange={e => setExportYear(e.target.value)} placeholder="all years"
+              style={{ width: 110, padding: '0.3rem 0.4rem', border: '1px solid var(--gray-400)', borderRadius: 4, fontSize: '0.85rem', background: 'var(--card)', color: 'var(--text)' }} />
+          </div>
+          <button className="btn-save" onClick={exportCsv} disabled={exportBusy} style={{ padding: '0.35rem 0.9rem', fontSize: '0.85rem', height: 32 }}>
+            {exportBusy ? '⏳ Exporting…' : `⬇ Export ${exportYear.trim() ? exportYear.trim() : 'all'}`}
+          </button>
         </div>
       </div>
 

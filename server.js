@@ -736,6 +736,25 @@ app.post('/api/:db/research/:table/upsert', async (req, res) => {
   }
 })
 
+// ── Export sets as CSV source rows (Bulk Update "Export CSV") ───────────────
+// Admin-only (research guard). Returns the full Sets rows, optionally filtered
+// by Year, so the client can emit a CSV in the exact import-template columns.
+app.get('/api/:db/research/:table/export', async (req, res) => {
+  const { db, table } = req.params
+  const { year } = req.query
+  if (!pools[db]) return res.status(400).json({ error: 'DB not configured' })
+  if (!SPORT_SET_TABLES.includes(table)) return res.status(400).json({ error: 'Unknown table' })
+  try {
+    const where = year ? 'WHERE Year = ?' : ''
+    const params = year ? [String(year)] : []
+    const [rows] = await pools[db].query(
+      `SELECT * FROM \`${table}\` ${where} ORDER BY Year DESC, SetName ASC`, params)
+    res.json({ rows, count: rows.length })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // ── Delete sets by ID (Bulk Update "paste IDs to delete") ───────────────────
 // Admin-only (covered by the research admin guard). Body: { ids: [...] }.
 // IDs are sanitized to integers (injection-safe) and deleted in chunks inside
