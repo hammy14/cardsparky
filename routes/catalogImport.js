@@ -605,6 +605,92 @@ export function createCatalogImportRouter(pools) {
     }
   })
 
+  // ── Price-guide import ──────────────────────────────────────────────────────
+  // Direct per-sport catalog build from a PriceCharting price-guide export. The
+  // browser parses the raw CSV, generates a review XLSX (admin fills in `set_id`
+  // per row), then posts the reviewed rows here. We upsert them into that
+  // sport's Cards table and mark each touched set done: CardList=1 +
+  // catalog_status='full' on the `<Sport>Sets` row.
+  const num = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v)
+  const str = v => (v == null ? '' : String(v)).trim()
+  // Accept YYYY-MM-DD, M/D/YY, M/D/YYYY → DATE string, else null.
+  function toDate(v) {
+    const s = str(v)
+    if (!s) return null
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/)
+    if (m) {
+      let [, mo, d, y] = m
+      if (y.length === 2) y = (Number(y) >= 70 ? '19' : '20') + y
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    const t = Date.parse(s)
+    return isNaN(t) ? null : new Date(t).toISOString().slice(0, 10)
+  }
+
+  router.post('/price-guide', async (req, res) => {
+    const sport = sportFor(req.body?.sport)
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null
+    if (!sport) return res.status(400).json({ error: 'Unknown sport' })
+    if (!rows) return res.status(400).json({ error: 'rows[] required' })
+    const pool = poolFor(sport)
+    if (!pool) return res.status(400).json({ error: 'DB not configured' })
+    const conn = await pool.getConnection()
+    try {
+      await ensureCardsTable(conn)
+      let committed = 0
+      const skipped = { noSetId: 0, noNumber: 0 }
+      const setIds = new Set()
+      for (const r of rows) {
+        const setId = parseInt(r.set_id, 10)
+        if (!setId) { skipped.noSetId++; continue }
+        const number = str(r.Number)
+        if (!number) { skipped.noNumber++; continue }
+        const st = str(r['set-type']) || 'Base'
+        const isBase = st.toLowerCase() === 'base'
+        const variation = isBase ? '' : st.slice(0, 191)
+        const cardType = (isBase ? 'Base' : 'Parallel').slice(0, 16)
+        await conn.query(
+          `INSERT INTO Cards (set_id, Number, Name, CardType, Variation, sportscardspro_id,
+                              loose_price, psa10_price, sales_volume,
+                              retail_loose_buy, retail_loose_sell, release_date, price_updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+           ON DUPLICATE KEY UPDATE Name=VALUES(Name), CardType=VALUES(CardType),
+             sportscardspro_id=COALESCE(VALUES(sportscardspro_id), sportscardspro_id),
+             loose_price=VALUES(loose_price), psa10_price=VALUES(psa10_price),
+             sales_volume=VALUES(sales_volume), retail_loose_buy=VALUES(retail_loose_buy),
+             retail_loose_sell=VALUES(retail_loose_sell), release_date=VALUES(release_date),
+             price_updated_at=NOW()`,
+          [setId, number.slice(0, 32), str(r.Name).slice(0, 191), cardType, variation,
+           str(r.sportscardspro_id).slice(0, 32) || null,
+           num(r.loose_price), num(r.graded_price), num(r.sales_volume),
+           num(r.retail_loose_buy), num(r.retail_loose_sell), toDate(r.release_date)]
+        )
+        committed++
+        setIds.add(setId)
+      }
+      // Mark every touched set done (user's completion flag + existing indicator).
+      if (setIds.size) {
+        const ids = [...setIds]
+        await conn.query(
+          `UPDATE \`${sport.table}\` SET CardList = 1, catalog_status = 'full'
+            WHERE id IN (${ids.map(() => '?').join(',')})`, ids)
+        // Clear any of these sets from the backfill queue (#2743).
+        try {
+          await ind().query(queueDdl())
+          await ind().query(
+            `UPDATE catalog_import_queue SET status='done' WHERE sport=? AND set_id IN (${ids.map(() => '?').join(',')})`,
+            [sport.key, ...ids])
+        } catch { /* queue optional */ }
+      }
+      res.json({ ok: true, committed, skipped, setsFlipped: [...setIds] })
+    } catch (err) {
+      res.status(500).json({ error: err.message })
+    } finally {
+      conn.release()
+    }
+  })
+
   return router
 }
 

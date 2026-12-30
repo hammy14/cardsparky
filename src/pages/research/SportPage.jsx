@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import Summary from './Summary'
 import NumbersUpdate from './NumbersUpdate'
@@ -8,6 +8,8 @@ import SetFinder from './SetFinder'
 import YearSummary from './YearSummary'
 import CardListUpdate from './CardListUpdate'
 import BulkUpdate from './BulkUpdate'
+// Lazy so the sizeable xlsx library only loads when an admin opens this tab.
+const PriceGuideImport = lazy(() => import('./PriceGuideImport'))
 
 const SUB_PAGES = [
   { key: 'summary',    label: 'Summary' },
@@ -16,6 +18,7 @@ const SUB_PAGES = [
   { key: 'numbers',    label: 'Numbers Update', adminOnly: true },
   { key: 'set-editor', label: 'Set Editor', adminOnly: true },
   { key: 'set-cards',  label: 'Cards in Set', adminOnly: true },
+  { key: 'price-guide', label: 'Price Guide Import', adminOnly: true },
   { key: 'year',       label: 'Year Summary' },
   { key: 'card-list',  label: 'Card List Update', adminOnly: true },
   { key: 'bulk',       label: 'Bulk Update', adminOnly: true },
@@ -61,6 +64,11 @@ export default function SportPage({ sport, onBack }) {
         {activePage === 'numbers'    && isAdmin && <NumbersUpdate sport={sport} />}
         {activePage === 'set-editor' && isAdmin && <SetEditor sport={sport} />}
         {activePage === 'set-cards'  && isAdmin && <SetCards sport={sport} />}
+        {activePage === 'price-guide' && isAdmin && (
+          <Suspense fallback={<p style={{ color: 'var(--text-muted)' }}>Loading…</p>}>
+            <PriceGuideImport sport={sport} />
+          </Suspense>
+        )}
         {activePage === 'year'       && <YearSummary sport={sport} />}
         {activePage === 'card-list'  && isAdmin && <CardListUpdate sport={sport} />}
         {activePage === 'bulk'       && isAdmin && <BulkUpdate sport={sport} />}
