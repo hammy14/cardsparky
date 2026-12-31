@@ -234,7 +234,7 @@ export function createCatalogSyncRouter(pools) {
              FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
           [sport.db, sport.table]
         )
-        const known = { SetName: setName, Name: setName, Year: year, Brand: String(req.body.brand || '').slice(0, 255) || null, catalog_status: 'base', UpdatedBy: who, PassFail: '' }
+        const known = { SetName: setName, Year: year, Brand: String(req.body.brand || '').slice(0, 255) || null, catalog_status: 'base', UpdatedBy: who }
         const vals = {}
         for (const c of cols) {
           const name = c.COLUMN_NAME

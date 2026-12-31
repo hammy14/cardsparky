@@ -47,8 +47,8 @@ export default function DonutChart({ piPct, clPct, size = 180 }) {
       {/* Legend */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-4)' }}>
         {[
-          { label: 'PriceInfo', pct: piPct, color: 'var(--blue)' },
-          { label: 'CardList',  pct: clPct, color: 'var(--purple)' },
+          { label: 'Catalogued', pct: piPct, color: 'var(--blue)' },
+          { label: 'CardList',   pct: clPct, color: 'var(--purple)' },
         ].map(({ label, pct, color }) => (
           <div key={label}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', marginBottom: 4 }}>

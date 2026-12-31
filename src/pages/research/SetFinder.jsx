@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, Fragment } from 'react'
 import { API } from '../../config/api'
 import { readTextFileSmart } from '../../utils/readTextFile'
 
-const PASSFAIL_OPTS = ['Pass', 'Fail', 'PassPrice', 'PassPrice0', 'Complete', 'Duplicate', 'Error']
 const CARD_TYPES = ['Base', 'Parallel', 'Insert']
 
 const PASSFAIL_BADGE = {
@@ -46,10 +45,10 @@ function splitCsvLine(line, delim) {
 function normHeader(h) { return String(h).trim().toLowerCase().replace(/[\s_]/g, '').replace(/\//g, '') }
 // All 32 Sets columns (DB order) — drives the import template + header mapping.
 const SET_COLUMNS = [
-  'id', 'PriceInfo', 'CardList', 'TCDB', 'SetName', 'TotalValue', 'TotalCards', 'Memorabilia',
+  'id', 'CardList', 'TCDB', 'SetName', 'TotalValue', 'TotalCards', 'Memorabilia',
   'Rookie', 'Autograph', 'Serial', 'Brand', 'Manufacturer', 'CardType', 'ParallelInsertVariation',
-  'InsertName', 'Average', 'Link', 'Checklist', 'Name', 'Year', 'Category', 'SetType', 'NoValue',
-  'UpdatedBy', 'PassFail', 'CardTypeStatus', 'MFGBrandStatus', 'SetTypeStatus', 'ReleaseDate', 'SerialTo',
+  'InsertName', 'Average', 'Link', 'Checklist', 'Name', 'Year', 'Category', 'SetType',
+  'UpdatedBy', 'CardTypeStatus', 'MFGBrandStatus', 'SetTypeStatus', 'ReleaseDate', 'SerialTo',
 ]
 // Recognized header → DB column (built from real columns + a few friendly aliases).
 const BULK_COL_ALIASES = {}
@@ -324,7 +323,7 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
       setRows(r => [{
         id: data.id, SetName: name.trim(), Year: applied.fyear || '',
         CardType: 'Base', CardTypeStatus: 0, MFGBrandStatus: 0, SetTypeStatus: 0,
-        PassFail: '', PriceInfo: 0, CardList: 0, TCDB: 0,
+        CardList: 0, TCDB: 0,
       }, ...r])
       setTotal(t => t + 1)
     } catch (e) {
@@ -601,13 +600,6 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
                           <div style={row.TCDB == 1 ? groupStyleDone : groupStyle}>
                             <FieldCell label="TCDB" width={40}><BoolCheckbox rowId={row.id} column="TCDB" checked={row.TCDB == 1} onSave={saveField} /></FieldCell>
                           </div>
-                          {/* Pass/Fail + Price card — green when PassPrice + Price complete (hidden in TCDB view) */}
-                          {!isTcdb && (
-                            <div style={(row.PassFail === 'PassPrice' && row.PriceInfo == 1) ? groupStyleDone : groupStyle}>
-                              <FieldCell label="Pass/Fail" width={110}><EditableSelect rowId={row.id} column="PassFail" initialValue={row.PassFail} options={PASSFAIL_OPTS} onSave={saveField} /></FieldCell>
-                              <FieldCell label="Price" width={44}><EditableSelect rowId={row.id} column="PriceInfo" initialValue={String(row.PriceInfo ?? 0)} options={['1', '0']} onSave={saveField} /></FieldCell>
-                            </div>
-                          )}
                           {/* Release Date card — green when filled · copy/paste between sets */}
                           <div style={row.ReleaseDate ? groupStyleDone : groupStyle}>
                             <FieldCell label="Release Date" width={120}><EditableDate rowId={row.id} column="ReleaseDate" initialValue={row.ReleaseDate} onSave={saveField} /></FieldCell>

@@ -53,10 +53,8 @@ export default function ResearchPanel({ sport, setName, onClose }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {/* Numbers Section */}
               <Section title="📊 Numbers" data={[
-                { label: 'Price Info', value: data.PriceInfo == 1 ? '✅ Yes' : '❌ No' },
                 { label: 'Total Cards', value: Number(data.TotalCards || 0).toLocaleString() },
                 { label: 'Total Value', value: `$${Number(data.TotalValue || 0).toLocaleString()}` },
-                { label: 'Pass/Fail', value: data.PassFail || '(Unset)' },
                 { label: 'Memorabilia', value: data.Memorabilia || 0 },
                 { label: 'Rookie', value: data.Rookie || 0 },
                 { label: 'Autograph', value: data.Autograph || 0 },

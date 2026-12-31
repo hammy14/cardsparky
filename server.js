@@ -444,24 +444,20 @@ app.get('/api/:db/summary/:table', async (req, res) => {
 // ── Numbers Update ────────────────────────────────────────────────────────────
 app.get('/api/:db/numbers/:table', async (req, res) => {
   const { db, table } = req.params
-  const { page = 1, perpage = 100, fpriceinfo = '', fcards = '', fpassfail = '', fsearch = '' } = req.query
+  const { page = 1, perpage = 100, fcards = '', fsearch = '' } = req.query
   const limit = Math.min(parseInt(perpage), 200)
   const offset = (parseInt(page) - 1) * limit
   const where = []
   const params = []
-  if (fpriceinfo === '1') { where.push('PriceInfo = ?'); params.push(1) }
-  if (fpriceinfo === '0') { where.push('(PriceInfo = 0 OR PriceInfo IS NULL)') }
   if (fcards === '0')     { where.push('TotalCards = 0') }
   if (fcards === 'gt0')   { where.push('TotalCards > 0') }
-  const passfailOpts = ['Pass','Fail','PassPrice','PassPrice0','Complete','Duplicate','Error']
-  if (fpassfail && passfailOpts.includes(fpassfail)) { where.push('PassFail = ?'); params.push(fpassfail) }
   if (fsearch) { where.push('SetName LIKE ?'); params.push(`%${fsearch}%`) }
   const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : ''
   try {
     const [[rows], [countResult], [kpiResult]] = await Promise.all([
-      pools[db].query(`SELECT id, SetName, PriceInfo, TotalValue, TotalCards, Memorabilia, Rookie, Autograph, Serial, PassFail, Link FROM \`${table}\` ${whereSql} ORDER BY SetName ASC LIMIT ? OFFSET ?`, [...params, limit, offset]),
+      pools[db].query(`SELECT id, SetName, TotalValue, TotalCards, Memorabilia, Rookie, Autograph, Serial, Link FROM \`${table}\` ${whereSql} ORDER BY SetName ASC LIMIT ? OFFSET ?`, [...params, limit, offset]),
       pools[db].query(`SELECT COUNT(*) AS total FROM \`${table}\` ${whereSql}`, params),
-      pools[db].query(`SELECT COUNT(*) AS totalSets, SUM(CASE WHEN PriceInfo = 1 THEN 1 ELSE 0 END) AS priceComplete, SUM(CASE WHEN PassFail = 'Pass' OR PassFail = 'PassPrice' OR PassFail = 'PassPrice0' OR PassFail = 'Complete' THEN 1 ELSE 0 END) AS passed, SUM(CASE WHEN PassFail = 'Fail' OR PassFail = 'Error' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN PassFail IS NULL OR PassFail = '' THEN 1 ELSE 0 END) AS unset, SUM(TotalCards) AS totalCards FROM \`${table}\``),
+      pools[db].query(`SELECT COUNT(*) AS totalSets, SUM(TotalCards) AS totalCards FROM \`${table}\``),
     ])
     res.json({ rows, total: countResult[0].total, kpi: kpiResult[0], page: parseInt(page), perpage: limit })
   } catch (err) {
@@ -576,7 +572,7 @@ app.post('/api/:db/research/:table/batch', async (req, res) => {
 
   // Determine allowed columns based on endpoint type
   const allowedCols = {
-    numbers: ['PriceInfo','TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial','PassFail'],
+    numbers: ['TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial'],
     cardtype: ['CardType','ParallelInsertVariation','InsertName','TotalCards','CardTypeStatus'],
     settype: ['SetType','Category','SetTypeStatus'],
     mfgbrand: ['Manufacturer','Brand','TotalCards','MFGBrandStatus'],
@@ -585,7 +581,7 @@ app.post('/api/:db/research/:table/batch', async (req, res) => {
     // Set Editor (Card Type / Set Type / Mfg Brand) fields in one save, so a
     // set can be fully curated from a single expand without tab-hopping.
     setfinder: [
-      'Year','PriceInfo','TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial','SerialTo','PassFail','CardList','TCDB','ReleaseDate',
+      'Year','TotalValue','TotalCards','Memorabilia','Rookie','Autograph','Serial','SerialTo','CardList','TCDB','ReleaseDate',
       'CardType','ParallelInsertVariation','InsertName','CardTypeStatus',
       'SetType','Category','SetTypeStatus',
       'Manufacturer','Brand','MFGBrandStatus',
@@ -602,20 +598,11 @@ app.post('/api/:db/research/:table/batch', async (req, res) => {
     for (const { id, column, value } of updates) {
       if (!allowed.includes(column)) continue
 
-      // Handle delete via Duplicate status
-      if (column === 'PassFail' && value === 'Duplicate') {
-        await connection.query(`DELETE FROM \`${table}\` WHERE id = ? LIMIT 1`, [id])
-        results.push({ id, deleted: true })
-        deleted++
-        continue
-      }
-
       // Sanitize value based on column type
       let val = value
-      if (['PriceInfo','TotalCards','Memorabilia','Rookie','Autograph','Serial','SerialTo'].includes(column)) {
+      if (['TotalCards','Memorabilia','Rookie','Autograph','Serial','SerialTo'].includes(column)) {
         val = parseInt(value) || 0
       }
-      if (column === 'PriceInfo') val = value == 1 ? 1 : 0
       if (column === 'CardList') val = value == 1 ? 1 : 0
       if (column === 'TCDB') val = value == 1 ? 1 : 0
       // Status columns are now tinyint 1/0 (#2088); accept legacy 'Completed'/'New' too.
@@ -638,7 +625,7 @@ app.post('/api/:db/research/:table/batch', async (req, res) => {
 
 // ── Add a new set (Set Finder / TCDB "Add Set" button) ──────────────────────
 // Inserts a minimal new set row. Provides all NOT-NULL columns that lack a
-// default (UpdatedBy, PassFail, the three *Status flags) so the insert
+// default (UpdatedBy, the three *Status flags) so the insert
 // succeeds across every sport's Sets table (shared schema).
 app.post('/api/:db/research/:table/add', async (req, res) => {
   const { db, table } = req.params
@@ -647,9 +634,9 @@ app.post('/api/:db/research/:table/add', async (req, res) => {
   if (!SetName) return res.status(400).json({ error: 'SetName is required' })
   try {
     const [result] = await pools[db].query(
-      `INSERT INTO \`${table}\` (SetName, Year, UpdatedBy, PassFail, CardTypeStatus, MFGBrandStatus, SetTypeStatus)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [SetName, Year, 'SetFinder', '', 0, 0, 0]
+      `INSERT INTO \`${table}\` (SetName, Year, UpdatedBy, CardTypeStatus, MFGBrandStatus, SetTypeStatus)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [SetName, Year, 'SetFinder', 0, 0, 0]
     )
     res.json({ ok: true, id: result.insertId })
   } catch (err) {
@@ -748,7 +735,6 @@ app.post('/api/:db/research/:table/upsert', async (req, res) => {
       for (const c of writeCols) { const val = sanitize(c, row[c]); if (val !== SKIP) obj[c] = val }
       obj.SetName = SetName
       if (obj.UpdatedBy == null) obj.UpdatedBy = 'SetFinder'
-      if (obj.PassFail == null) obj.PassFail = ''
       if (obj.CardTypeStatus == null) obj.CardTypeStatus = 0
       if (obj.MFGBrandStatus == null) obj.MFGBrandStatus = 0
       if (obj.SetTypeStatus == null) obj.SetTypeStatus = 0
@@ -1182,14 +1168,13 @@ app.get('/api/:db/bulkprogress/:table', async (req, res) => {
   const { db, table } = req.params
   try {
     // Live per-year aggregates. Only columns present on every sport table are
-    // referenced (Year/PriceInfo/CardList/PassFail/TotalCards) so this never
-    // trips over the MultiSport/UFC tables that lack TCDB/ReleaseDate.
+    // referenced (Year/catalog_status/CardList/TotalCards) so this never trips
+    // over the MultiSport/UFC tables that lack TCDB/ReleaseDate.
     const [years] = await pools[db].query(
       `SELECT Year AS year,
               COUNT(*)                                                   AS sets,
-              SUM(CASE WHEN PriceInfo = 1 THEN 1 ELSE 0 END)             AS priced,
+              SUM(CASE WHEN catalog_status IN ('base','full','verified') THEN 1 ELSE 0 END) AS catalogued,
               SUM(CASE WHEN CardList  = 1 THEN 1 ELSE 0 END)             AS listed,
-              SUM(CASE WHEN PassFail IN ('Pass','PassPrice','PassPrice0','Complete') THEN 1 ELSE 0 END) AS passed,
               SUM(TotalCards)                                            AS totalCards
          FROM \`${table}\`
         WHERE Year IS NOT NULL AND Year <> ''
@@ -1213,17 +1198,16 @@ app.get('/api/:db/bulkprogress/:table', async (req, res) => {
     const rows = years.map(y => {
       const saved = savedByYear[String(y.year)] || {}
       const sets = Number(y.sets) || 0
-      const priced = Number(y.priced) || 0
-      // "complete" = fully priced; drives the auto-suggested status badge.
-      const autoComplete = sets > 0 && priced === sets
+      const catalogued = Number(y.catalogued) || 0
+      // "complete" = every set in the year is catalogued; drives the auto status badge.
+      const autoComplete = sets > 0 && catalogued === sets
       return {
         year: String(y.year),
         sets,
-        priced,
+        catalogued,
         listed: Number(y.listed) || 0,
-        passed: Number(y.passed) || 0,
         totalCards: Number(y.totalCards) || 0,
-        pricedPct: sets ? Math.round((priced / sets) * 100) : 0,
+        cataloguedPct: sets ? Math.round((catalogued / sets) * 100) : 0,
         status: saved.status || (autoComplete ? 'Done' : 'Not Started'),
         statusSaved: !!saved.status,
         notes: saved.notes || '',
@@ -2760,7 +2744,9 @@ app.get('/api/analysis/crosssport', async (req, res) => {
   }
 })
 
-// ── PriceInfo Analysis ───────────────────────────────────────────────────────
+// ── Catalog Coverage Analysis (was PriceInfo; now catalog_status) ────────────
+// Route path kept as /priceinfo for the existing client; `pct` = % of sets that
+// are catalogued (catalog_status base/full/verified).
 app.get('/api/analysis/priceinfo', async (req, res) => {
   const sportMap = SPORT_MAP
   try {
@@ -2768,13 +2754,14 @@ app.get('/api/analysis/priceinfo', async (req, res) => {
       sportMap.map(async s => {
         if (!pools[s.db]) return { key: s.key, label: s.label, icon: s.icon, total: 0, priced: 0, unpriced: 0, pct: 0, error: 'Not configured' }
         try {
-          const [rows] = await pools[s.db].query(
-            `SELECT PriceInfo, COUNT(*) AS cnt FROM \`${s.table}\` GROUP BY PriceInfo`
+          const [[row]] = await pools[s.db].query(
+            `SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN catalog_status IN ('base','full','verified') THEN 1 ELSE 0 END) AS catalogued
+               FROM \`${s.table}\``
           )
-          const priced   = rows.find(r => r.PriceInfo == 1)?.cnt ?? 0
-          const unpriced = rows.find(r => r.PriceInfo == 0)?.cnt ?? 0
-          const total    = Number(priced) + Number(unpriced)
-          return { key: s.key, label: s.label, icon: s.icon, total, priced: Number(priced), unpriced: Number(unpriced), pct: total > 0 ? Math.round((priced / total) * 100) : 0 }
+          const total = Number(row.total) || 0
+          const priced = Number(row.catalogued) || 0
+          return { key: s.key, label: s.label, icon: s.icon, total, priced, unpriced: total - priced, pct: total > 0 ? Math.round((priced / total) * 100) : 0 }
         } catch {
           return { key: s.key, label: s.label, icon: s.icon, total: 0, priced: 0, unpriced: 0, pct: 0, error: true }
         }
@@ -2864,7 +2851,7 @@ app.get('/api/analysis/search-sets', async (req, res) => {
 // safe template built server-side. The table name comes from SPORT_MAP, never
 // from the client, so there is no SQL injection or DB-name exposure.
 const REPORT_DEFS = {
-  no_price:         { label: 'Sets missing price info', sql: t => `SELECT SetName, Category, Year FROM \`${t}\` WHERE PriceInfo = 0 ORDER BY SetName LIMIT 200` },
+  no_price:         { label: 'Sets not yet catalogued', sql: t => `SELECT SetName, Category, Year FROM \`${t}\` WHERE catalog_status = 'none' OR catalog_status IS NULL ORDER BY SetName LIMIT 200` },
   no_cardlist:      { label: 'Sets missing a card list', sql: t => `SELECT SetName, Category, Year FROM \`${t}\` WHERE CardList = 0 ORDER BY SetName LIMIT 200` },
   top_value:        { label: 'Top 20 sets by total value', sql: t => `SELECT SetName, Year, TotalValue, TotalCards FROM \`${t}\` ORDER BY TotalValue DESC LIMIT 20` },
   by_year:          { label: 'Set counts by year', sql: t => `SELECT Year, COUNT(*) AS Sets, SUM(TotalCards) AS Cards FROM \`${t}\` GROUP BY Year ORDER BY Year DESC LIMIT 200` },

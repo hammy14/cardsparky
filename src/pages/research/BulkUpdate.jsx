@@ -22,9 +22,9 @@ function splitCsvLine(line, delim) {
 }
 function normHeader(h) { return String(h).trim().toLowerCase().replace(/[\s_]/g, '').replace(/\//g, '') }
 const SET_COLUMNS = [
-  'id', 'PriceInfo', 'TCDB', 'SetName', 'TotalCards', 'Brand', 'Manufacturer',
+  'id', 'TCDB', 'SetName', 'TotalCards', 'Brand', 'Manufacturer',
   'CardType', 'ParallelInsertVariation', 'InsertName', 'Year', 'Category', 'SetType',
-  'NoValue', 'PassFail', 'catalog_status', 'CardTypeStatus', 'MFGBrandStatus',
+  'catalog_status', 'CardTypeStatus', 'MFGBrandStatus',
   'SetTypeStatus', 'ReleaseDate', 'SerialTo',
 ]
 const BULK_COL_ALIASES = {}
@@ -402,25 +402,23 @@ export default function BulkUpdate({ sport }) {
                   <th style={{ textAlign: 'left' }}>Year</th>
                   <th style={{ textAlign: 'right' }}>Sets</th>
                   <th style={{ textAlign: 'right' }}>Cards</th>
-                  <th style={{ minWidth: 120 }}>Priced</th>
+                  <th style={{ minWidth: 120 }}>Catalogued</th>
                   <th style={{ textAlign: 'right' }}>Listed</th>
-                  <th style={{ textAlign: 'right' }}>Passed</th>
                   <th style={{ textAlign: 'left', minWidth: 130 }}>Status</th>
                   <th style={{ textAlign: 'left', minWidth: 180 }}>Notes</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.length === 0 && (
-                  <tr><td colSpan={8} className="opp-empty">No years found{hideDone ? ' (all completed are hidden).' : '.'}</td></tr>
+                  <tr><td colSpan={7} className="opp-empty">No years found{hideDone ? ' (all completed are hidden).' : '.'}</td></tr>
                 )}
                 {visibleRows.map(r => (
                   <tr key={r.year}>
                     <td style={{ fontWeight: 600 }}>{r.year}</td>
                     <td style={{ textAlign: 'right' }}>{fnum(r.sets)}</td>
                     <td style={{ textAlign: 'right' }}>{fnum(r.totalCards)}</td>
-                    <td><MiniBar value={r.priced} max={r.sets} /></td>
+                    <td><MiniBar value={r.catalogued} max={r.sets} /></td>
                     <td style={{ textAlign: 'right' }}>{fnum(r.listed)}</td>
-                    <td style={{ textAlign: 'right' }}>{fnum(r.passed)}</td>
                     <td>
                       <select
                         value={r.status}
@@ -432,7 +430,7 @@ export default function BulkUpdate({ sport }) {
                         {STATUS_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
                       </select>
                       {!r.statusSaved && r.status === 'Done' && (
-                        <span title="Auto-complete (all sets priced)" style={{ marginLeft: 4, fontSize: '0.7rem', color: 'var(--text-muted)' }}>auto</span>
+                        <span title="Auto-complete (all sets catalogued)" style={{ marginLeft: 4, fontSize: '0.7rem', color: 'var(--text-muted)' }}>auto</span>
                       )}
                     </td>
                     <td>
