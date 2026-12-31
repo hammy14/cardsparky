@@ -8,25 +8,36 @@ import SetFinder from './SetFinder'
 import YearSummary from './YearSummary'
 import CardListUpdate from './CardListUpdate'
 import BulkUpdate from './BulkUpdate'
+import ResearchTour from './ResearchTour'
 // Lazy so the sizeable xlsx library only loads when an admin opens this tab.
 const PriceGuideImport = lazy(() => import('./PriceGuideImport'))
 
 const SUB_PAGES = [
-  { key: 'summary',    label: 'Summary' },
-  { key: 'set-finder', label: 'Set Finder', adminOnly: true },
-  { key: 'numbers',    label: 'Numbers Update', adminOnly: true },
-  { key: 'set-editor', label: 'Set Editor', adminOnly: true },
-  { key: 'set-cards',  label: 'Cards in Set', adminOnly: true },
-  { key: 'price-guide', label: 'Price Guide Import', adminOnly: true },
-  { key: 'year',       label: 'Year Summary' },
-  { key: 'card-list',  label: 'Card List Update', adminOnly: true },
-  { key: 'bulk',       label: 'Bulk Update', adminOnly: true },
+  { key: 'summary',    label: 'Summary',
+    desc: 'A high-level health view of this sport: KPIs (total sets, total cards, catalogued %, card-list %, avg cards/set), per-category aggregates, checkbox completion progress, and a Card Type breakdown.' },
+  { key: 'set-finder', label: 'Set Finder', adminOnly: true,
+    desc: 'The main workbench to find and edit sets inline — year, brand, manufacturer, card type, the three status flags, card list, TCDB and release date all save as you go. Use the Set Finder / TCDB view toggle, add single or bulk sets, and pull/review catalog cards.' },
+  { key: 'numbers',    label: 'Numbers Update', adminOnly: true,
+    desc: 'Edit per-set card attributes: Total Cards plus Memorabilia, Rookie, Autograph and Serial counts. You can also research a set or delete it here.' },
+  { key: 'set-editor', label: 'Set Editor', adminOnly: true,
+    desc: 'Curate the Card Type, Set Type and Manufacturer/Brand fields and their completion statuses for each set in one pass.' },
+  { key: 'set-cards',  label: 'Cards in Set', adminOnly: true,
+    desc: 'Browse the actual cards catalogued for a set with SCP/PriceCharting and eBay prices. Do per-card price or eBay lookups, update all prices in the set, and refresh eBay for the page.' },
+  { key: 'price-guide', label: 'Price Guide Import', adminOnly: true,
+    desc: 'Build this sport’s card catalog from a PriceCharting price-guide export: upload the CSV, review it in a spreadsheet (add the set_id), then upload it back to import the cards.' },
+  { key: 'year',       label: 'Year Summary',
+    desc: 'A per-year rollup for the sport: set counts, total cards, total value, and % complete for each field (Catalogued, Card List, Card Type, Set Type, Mfg/Brand), colour-coded by decade.' },
+  { key: 'card-list',  label: 'Card List Update', adminOnly: true,
+    desc: 'Mark which sets have their checklist / card list done, and see which still need one.' },
+  { key: 'bulk',       label: 'Bulk Update', adminOnly: true,
+    desc: 'Import or export sets with a CSV template (blank cells are left unchanged; re-imports are safe), track per-year progress, and delete sets by ID.' },
 ]
 
 export default function SportPage({ sport, onBack }) {
   const { currentUser } = useAuth()
   const isAdmin = currentUser?.role === 'admin'
   const [activePage, setActivePage] = useState('summary')
+  const [tourOn, setTourOn] = useState(false)
 
   // Filter pages based on user role (Task 1649)
   const availablePages = isAdmin ? SUB_PAGES : SUB_PAGES.filter(p => !p.adminOnly)
@@ -42,20 +53,34 @@ export default function SportPage({ sport, onBack }) {
           📊 Standard User View - Data updates restricted to administrators
         </div>
       )}
-      <nav className="sub-tabs">
-        {onBack && (
-          <button className="sub-tab" onClick={onBack}>← Back to Research</button>
-        )}
-        {availablePages.map(p => (
-          <button
-            key={p.key}
-            className={`sub-tab ${activePage === p.key ? 'sub-tab-active' : ''}`}
-            onClick={() => setActivePage(p.key)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </nav>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
+        <nav className="sub-tabs" style={{ flex: 1, marginBottom: 0 }}>
+          {onBack && (
+            <button className="sub-tab" onClick={onBack}>← Back to Research</button>
+          )}
+          {availablePages.map(p => (
+            <button
+              key={p.key}
+              className={`sub-tab ${activePage === p.key ? 'sub-tab-active' : ''}`}
+              onClick={() => setActivePage(p.key)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+        <button className="btn-save" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}
+          onClick={() => setTourOn(true)} title="Walk through each tab in Research">
+          🧭 Take a Tour
+        </button>
+      </div>
+
+      {tourOn && (
+        <ResearchTour
+          steps={availablePages}
+          onGoTo={setActivePage}
+          onClose={() => setTourOn(false)}
+        />
+      )}
       <div style={{ marginTop: '1.5rem' }}>
         {activePage === 'summary'    && <Summary sport={sport} />}
         {activePage === 'set-finder' && isAdmin && <SetFinder sport={sport} />}
