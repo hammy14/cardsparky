@@ -54,7 +54,13 @@ export default function SportPage({ sport, onBack }) {
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-        <nav className="sub-tabs" style={{ flex: 1, marginBottom: 0 }}>
+        {/* While the tour runs, lift the tab bar above the dim backdrop and ring
+            it so the active tab the tour is describing stays bright and visible.
+            pointer-events:none keeps navigation driven by the tour's Next/Back. */}
+        <nav className="sub-tabs" style={{
+          flex: 1, marginBottom: 0,
+          ...(tourOn ? { position: 'relative', zIndex: 4002, pointerEvents: 'none', background: 'var(--card)', borderRadius: 8, padding: '0.35rem', boxShadow: '0 0 0 2px var(--blue)' } : {}),
+        }}>
           {onBack && (
             <button className="sub-tab" onClick={onBack}>← Back to Research</button>
           )}
@@ -68,10 +74,12 @@ export default function SportPage({ sport, onBack }) {
             </button>
           ))}
         </nav>
-        <button className="btn-save" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}
-          onClick={() => setTourOn(true)} title="Walk through each tab in Research">
-          🧭 Take a Tour
-        </button>
+        {!tourOn && (
+          <button className="btn-save" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}
+            onClick={() => setTourOn(true)} title="Walk through each tab in Research">
+            🧭 Take a Tour
+          </button>
+        )}
       </div>
 
       {tourOn && (

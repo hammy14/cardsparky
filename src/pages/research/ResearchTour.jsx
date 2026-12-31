@@ -15,8 +15,13 @@ export default function ResearchTour({ steps, onGoTo, onClose }) {
   const total = steps.length
   const step = steps[i]
 
-  // Drive the active tab whenever the step changes (incl. on mount).
-  useEffect(() => { if (step) onGoTo(step.key) }, [i]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Drive the active tab whenever the step changes (incl. on mount), and bring
+  // the (highlighted) tab bar into view so the walkthrough visibly points at it.
+  useEffect(() => {
+    if (!step) return
+    onGoTo(step.key)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [i]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = useCallback(() => setI(n => Math.min(n + 1, total - 1)), [total])
   const prev = useCallback(() => setI(n => Math.max(n - 1, 0)), [])
@@ -37,8 +42,10 @@ export default function ResearchTour({ steps, onGoTo, onClose }) {
 
   return (
     <>
-      {/* Soft backdrop: dims the page but leaves the active tab readable. */}
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.18)', zIndex: 4000 }} />
+      {/* Soft backdrop: blocks stray interaction and focuses attention, but the
+          tab bar is lifted above it (see SportPage) so the active tab stays lit.
+          No click-to-close — that was dismissing the tour by accident. */}
+      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.12)', zIndex: 4000 }} />
       <div role="dialog" aria-modal="true" aria-label="Research tour"
         style={{
           position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)',
