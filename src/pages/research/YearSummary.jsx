@@ -115,7 +115,7 @@ export default function YearSummary({ sport }) {
       `}</style>
       {/* KPI totals */}
       {totals && (
-        <div className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
+        <div data-tour="ys-kpis" className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
           {[
             { label: 'Total Years',  value: fnum(total),              accent: 'var(--blue)' },
             { label: 'Total Sets',   value: fnum(totals.SetTypeCount), accent: 'var(--purple)' },
@@ -134,7 +134,7 @@ export default function YearSummary({ sport }) {
       )}
 
       {/* Toolbar */}
-      <div className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
+      <div data-tour="ys-toolbar" className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
         <div>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Filter Year</label>
           <input className="opp-search" placeholder="e.g. 1990" value={fyear} style={{ width: 100 }}
@@ -161,7 +161,7 @@ export default function YearSummary({ sport }) {
       </div>
 
       {/* Table */}
-      <div className="opp-section">
+      <div data-tour="ys-table" className="opp-section">
         <div className="opp-table-wrap" style={{ maxHeight: '65vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading...</div> : (
             <table className="opp-table">

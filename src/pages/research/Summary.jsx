@@ -236,10 +236,10 @@ export default function Summary({ sport }) {
           {lastUpdated && <span>Last updated: {lastUpdated.toLocaleTimeString()}</span>}
           {!isAdmin && <span style={{ marginLeft: '1rem', color: 'var(--blue)', fontWeight: 500 }}>📊 Standard User View</span>}
         </div>
-        <button className="icon-btn" onClick={fetchData} title="Refresh" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>🔄 Refresh</button>
+        <button data-tour="summary-refresh" className="icon-btn" onClick={fetchData} title="Refresh" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>🔄 Refresh</button>
       </div>
 
-      <div className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
+      <div data-tour="summary-kpis" className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
         {baseKpis.map(k => (
           <div key={k.label} className="kpi-card">
             <div className="kpi-accent" style={{ background: k.accent }} />
@@ -251,9 +251,9 @@ export default function Summary({ sport }) {
         ))}
       </div>
 
-      <ProgressChart progress={data.progress} />
-      <CategoryTable rows={data.categories} totals={catTotals} isAdmin={isAdmin} />
-      <CardTypeTable rows={data.byCardType} />
+      <div data-tour="summary-progress"><ProgressChart progress={data.progress} /></div>
+      <div data-tour="summary-category"><CategoryTable rows={data.categories} totals={catTotals} isAdmin={isAdmin} /></div>
+      <div data-tour="summary-cardtype"><CardTypeTable rows={data.byCardType} /></div>
     </div>
   )
 }

@@ -135,7 +135,7 @@ export default function CardListUpdate({ sport }) {
     <div>
       {/* KPI Summary */}
       {summary && (
-        <div className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
+        <div data-tour="cl-kpis" className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
           {[
             { label: 'Total Sets',      value: fnum(summary.totalSets),      accent: 'var(--blue)' },
             { label: 'Card List = 1',   value: fnum(summary.totalCardList),   accent: 'var(--green)' },
@@ -155,7 +155,7 @@ export default function CardListUpdate({ sport }) {
       )}
 
       {/* Filters */}
-      <div className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
+      <div data-tour="cl-filters" className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
         <div style={{ flex: 2, minWidth: 180 }}>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Search Set Name</label>
           <input className="opp-search" placeholder="Search..." value={filters.fsearch} onChange={e => setFilters(f => ({ ...f, fsearch: e.target.value }))} onKeyDown={e => e.key === 'Enter' && handleApply()} />
@@ -209,7 +209,7 @@ export default function CardListUpdate({ sport }) {
       )}
 
       {/* Table */}
-      <div className="opp-section">
+      <div data-tour="cl-table" className="opp-section">
         <div className="opp-table-wrap" style={{ maxHeight: '65vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading...</div> : (
             <table className="opp-table">

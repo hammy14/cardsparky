@@ -172,7 +172,7 @@ export default function PriceGuideImport({ sport }) {
         Builds the <code>{sport.db}.Cards</code> catalog directly from a PriceCharting price-guide export.
       </p>
 
-      <div style={card}>
+      <div data-tour="pg-step1" style={card}>
         <strong>Step 1 · Upload price-guide CSV → review sheet</strong>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', margin: '0.4rem 0 0.75rem' }}>
           Pick the raw <code>…price-guide.csv</code>. A review <code>.xlsx</code> downloads with
@@ -188,7 +188,7 @@ export default function PriceGuideImport({ sport }) {
         )}
       </div>
 
-      <div style={card}>
+      <div data-tour="pg-step2" style={card}>
         <strong>Step 2 · Upload reviewed XLSX → build catalog</strong>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', margin: '0.4rem 0 0.75rem' }}>
           Upload the sheet back once <strong>set_id</strong> is filled. Rows upsert into

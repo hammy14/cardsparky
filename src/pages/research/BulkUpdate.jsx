@@ -287,7 +287,7 @@ export default function BulkUpdate({ sport }) {
       )}
 
       {/* CSV import panel */}
-      <div className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem' }}>
+      <div data-tour="bu-import" className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem' }}>
         <h3 style={{ margin: '0 0 0.4rem', fontSize: '0.95rem', fontWeight: 700 }}>⬆ Import CSV</h3>
         <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.6rem', lineHeight: 1.45 }}>
           To change just a few fields, keep <code>id</code> + those columns and delete the rest.
@@ -338,7 +338,7 @@ export default function BulkUpdate({ sport }) {
       </div>
 
       {/* Export panel */}
-      <div className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem' }}>
+      <div data-tour="bu-export" className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem' }}>
         <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700 }}>⬇ Export CSV</h3>
         <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem', lineHeight: 1.4 }}>
           Export <strong>{sport.label}</strong> sets in the same template columns (so the file re-imports cleanly).
@@ -357,7 +357,7 @@ export default function BulkUpdate({ sport }) {
       </div>
 
       {/* Delete by ID panel */}
-      <div className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid #ef4444', borderRadius: 'var(--radius)', padding: '1rem' }}>
+      <div data-tour="bu-delete" className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid #ef4444', borderRadius: 'var(--radius)', padding: '1rem' }}>
         <h3 style={{ margin: '0 0 0.4rem', fontSize: '0.95rem', fontWeight: 700, color: '#dc2626' }}>🗑 Delete Sets by ID</h3>
         <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem', lineHeight: 1.4 }}>
           Paste the <strong>ID</strong> values to permanently remove from <strong>{sport.label}</strong> ({sport.table}).
@@ -386,7 +386,7 @@ export default function BulkUpdate({ sport }) {
       </div>
 
       {/* Per-year progress table */}
-      <div className="opp-section">
+      <div data-tour="bu-progress" className="opp-section">
         <div className="opp-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0 }}>📅 Progress by Year</h3>
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--text-muted)', cursor: 'pointer' }}>

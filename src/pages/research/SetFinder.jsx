@@ -432,8 +432,8 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
   return (
     <div>
       {/* View toggle (Set Finder / TCDB) + Focus toggle + intro / active-filter summary */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }} title="Switch between the full Set Finder editor and the TCDB-focused view">
+      <div data-tour="sf-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+        <div data-tour="sf-view" style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }} title="Switch between the full Set Finder editor and the TCDB-focused view">
           {['setfinder', 'tcdb'].map(v => (
             <button key={v} onClick={() => setView(v)}
               style={{ padding: '0.25rem 0.7rem', fontSize: '0.8rem', border: 'none', height: 30, lineHeight: 1, cursor: 'pointer',
@@ -480,7 +480,7 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
 
       {/* Filters */}
       {!focusMode && (
-      <div className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
+      <div data-tour="sf-filters" className="opp-toolbar" style={{ marginBottom: '1rem', background: 'var(--card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
         <div style={{ flex: 2, minWidth: 180 }}>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Search Set Name</label>
           <input className="opp-search" placeholder="Search..." value={filters.fsearch}
@@ -522,7 +522,7 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
       )}
 
       {/* Results — every field is a live, always-visible, autosaving input */}
-      <div className="opp-section">
+      <div data-tour="sf-table" className="opp-section">
         <div className="opp-table-wrap" style={{ maxHeight: '70vh' }}>
           {loading ? <div className="opp-loading">⏳ Loading...</div> : (
             <table className="opp-table opp-table--compact">

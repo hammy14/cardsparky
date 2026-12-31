@@ -9,6 +9,7 @@ import YearSummary from './YearSummary'
 import CardListUpdate from './CardListUpdate'
 import BulkUpdate from './BulkUpdate'
 import ResearchTour from './ResearchTour'
+import { TAB_TOUR } from './researchTourSteps'
 // Lazy so the sizeable xlsx library only loads when an admin opens this tab.
 const PriceGuideImport = lazy(() => import('./PriceGuideImport'))
 
@@ -37,11 +38,27 @@ export default function SportPage({ sport, onBack }) {
   const { currentUser } = useAuth()
   const isAdmin = currentUser?.role === 'admin'
   const [activePage, setActivePage] = useState('summary')
-  const [tourOn, setTourOn] = useState(false)
+  const [tour, setTour] = useState(null) // { steps } | null
   const navRef = useRef(null)
 
   // Filter pages based on user role (Task 1649)
   const availablePages = isAdmin ? SUB_PAGES : SUB_PAGES.filter(p => !p.adminOnly)
+
+  // High-level tour: one stop per tab, with a "Dive into this tab →" shortcut
+  // into that tab's detailed walkthrough.
+  const startHighLevel = () => setTour({
+    id: Date.now(),
+    steps: availablePages.map(p => ({
+      tab: p.key, title: p.label, body: p.desc,
+      dive: TAB_TOUR[p.key]?.length ? p.key : undefined,
+    })),
+  })
+  // Deep tour: spotlight each control inside one tab.
+  const startDeep = (tabKey) => {
+    const defs = TAB_TOUR[tabKey]
+    if (!defs?.length) return
+    setTour({ id: Date.now(), steps: defs.map(s => ({ ...s, tab: tabKey })) })
+  }
 
   return (
     <div className="page-content">
@@ -55,13 +72,7 @@ export default function SportPage({ sport, onBack }) {
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-        {/* While the tour runs, lift the tab bar above the dim backdrop and ring
-            it so the active tab the tour is describing stays bright and visible.
-            pointer-events:none keeps navigation driven by the tour's Next/Back. */}
-        <nav ref={navRef} className="sub-tabs" style={{
-          flex: 1, marginBottom: 0,
-          ...(tourOn ? { position: 'relative', zIndex: 4002, pointerEvents: 'none', background: 'var(--card)', borderRadius: 8, padding: '0.35rem', boxShadow: '0 0 0 2px var(--blue)' } : {}),
-        }}>
+        <nav ref={navRef} className="sub-tabs" style={{ flex: 1, marginBottom: 0 }}>
           {onBack && (
             <button className="sub-tab" onClick={onBack}>← Back to Research</button>
           )}
@@ -75,20 +86,30 @@ export default function SportPage({ sport, onBack }) {
             </button>
           ))}
         </nav>
-        {!tourOn && (
-          <button className="btn-save" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}
-            onClick={() => setTourOn(true)} title="Walk through each tab in Research">
-            🧭 Take a Tour
-          </button>
+        {!tour && (
+          <span style={{ display: 'flex', gap: '0.4rem', whiteSpace: 'nowrap' }}>
+            <button className="btn-save" style={{ fontSize: '0.8rem' }}
+              onClick={startHighLevel} title="Walk through each tab in Research">
+              🧭 Take a Tour
+            </button>
+            {TAB_TOUR[activePage]?.length > 0 && (
+              <button className="btn-cancel" style={{ fontSize: '0.8rem', borderColor: 'var(--blue)', color: 'var(--blue)' }}
+                onClick={() => startDeep(activePage)} title="Walk through everything this tab can do">
+                🔍 Tour this tab
+              </button>
+            )}
+          </span>
         )}
       </div>
 
-      {tourOn && (
+      {tour && (
         <ResearchTour
-          steps={availablePages}
+          key={tour.id}
+          steps={tour.steps}
           anchorRef={navRef}
           onGoTo={setActivePage}
-          onClose={() => setTourOn(false)}
+          onClose={() => setTour(null)}
+          onDive={startDeep}
         />
       )}
       <div style={{ marginTop: '1.5rem' }}>

@@ -168,7 +168,7 @@ export default function SetCards({ sport }) {
   // ── Set picker view ───────────────────────────────────────────────────────
   if (!setId) {
     return (
-      <div>
+      <div data-tour="sc-main">
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1rem' }}>
           Sets with a populated cards catalog. Select one to browse its cards and prices.
         </p>
@@ -211,7 +211,7 @@ export default function SetCards({ sport }) {
 
   // ── Cards-in-set view ───────────────────────────────────────────────────────
   return (
-    <div>
+    <div data-tour="sc-main">
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
         <button className="btn-cancel" style={{ fontSize: '0.8rem' }} onClick={() => { setSetId(''); loadSets() }}>← All Sets</button>
         <h3 style={{ margin: 0, fontSize: '1rem' }}>
