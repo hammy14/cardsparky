@@ -9,9 +9,10 @@ services:
     image: mysql:8.0
     container_name: cardsparky-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-EV_Xh2EsfD3z4BbX}
-      MYSQL_USER: ${DB_USER:-tex7275_TexSparky}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-EV_Xh2EsfD3z4BbX}
+      # Required at runtime; no secrets or account defaults belong in git.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_USER: ${DB_USER:?DB_USER is required}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     ports:
       - "3306:3306"
     volumes:
@@ -50,12 +51,12 @@ services:
       PORT: 3001
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_USER: ${DB_USER:-tex7275_TexSparky}
-      DB_PASSWORD: ${DB_PASSWORD:-EV_Xh2EsfD3z4BbX}
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_NAMES: ${DB_NAMES:-tex7275_Auth,tex7275_IndCards}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-your-secret-key}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       EBAY_CLIENT_ID: ${EBAY_CLIENT_ID}
       EBAY_CLIENT_SECRET: ${EBAY_CLIENT_SECRET}
       EBAY_ENVIRONMENT: ${EBAY_ENVIRONMENT:-SANDBOX}

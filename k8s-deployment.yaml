@@ -25,21 +25,14 @@ data:
   EBAY_ENVIRONMENT: "SANDBOX"
 
 ---
-# Secret for sensitive data
-apiVersion: v1
-kind: Secret
-metadata:
-  name: cardsparky-secrets
-  namespace: cardsparky
-type: Opaque
-stringData:
-  DB_USER: tex7275_TexSparky
-  DB_PASSWORD: EV_Xh2EsfD3z4BbX
-  JWT_SECRET: your-secret-key-change-in-production
-  EBAY_CLIENT_ID: your-ebay-client-id
-  EBAY_CLIENT_SECRET: your-ebay-client-secret
+# Sensitive values are intentionally NOT stored in this repository.
+# Create the referenced Secret out of band before applying this manifest, e.g.:
+#   kubectl -n cardsparky create secret generic cardsparky-secrets \
+#     --from-literal=DB_USER=... --from-literal=DB_PASSWORD=... \
+#     --from-literal=JWT_SECRET=... --from-literal=EBAY_CLIENT_ID=... \
+#     --from-literal=EBAY_CLIENT_SECRET=...
+# Use your deployment secret manager in production; never commit literal values.
 
----
 # MySQL StatefulSet
 apiVersion: apps/v1
 kind: StatefulSet
