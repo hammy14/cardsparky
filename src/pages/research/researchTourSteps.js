@@ -7,6 +7,7 @@ export const TAB_TOUR = {
     { selector: '[data-tour="summary-progress"]', title: 'Checkbox Progress', body: 'How complete each tracked flag is across all sets — Catalogued, Card List, Card Type, Set Type, Mfg/Brand, TCDB, Release Date — with done / remaining counts.' },
     { selector: '[data-tour="summary-category"]', title: 'Category Aggregates', body: 'Per-category rollup (sets, catalogued, card list, cards, value). Click a column header to sort; high-value categories are tinted.' },
     { selector: '[data-tour="summary-cardtype"]', title: 'Card Type breakdown', body: 'Total sets and total cards for each Card Type — NULL, Insert, Parallel, Base.' },
+    { selector: '[data-tour="summary-mfgbrand"]', title: 'Manufacturer & Brand', body: 'How many sets have a manufacturer and brand, plus the top manufacturers, brands and manufacturer+brand pairs by sets and cards. Blank values and “None” count as unspecified and are shown as coverage gaps, not ranked.' },
     { selector: '[data-tour="summary-refresh"]', title: 'Refresh', body: 'Re-pull the latest numbers any time.' },
   ],
   'set-finder': [

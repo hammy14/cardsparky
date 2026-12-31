@@ -16,6 +16,7 @@ import { createMarketplaceRouter } from './routes/marketplace.js'
 import { createCommunityForumRouter } from './routes/community-forum.js'
 import { createCatalogSyncRouter } from './routes/catalogSync.js'
 import { createCatalogImportRouter, refreshCatalogCard } from './routes/catalogImport.js'
+import { buildMfgBrandSummary } from './src/utils/mfgBrandSummary.js'
 
 // sport label (lowercased) -> { db, table } for the per-sport set catalogs,
 // used to compute real set-completion % from the research databases.
@@ -414,6 +415,20 @@ app.get('/api/:db/summary/:table', async (req, res) => {
   const { db, table } = req.params
   try {
     const p = pools[db]
+    // Manufacturer & Brand analysis. NULL, blank and the literal 'None' all count
+    // as "unspecified": they are excluded from the ranked lists and reported
+    // through the coverage totals instead. Column names are constants (not user
+    // input). Failure here must never break the rest of the Summary tab.
+    const spec = col => `CASE WHEN ${col} IS NULL OR TRIM(${col}) = '' OR LOWER(TRIM(${col})) = 'none' THEN NULL ELSE TRIM(${col}) END`
+    const mfgX = spec('Manufacturer'), brandX = spec('Brand')
+    // One grouped scan (a few hundred rows back) instead of four separate scans:
+    // the Summary tab already costs ~3.5s on the largest sports tables.
+    const mfgBrandP = p.query(
+      `SELECT ${mfgX} AS m, ${brandX} AS b, COUNT(*) AS sets, COALESCE(SUM(TotalCards),0) AS cards
+         FROM \`${table}\` GROUP BY m, b`
+    ).then(([rows]) => buildMfgBrandSummary(rows))
+      .catch(e => { console.error('[summary] mfg/brand analysis failed:', e.message); return null })
+
     const [[categories], [byCardType], [progress]] = await Promise.all([
       // Per-category aggregates. Catalogued = sets with a built catalog
       // (catalog_status base/full/verified), which replaces the old PriceInfo metric.
@@ -435,7 +450,8 @@ app.get('/api/:db/summary/:table', async (req, res) => {
                  SUM(CASE WHEN ReleaseDate IS NOT NULL THEN 1 ELSE 0 END) AS releasedate
                FROM \`${table}\``),
     ])
-    res.json({ categories, byCardType, progress: progress[0] })
+    const mfgBrand = await mfgBrandP
+    res.json({ categories, byCardType, progress: progress[0], mfgBrand })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

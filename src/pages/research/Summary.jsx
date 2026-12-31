@@ -183,6 +183,119 @@ function CardTypeTable({ rows }) {
   )
 }
 
+// One ranked list (manufacturers or brands): sets, cards and share of the sets
+// that HAVE a value. Top 10 by default, expandable to everything returned.
+function RankedList({ title, noun, rows, specifiedSets, distinct }) {
+  const [showAll, setShowAll] = useState(false)
+  const { sorted, sort, toggle } = useSortable(rows ?? [])
+  const shown = showAll ? sorted : sorted.slice(0, 10)
+  const hidden = Math.max(0, (rows?.length ?? 0) - 10)
+  return (
+    <div style={{ minWidth: 0 }}>
+      <h4 style={{ margin: '0 0 0.4rem', fontSize: '0.85rem' }}>
+        {title} <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '0.75rem' }}>· {fnum(distinct)} distinct</span>
+      </h4>
+      {!rows?.length ? <div className="opp-empty">No {noun} recorded yet.</div> : (
+        <div className="opp-table-wrap">
+          <table className="opp-table">
+            <thead className="sticky-header">
+              <tr>
+                <SortTh col="label" label={noun[0].toUpperCase() + noun.slice(1)} sort={sort} toggle={toggle} align="left" />
+                <SortTh col="sets"  label="Sets"  sort={sort} toggle={toggle} />
+                <SortTh col="cards" label="Cards" sort={sort} toggle={toggle} />
+                <th style={{ minWidth: 90 }}>Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(r => (
+                <tr key={r.label}>
+                  <td style={{ fontWeight: 500 }}>{r.label}</td>
+                  <td style={{ textAlign: 'right' }}>{fnum(r.sets)}</td>
+                  <td style={{ textAlign: 'right' }}>{fnum(r.cards)}</td>
+                  <td><ProgressBar value={Number(r.sets)} max={specifiedSets} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {hidden > 0 && (
+        <button className="btn-cancel" style={{ fontSize: '0.75rem', marginTop: '0.4rem' }} onClick={() => setShowAll(s => !s)}>
+          {showAll ? 'Show top 10 ▲' : `Show ${fnum(hidden)} more ▼`}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// Manufacturer & Brand analysis. Blank, NULL and "None" are treated as
+// unspecified: they are not ranked, they are reported as coverage gaps.
+function MfgBrandPanel({ data }) {
+  if (!data) {
+    return (
+      <CollapsibleSection title="Manufacturer & Brand">
+        <div className="opp-empty">Manufacturer / Brand analysis is unavailable for this sport right now.</div>
+      </CollapsibleSection>
+    )
+  }
+  const { coverage: c, manufacturers, brands, pairs } = data
+  const unspecMfg = c.totalSets - c.setsWithMfg
+  const unspecBrand = c.totalSets - c.setsWithBrand
+  const Coverage = ({ label, withSets, withCards, unspec, distinct }) => (
+    <div style={{ flex: '1 1 280px', minWidth: 240 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: 4 }}>
+        <strong>{label} coverage</strong>
+        <span style={{ color: 'var(--text-muted)' }}>{fnum(withSets)} of {fnum(c.totalSets)} sets · {fnum(distinct)} distinct</span>
+      </div>
+      <ProgressBar value={withSets} max={c.totalSets} />
+      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4 }}>
+        {fnum(withCards)} cards covered · <span style={{ color: unspec > 0 ? 'var(--orange)' : 'inherit' }}>{fnum(unspec)} sets unspecified</span> (blank or “None”)
+      </div>
+    </div>
+  )
+  return (
+    <CollapsibleSection title="Manufacturer & Brand">
+      <div style={{ padding: '0.75rem 1rem' }}>
+        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <Coverage label="Manufacturer" withSets={c.setsWithMfg} withCards={c.cardsWithMfg} unspec={unspecMfg} distinct={c.distinctMfgs} />
+          <Coverage label="Brand" withSets={c.setsWithBrand} withCards={c.cardsWithBrand} unspec={unspecBrand} distinct={c.distinctBrands} />
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
+          <RankedList title="Top manufacturers" noun="manufacturer" rows={manufacturers} specifiedSets={c.setsWithMfg} distinct={c.distinctMfgs} />
+          <RankedList title="Top brands" noun="brand" rows={brands} specifiedSets={c.setsWithBrand} distinct={c.distinctBrands} />
+        </div>
+        {pairs?.length > 0 && (
+          <div style={{ marginTop: '1.25rem' }}>
+            <h4 style={{ margin: '0 0 0.4rem', fontSize: '0.85rem' }}>Top manufacturer + brand pairs</h4>
+            <div className="opp-table-wrap">
+              <table className="opp-table">
+                <thead className="sticky-header">
+                  <tr>
+                    <th style={{ textAlign: 'left' }}>Manufacturer</th>
+                    <th style={{ textAlign: 'left' }}>Brand</th>
+                    <th style={{ textAlign: 'right' }}>Sets</th>
+                    <th style={{ textAlign: 'right' }}>Cards</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pairs.map(r => (
+                    <tr key={`${r.manufacturer}|${r.brand}`}>
+                      <td style={{ fontWeight: 500 }}>{r.manufacturer}</td>
+                      <td>{r.brand}</td>
+                      <td style={{ textAlign: 'right' }}>{fnum(r.sets)}</td>
+                      <td style={{ textAlign: 'right' }}>{fnum(r.cards)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </CollapsibleSection>
+  )
+}
+
 export default function Summary({ sport }) {
   const { currentUser } = useAuth()
   const isAdmin = currentUser?.role === 'admin'
@@ -254,6 +367,7 @@ export default function Summary({ sport }) {
       <div data-tour="summary-progress"><ProgressChart progress={data.progress} /></div>
       <div data-tour="summary-category"><CategoryTable rows={data.categories} totals={catTotals} isAdmin={isAdmin} /></div>
       <div data-tour="summary-cardtype"><CardTypeTable rows={data.byCardType} /></div>
+      <div data-tour="summary-mfgbrand"><MfgBrandPanel data={data.mfgBrand} /></div>
     </div>
   )
 }

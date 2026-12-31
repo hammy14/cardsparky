@@ -15,7 +15,7 @@ const PriceGuideImport = lazy(() => import('./PriceGuideImport'))
 
 const SUB_PAGES = [
   { key: 'summary',    label: 'Summary',
-    desc: 'A high-level health view of this sport: KPIs (total sets, total cards, catalogued %, card-list %, avg cards/set), per-category aggregates, checkbox completion progress, and a Card Type breakdown.' },
+    desc: 'A high-level health view of this sport: KPIs (total sets, total cards, catalogued %, card-list %, avg cards/set), per-category aggregates, checkbox completion progress, a Card Type breakdown, and Manufacturer & Brand coverage with top manufacturers, brands and pairs.' },
   { key: 'set-finder', label: 'Set Finder', adminOnly: true,
     desc: 'The main workbench to find and edit sets inline — year, brand, manufacturer, card type, the three status flags, card list, TCDB and release date all save as you go. Use the Set Finder / TCDB view toggle, add single or bulk sets, and pull/review catalog cards.' },
   { key: 'numbers',    label: 'Numbers Update', adminOnly: true,
