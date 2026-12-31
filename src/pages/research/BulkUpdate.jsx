@@ -37,7 +37,9 @@ function parseBulk(text, defaultYear) {
   const delim = lines[0].includes('\t') ? '\t' : ','
   const header = splitCsvLine(lines[0], delim).map(normHeader)
   const mapped = header.map(h => BULK_COL_ALIASES[h] || null)
-  const hasHeader = mapped.includes('SetName') || mapped.includes('id')
+  // If the first row maps to ANY known column it's a header row (so we never
+  // import a header line as if it were a "SetName,Year" data row).
+  const hasHeader = mapped.some(Boolean)
   if (!hasHeader) {
     return lines.map(line => {
       const p = splitCsvLine(line, delim)
@@ -216,7 +218,7 @@ export default function BulkUpdate({ sport }) {
       window.alert(`Import complete — inserted ${inserted}, updated ${updated}${skipped ? `, skipped ${skipped}` : ''}.`)
       fetchData()
     } catch (e) {
-      window.alert(`Import stopped after ${inserted + updated} row(s): ${e.message}`)
+      window.alert(`Import stopped after ${inserted + updated} row(s): ${e.message}\n\nThose rows were applied. Re-importing the same file is safe — already-applied rows update in place rather than duplicating.`)
       fetchData()
     } finally {
       setBulkSaving(false); setBulkProgress(null)
@@ -286,7 +288,13 @@ export default function BulkUpdate({ sport }) {
 
       {/* CSV import panel */}
       <div className="opp-section" style={{ marginBottom: '1.25rem', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem' }}>
-        <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700 }}>⬆ Import CSV</h3>
+        <h3 style={{ margin: '0 0 0.4rem', fontSize: '0.95rem', fontWeight: 700 }}>⬆ Import CSV</h3>
+        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.6rem', lineHeight: 1.45 }}>
+          To change just a few fields, keep <code>id</code> + those columns and delete the rest.
+          A <strong>blank cell is left unchanged</strong> — type <code>\N</code> in a cell to actively clear it.
+          Rows with an <code>id</code> update that set; rows without an <code>id</code> match an existing set by
+          <code> SetName</code>+<code>Year</code> (or insert a new one), so <strong>re-importing the same file is safe</strong> — no duplicates.
+        </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.6rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--gray-600)', marginBottom: '0.15rem' }}>Default Year</label>

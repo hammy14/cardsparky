@@ -392,6 +392,7 @@ const VALID_SET_TABLES = new Set(SPORT_SET_TABLES)
 // centrally rejects unknown databases up front with a clear 400 instead of
 // relying on each handler's own `if (!pools[db])` check.
 app.param('db', (req, res, next, db) => {
+  if (!pools[db]) return res.status(400).json({ error: 'Unknown database' })
   next()
 })
 app.param('table', (req, res, next, table) => {
@@ -678,52 +679,84 @@ app.post('/api/:db/research/:table/upsert', async (req, res) => {
     colDefs.forEach(c => { typeByCol[c.Field] = String(c.Type).toLowerCase() })
     const valid = new Set(Object.keys(typeByCol))
     const NEVER = new Set(['id', 'LastUpdated'])
+    const enumCache = {}
+    const enumVals = col => {
+      if (col in enumCache) return enumCache[col]
+      const m = (typeByCol[col] || '').match(/^enum\((.*)\)$/i)
+      return (enumCache[col] = m ? m[1].split(',').map(s => s.trim().replace(/^'|'$/g, '').replace(/''/g, "'")) : null)
+    }
 
+    // Returns a value to write, or SKIP to leave the column untouched. A blank
+    // cell means "leave unchanged" (so deleting-a-column and blanking-a-column
+    // both no-op); the literal \N (or NULL) explicitly clears a field.
+    const SKIP = Symbol('skip')
     const sanitize = (col, v) => {
       const t = typeByCol[col] || ''
-      if (v == null) return null
-      const s = String(v).trim()
-      if (t.startsWith('tinyint')) return s === '' ? 0 : (parseInt(s) || 0)
-      if (t.startsWith('int') || t.startsWith('decimal') || t.startsWith('float') || t.startsWith('double')) return s === '' ? 0 : (Number(s) || 0)
-      if (t.startsWith('date')) { const m = s.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : null }
+      const s = v == null ? '' : String(v).trim()
+      if (s === '') return SKIP
+      const clearing = (s === '\\N' || s.toUpperCase() === 'NULL')
+      if (t.startsWith('tinyint')) { if (clearing) return 0; const n = parseInt(s); return Number.isFinite(n) && n !== 0 ? 1 : 0 }
+      if (t.startsWith('int') || t.startsWith('decimal') || t.startsWith('float') || t.startsWith('double')) return clearing ? 0 : (Number(s) || 0)
+      if (t.startsWith('date')) { if (clearing) return null; const m = s.match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : null }
+      const en = enumVals(col)
+      if (en) {
+        if (clearing) return en[0] // clear an enum to its first/natural member (e.g. catalog_status 'none')
+        const hit = en.find(x => x.toLowerCase() === s.toLowerCase())
+        return hit ?? SKIP // unknown enum value → leave unchanged rather than writing an invalid ''
+      }
+      if (clearing) return ''
       // Drop characters that latin1 columns cannot store so one bad byte in a
       // mis-encoded file never aborts the whole chunk: the Unicode replacement
       // char (U+FFFD, from a bad decode) and astral-plane chars (e.g. emoji).
       const clean = s.replace(/\uFFFD/g, '').replace(/[\u{10000}-\u{10FFFF}]/gu, '')
       return clean.slice(0, 255)
     }
+    const writablePairs = (row, cols) =>
+      cols.map(c => [c, sanitize(c, row[c])]).filter(([, val]) => val !== SKIP)
+    const applyUpdate = async (idVal, row, cols) => {
+      const pairs = writablePairs(row, cols)
+      if (!pairs.length) return 'skipped'
+      const setSql = pairs.map(([c]) => `\`${c}\` = ?`).join(', ')
+      const [r] = await connection.query(
+        `UPDATE \`${table}\` SET ${setSql} WHERE id = ? LIMIT 1`, [...pairs.map(([, v]) => v), idVal])
+      return r.affectedRows > 0 ? 'updated' : 'skipped'
+    }
 
     await connection.beginTransaction()
     let inserted = 0, updated = 0, skipped = 0
+    const bump = r => { if (r === 'updated') updated++; else skipped++ }
     for (const row of rows) {
       const idRaw = row.id ?? row.ID ?? row.Id
       const id = (idRaw != null && String(idRaw).trim() !== '') ? parseInt(idRaw) : null
       const writeCols = Object.keys(row).filter(k => valid.has(k) && !NEVER.has(k))
 
       if (id) {
-        if (!writeCols.length) { skipped++; continue }
-        const setSql = writeCols.map(c => `\`${c}\` = ?`).join(', ')
-        const vals = writeCols.map(c => sanitize(c, row[c]))
-        const [r] = await connection.query(`UPDATE \`${table}\` SET ${setSql} WHERE id = ? LIMIT 1`, [...vals, id])
-        if (r.affectedRows > 0) updated++; else skipped++
-      } else {
-        const SetName = (row.SetName || '').trim()
-        if (!SetName) { skipped++; continue }
-        const obj = {}
-        for (const c of writeCols) obj[c] = sanitize(c, row[c])
-        obj.SetName = SetName
-        if (obj.UpdatedBy == null) obj.UpdatedBy = 'SetFinder'
-        if (obj.PassFail == null) obj.PassFail = ''
-        if (obj.CardTypeStatus == null) obj.CardTypeStatus = 0
-        if (obj.MFGBrandStatus == null) obj.MFGBrandStatus = 0
-        if (obj.SetTypeStatus == null) obj.SetTypeStatus = 0
-        const icols = Object.keys(obj)
-        await connection.query(
-          `INSERT INTO \`${table}\` (${icols.map(c => `\`${c}\``).join(', ')}) VALUES (${icols.map(() => '?').join(', ')})`,
-          icols.map(c => obj[c])
-        )
-        inserted++
+        bump(await applyUpdate(id, row, writeCols))
+        continue
       }
+      const SetName = (row.SetName || '').trim()
+      if (!SetName) { skipped++; continue }
+      // Idempotent re-import: a no-id row matches an existing set by (SetName,
+      // Year) and updates it rather than inserting a duplicate.
+      const Year = row.Year != null ? String(row.Year).trim() : ''
+      const [[existing]] = await connection.query(
+        `SELECT id FROM \`${table}\` WHERE SetName = ? AND IFNULL(Year,'') = ? LIMIT 1`, [SetName, Year])
+      if (existing) { bump(await applyUpdate(existing.id, row, writeCols)); continue }
+
+      const obj = {}
+      for (const c of writeCols) { const val = sanitize(c, row[c]); if (val !== SKIP) obj[c] = val }
+      obj.SetName = SetName
+      if (obj.UpdatedBy == null) obj.UpdatedBy = 'SetFinder'
+      if (obj.PassFail == null) obj.PassFail = ''
+      if (obj.CardTypeStatus == null) obj.CardTypeStatus = 0
+      if (obj.MFGBrandStatus == null) obj.MFGBrandStatus = 0
+      if (obj.SetTypeStatus == null) obj.SetTypeStatus = 0
+      const icols = Object.keys(obj)
+      await connection.query(
+        `INSERT INTO \`${table}\` (${icols.map(c => `\`${c}\``).join(', ')}) VALUES (${icols.map(() => '?').join(', ')})`,
+        icols.map(c => obj[c])
+      )
+      inserted++
     }
     await connection.commit()
     res.json({ ok: true, inserted, updated, skipped, total: rows.length })
@@ -748,6 +781,15 @@ app.get('/api/:db/research/:table/export', async (req, res) => {
     const params = year ? [String(year)] : []
     const [rows] = await pools[db].query(
       `SELECT * FROM \`${table}\` ${where} ORDER BY Year DESC, SetName ASC`, params)
+    // DATE columns come back as JS Date objects; res.json would UTC-shift them
+    // (and lose the YYYY-MM-DD shape needed for a clean re-import). Format each
+    // Date in local time so the exported value round-trips exactly.
+    const pad = n => String(n).padStart(2, '0')
+    for (const r of rows) {
+      for (const k of Object.keys(r)) {
+        if (r[k] instanceof Date) r[k] = `${r[k].getFullYear()}-${pad(r[k].getMonth() + 1)}-${pad(r[k].getDate())}`
+      }
+    }
     res.json({ rows, count: rows.length })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -1209,7 +1251,9 @@ app.post('/api/:db/bulkprogress/:table', async (req, res) => {
   const year = String(req.body.year ?? '').trim()
   const status = String(req.body.status ?? '').trim()
   const notes = req.body.notes != null ? String(req.body.notes) : null
-  const updatedBy = req.body.owner != null ? String(req.body.owner).slice(0, 191) : null
+  // Audit field comes from the verified admin token, not the client body, so it
+  // can't be spoofed. Fall back to the posted owner only if the token lacks one.
+  const updatedBy = String(req.auth?.owner || req.body.owner || '').slice(0, 191) || null
   if (!year) return res.status(400).json({ error: 'year is required' })
   if (!BULK_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid status' })
   try {
