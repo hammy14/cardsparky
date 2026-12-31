@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from 'react'
+import { useState, useRef, lazy, Suspense } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import Summary from './Summary'
 import NumbersUpdate from './NumbersUpdate'
@@ -38,6 +38,7 @@ export default function SportPage({ sport, onBack }) {
   const isAdmin = currentUser?.role === 'admin'
   const [activePage, setActivePage] = useState('summary')
   const [tourOn, setTourOn] = useState(false)
+  const navRef = useRef(null)
 
   // Filter pages based on user role (Task 1649)
   const availablePages = isAdmin ? SUB_PAGES : SUB_PAGES.filter(p => !p.adminOnly)
@@ -57,7 +58,7 @@ export default function SportPage({ sport, onBack }) {
         {/* While the tour runs, lift the tab bar above the dim backdrop and ring
             it so the active tab the tour is describing stays bright and visible.
             pointer-events:none keeps navigation driven by the tour's Next/Back. */}
-        <nav className="sub-tabs" style={{
+        <nav ref={navRef} className="sub-tabs" style={{
           flex: 1, marginBottom: 0,
           ...(tourOn ? { position: 'relative', zIndex: 4002, pointerEvents: 'none', background: 'var(--card)', borderRadius: 8, padding: '0.35rem', boxShadow: '0 0 0 2px var(--blue)' } : {}),
         }}>
@@ -85,6 +86,7 @@ export default function SportPage({ sport, onBack }) {
       {tourOn && (
         <ResearchTour
           steps={availablePages}
+          anchorRef={navRef}
           onGoTo={setActivePage}
           onClose={() => setTourOn(false)}
         />
