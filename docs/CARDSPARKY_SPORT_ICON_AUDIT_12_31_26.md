@@ -1,4 +1,4 @@
-# CardSparky — Sport/Category Icon Audit (12/31/26)
+# CardSparky Task #2845 — Sport/Category Icon Audit (12/31/26)
 
 Project **148**, task **#2845**. Code-based audit of the 23 current catalog category
 icons, every material interface context that renders them, and the secondary My Cards icon

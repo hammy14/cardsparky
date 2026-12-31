@@ -1,4 +1,4 @@
-# CardSparky — Responsive UI/UX, Accessibility, Navigation & Design-System Audit (12/31/26)
+# CardSparky Task #2836 — Responsive UI/UX, Accessibility, Navigation & Design-System Audit (12/31/26)
 
 Project Tracker task **#2836** (Spike). Read-only, code-based audit of the React + Vite
 frontend under `src/`. **No application code, CSS, or config was changed** — this document

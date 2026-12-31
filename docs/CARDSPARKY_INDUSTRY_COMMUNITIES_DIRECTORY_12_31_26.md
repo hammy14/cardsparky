@@ -1,4 +1,4 @@
-# CardSparky Industry Communities Directory
+# CardSparky Task #2840 — Industry Communities Directory
 
 _Project Tracker #2840 (research spike) · 2026-12-31_
 

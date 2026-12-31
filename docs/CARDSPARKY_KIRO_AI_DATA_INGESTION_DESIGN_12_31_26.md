@@ -1,5 +1,4 @@
-# CardSparky Task #2838  
-## Safe Kiro/AI-Assisted Data-Ingestion and Research System
+# CardSparky Task #2838 — Safe Kiro/AI-Assisted Data-Ingestion and Research System
 
 **Client:** Kiro IDE  
 **Documentation baseline:** Current official `kiro.dev` documentation, accessed **2026-12-31 UTC**  

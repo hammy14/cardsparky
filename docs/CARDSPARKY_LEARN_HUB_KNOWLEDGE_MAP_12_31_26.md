@@ -1,4 +1,4 @@
-# CardSparky Learn Hub Knowledge Map and 12-Month Editorial Plan
+# CardSparky Task #2841 — Learn Hub Knowledge Map and 12-Month Editorial Plan
 
 **Task:** CardSparky #2841  
 **Audit date:** 2026-12-31 (EST)  

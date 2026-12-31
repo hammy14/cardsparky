@@ -1,4 +1,4 @@
-# CardSparky — LEGO® Set-Collecting Vertical Feasibility Study
+# CardSparky Task #2842 — LEGO® Set-Collecting Vertical Feasibility Study
 
 **Project Tracker:** Project 148, task #2842  
 **Date / research access date:** 2026-12-31  

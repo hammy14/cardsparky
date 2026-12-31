@@ -1,4 +1,4 @@
-# CardSparky — Architecture, Reliability, Security, Performance & Operations Review
+# CardSparky Task #2834 — Architecture, Reliability, Security, Performance & Operations Review
 
 **Project Tracker task:** #2834 (Spike)
 **Date:** 2026-12-31

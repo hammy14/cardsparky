@@ -1,4 +1,4 @@
-# CardSparky Collector Intelligence Center
+# CardSparky Task #2839 — Collector Intelligence Center
 
 **Design review for task #2839**  
 **Date:** December 31, 2026  

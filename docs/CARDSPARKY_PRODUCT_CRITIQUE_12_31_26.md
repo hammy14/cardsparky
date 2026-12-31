@@ -1,4 +1,4 @@
-# CardSparky — Product Critique, Competitive Positioning & Feature-Gap Analysis
+# CardSparky Task #2837 — Product Critique, Competitive Positioning & Feature-Gap Analysis
 
 _Project Tracker #2837 (Spike) · 2026-12-31_
 

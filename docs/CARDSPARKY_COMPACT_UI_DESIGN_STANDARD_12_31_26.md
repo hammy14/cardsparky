@@ -1,4 +1,4 @@
-# CardSparky Compact UI Design Standard
+# CardSparky Task #2843 — Compact UI Design Standard
 
 **Project 148 · Task 2843 · 12/31/26**  
 **Status:** source audit and design proposal only  

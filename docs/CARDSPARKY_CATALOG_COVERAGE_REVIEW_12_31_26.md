@@ -1,4 +1,4 @@
-# CardSparky Catalog Coverage Review (12/31/26)
+# CardSparky Task #2835 — Catalog Coverage Review (12/31/26)
 
 _Project Tracker #2835 (Spike) — "Audit card/set database coverage and path to comprehensive catalog coverage."_
 _Read-only audit. No application code, config, migration, or data was changed. The only artifact produced is this document._
