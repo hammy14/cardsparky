@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CardSparky Collector Intelligence Center</title>
+<style>
+:root{--navy:#1b2a6b;--blue:#0271eb;--amber:#f59e0b;--ink:#182033;--muted:#5b6472;--line:#d8dee9;--soft:#f4f7fb;--code:#0b1f3a;--ok:#087443}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:#eef2f7;font:15px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.top{background:linear-gradient(135deg,var(--navy),#25439a);color:#fff;padding:24px max(24px,calc((100vw - 1320px)/2));box-shadow:0 2px 12px #0003}.brand{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:#dbe7ff;font-weight:700}.top h1{font-size:clamp(24px,3vw,38px);line-height:1.18;margin:6px 0 4px;max-width:1000px}.meta{color:#dbe7ff;font-size:13px}.meta a{color:#fff}
+.layout{display:grid;grid-template-columns:270px minmax(0,980px);gap:28px;justify-content:center;padding:28px 22px 60px}.toc{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px;box-shadow:0 4px 18px #1b2a6b12}.toc strong{display:block;color:var(--navy);margin-bottom:8px}.toc a{display:block;color:#36415a;text-decoration:none;padding:4px 6px;border-left:2px solid transparent;font-size:13px}.toc a:hover{color:var(--blue);border-left-color:var(--blue);background:var(--soft)}.toc a.sub{padding-left:18px;font-size:12px}
+article{min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:34px 42px;box-shadow:0 6px 24px #1b2a6b12}article>h1:first-child{display:none}h1,h2,h3,h4{color:var(--navy);line-height:1.25;scroll-margin-top:18px}h2{font-size:24px;margin:38px 0 13px;padding-bottom:7px;border-bottom:2px solid var(--blue)}h2:first-of-type{margin-top:0}h3{font-size:19px;margin:28px 0 9px}h4{font-size:16px;margin:22px 0 7px}p{margin:9px 0}a{color:#005fc7;overflow-wrap:anywhere}strong{color:#10182a}ul,ol{padding-left:24px}li{margin:4px 0}blockquote{border-left:4px solid var(--amber);background:#fff8e6;margin:14px 0;padding:9px 16px;color:#343a48}
+code{background:#edf1f6;border-radius:4px;padding:1px 5px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}pre{background:var(--code);color:#eef5ff;border-radius:9px;padding:15px 17px;overflow:auto;font-size:13px;line-height:1.5}pre code{background:none;padding:0;color:inherit}.table-wrap{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:9px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#eaf2ff;color:var(--navy);position:sticky;top:0}tr:last-child td{border-bottom:0}th:last-child,td:last-child{border-right:0}details{border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:12px 0;background:#fafcff}summary{cursor:pointer;color:var(--navy);font-weight:700}hr{border:0;border-top:1px solid var(--line);margin:30px 0}.foot{max-width:980px;margin:0 auto 30px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:900px){.layout{grid-template-columns:1fr;padding:16px}.toc{position:relative;top:auto;max-height:280px}article{padding:24px 20px}.top{padding:20px}.top h1{font-size:25px}}
+@media print{@page{size:letter;margin:.55in}.top{background:#fff!important;color:var(--navy);padding:0 0 18px;box-shadow:none;border-bottom:3px solid var(--blue)}.brand,.meta{color:var(--muted)}.layout{display:block;padding:0}.toc,.foot{display:none}article{border:0;box-shadow:none;padding:0}h2{break-after:avoid}h3,h4{break-after:avoid}pre,table,blockquote,details{break-inside:avoid}a{color:inherit;text-decoration:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">CardSparky · Project 148 Research</div><h1>CardSparky Collector Intelligence Center</h1><div class="meta">Generated from <a href="CARDSPARKY_COLLECTOR_INTELLIGENCE_CENTER_DESIGN_12_31_26.md">CARDSPARKY_COLLECTOR_INTELLIGENCE_CENTER_DESIGN_12_31_26.md</a> · December 31, 2026</div></header>
+<main class="layout"><nav class="toc" aria-label="Table of contents"><strong>Contents</strong><div id="toc"></div></nav><article><h1>CardSparky Collector Intelligence Center</h1>
+<p><strong>Design review for task #2839</strong><br><strong>Date:</strong> December 31, 2026<br><strong>Scope:</strong> Read-only review of CardSparky and Denick; proposed design only<br><strong>Audience:</strong> Eric, CardSparky/Denick administrators, engineering, content operations</p>
+<h2>1. Decision summary</h2>
+<p>Build the <strong>Collector Intelligence Center (CIC) in Denick</strong>, not as another CardSparky-local admin area. Denick already owns the cross-site content administration, source ingestion, Learn Hub CMS, site registry, authentication, activity logging, and Project Tracker. CardSparky should consume only reviewed, published outputs through Denick&#39;s public content APIs.</p>
+<p>The CIC should add a source-and-evidence layer in front of the existing Denick publishing layer:</p>
+<pre><code class="language-text">Official sources / approved feeds / manual URLs / community leads
+                              |
+                              v
+Source registry -&gt; Fetch runs -&gt; Trusted-source inbox -&gt; Triage / taxonomy
+                                                      |
+                              +-----------------------+------------------+
+                              |                       |                  |
+                              v                       v                  v
+                         Watchlists              Gap queue        Daily/weekly brief
+                              |                       |                  |
+                              +-----------------------+------------------+
+                                                      |
+                                           Human review and approval
+                                                      |
+                              +-----------------------+------------------+
+                              |                                          |
+                              v                                          v
+                  Denick News / Articles / Learn Hub          Internal Eric brief/alerts
+                              |
+                              v
+                    CardSparky public surfaces
+</code></pre>
+<p>Key constraints:</p>
+<ol>
+<li><strong>Human approval remains mandatory.</strong> Automation may ingest, cluster, classify, suggest summaries, and draft citations. It must not publish.</li>
+<li><strong>Every substantive brief claim requires a source citation.</strong> A URL alone is not enough; store publisher, source record, publication time, retrieval time, rights profile, and content hash.</li>
+<li><strong>Community content is a lead, not evidence.</strong> Forum posts can open a verification task but cannot support a published factual claim without an approved source.</li>
+<li><strong>Do not reuse customer price alerts for administrator intelligence.</strong> The domains, permissions, delivery policy, and audit needs differ.</li>
+<li><strong>Preserve the current CardSparky/Denick integration.</strong> Extend Denick&#39;s public content model and Learn Hub publish flow; do not create a second CMS.</li>
+</ol>
+<h2>2. Review method and citation convention</h2>
+<p>This review inspected executable routes, frontend consumers, inline table creation, migrations, and operating documentation. It did not query a live database, inspect production data, call authenticated production APIs, modify code, update the tracker, or deploy.</p>
+<p>Citations use:</p>
+<ul>
+<li><code>CS</code> = <code>/Users/endimac/cardsparky</code></li>
+<li><code>DN</code> = <code>/Users/endimac/denick</code></li>
+</ul>
+<p>A citation such as <code>[CS server.js:295-304]</code> identifies the actual repository file and line range reviewed on December 31, 2026. Existing comments and documents are treated as implementation evidence only when the executable code supports them.</p>
+<h2>3. Current-state findings</h2>
+<h3>3.1 Ownership and system boundaries</h3>
+<p>CardSparky already identifies Denick as its central content hub, derives <code>CONTENT</code> and Learn Hub URLs from <code>VITE_DENICK_API_URL</code>, and uses Denick site ID <code>1</code> <code>[CS src/config/api.js:4-19]</code>. CardSparky&#39;s local navigation intentionally treats Research as its sole internal admin area; stale local <code>admin</code>, <code>settings</code>, and API tabs are removed because site administration moved to Denick <code>[CS src/context/AuthContext.jsx:180-195]</code>.</p>
+<p>Denick mounts Project Tracker, content management, and Learn Hub routes under <code>/api</code> <code>[DN server.js:264-280]</code>. Its global guard leaves only public site content and public Learn Hub <code>GET</code> paths unauthenticated, while all other CIC-adjacent routes require authentication <code>[DN server.js:152-181]</code>.</p>
+<p><strong>Implication:</strong> Denick is the correct system of record for CIC administration. CardSparky should receive published content, deep links, and optional read-only internal status, not own source credentials, ingestion jobs, or editorial state.</p>
+<h3>3.2 Learn Hub and CMS integration</h3>
+<p>The integration is already suitable for CIC publishing:</p>
+<ul>
+<li>CardSparky asks Denick for the site&#39;s published Learn Hub slugs and fails soft when Denick is unavailable <code>[CS src/components/LearnHub/cmsLearn.js:5-17]</code>.</li>
+<li>The shared data layer calls <code>/api/content/learn/:siteId</code>, caches for 10 minutes, uses stale-while-revalidate, and falls back to last-good content <code>[CS src/learnhub-render/learnData.js:1-45]</code>.</li>
+<li>The Learn Hub shell renders a Denick CMS article when its slug is published; otherwise it keeps the existing React component <code>[CS src/components/LearnHub/LearnHubShell.jsx:82-107]</code>.</li>
+<li>Denick&#39;s article schema supports <code>draft</code>, <code>review</code>, <code>published</code>, and <code>archived</code>, scheduled publication, soft deletion, per-site publish flags, and per-site variants <code>[DN routes/learnHub.js:30-78]</code>.</li>
+<li>Denick snapshots article versions with author, timestamp, status, and note <code>[DN routes/learnHub.js:162-178]</code> and exposes restore operations <code>[DN routes/learnHub.js:423-448]</code>.</li>
+<li>Public Learn Hub list and article APIs return only globally published, due, site-enabled records and resolve site variants <code>[DN routes/learnHub.js:212-296]</code>.</li>
+</ul>
+<p>The CardSparky registry already includes <code>release-calendar</code> under Releases and <code>hobby-news</code> under Reference <code>[CS src/components/LearnHub/learnRegistry.js:57-65,90-92,164-169]</code>.</p>
+<p><strong>Gap:</strong> Learn Hub articles can publish CIC outputs, but the article schema has no first-class citation, claim, license, or source-revision relationship. Citations embedded only in Markdown would be hard to validate and audit.</p>
+<h3>3.3 News/content hooks and APIs</h3>
+<p>A working news pipeline already exists:</p>
+<ul>
+<li>Denick&#39;s <code>news</code> table is site-scoped and supports <code>draft</code>, <code>pending</code>, <code>published</code>, and <code>dismissed</code>, plus soft deletion and source URL fields <code>[DN routes/contentManagement.js:14-37]</code>.</li>
+<li>Its current seeds are Google News searches for Topps, Panini, Upper Deck, Bowman, Leaf, Fanatics, and Donruss, plus a direct Cardboard Connection feed <code>[DN routes/newsRss.js:7-19]</code>.</li>
+<li>Feed parsing strips markup, clamps inserted values, deduplicates by site and URL, isolates per-item errors, and always inserts fetched records as <code>pending</code> <code>[DN routes/newsRss.js:41-50,75-108,111-156]</code>.</li>
+<li>The feed registry currently stores only site, name, URL, enabled state, and last fetch time <code>[DN routes/newsRss.js:21-39]</code>.</li>
+<li>The Denick UI separates pending, published, dismissed, and all items and provides explicit Publish and Dismiss actions <code>[DN src/pages/content/NewsManager.jsx:10-16,77-152]</code>.</li>
+<li>The public endpoint exposes only published, non-deleted news, caps it at 30, allows cross-origin reads, and caches for 60 seconds <code>[DN routes/contentManagement.js:113-190]</code>.</li>
+<li>CardSparky consumes the endpoint into announcements, tips, news, and affiliate cards <code>[CS src/hooks/useSiteContent.js:4-33]</code>. The same news drives Home and the Learn Hub Hobby News page <code>[CS src/pages/HomePage.jsx:520-543,703-729; CS src/components/LearnHub/HobbyNewsGuide.jsx:3-9,48-99]</code>.</li>
+<li>Denick also has public published-article list/detail routes for site-scoped Markdown articles <code>[DN routes/contentManagement.js:192-231]</code>.</li>
+</ul>
+<p><strong>Gaps:</strong> <code>manufacturer_feeds</code> is not a trusted source registry. It lacks publisher identity, source tier, ingestion terms, rights mode, expected cadence, credentials reference, health state, topic coverage, region, and ownership. <code>news</code> lacks canonical URL hash, retrieval time, content hash, citation snapshots, taxonomy, corroboration, and correction history. Google News queries are discovery sources, not primary evidence.</p>
+<h3>3.4 Research/admin and current catalog taxonomy</h3>
+<p>CardSparky&#39;s Research area is an admin catalog workbench rather than an intelligence desk:</p>
+<ul>
+<li>The shared taxonomy covers major sports and explicitly includes Gaming, Magic, Pokemon, Non-Sports, Yu-Gi-Oh, and Funko across 23 database/table mappings <code>[CS src/config/sports.js:1-30]</code>.</li>
+<li>Research is hidden from non-admin users in navigation <code>[CS src/context/AuthContext.jsx:44-55,70-84,126-139]</code>.</li>
+<li>A server-wide matcher requires an admin token for all Research operations while excluding customer Set Explorer <code>[CS server.js:295-304]</code>.</li>
+<li>Research contains set finder/editor, cards-in-set, price-guide import, year summary, card-list, and bulk update workflows <code>[CS src/pages/research/SportPage.jsx:16-35,115-133]</code>.</li>
+<li>Set Finder stores and edits set identity, source link, TCDB-complete flag, and release date, and supports CSV upsert <code>[CS src/pages/research/SetFinder.jsx:48-56,593-611,639-692]</code>.</li>
+<li>Batch updates allow only operation-specific catalog columns and run in a transaction <code>[CS server.js:560-624]</code>; full imports dynamically validate against actual table columns and cap requests at 2,000 rows <code>[CS server.js:652-755]</code>.</li>
+<li>Set Catalog Sync uses SportsCardsPro/PriceCharting and leaves Cloudflare-gated Beckett/TCDB verification manual <code>[CS src/pages/research/SetCatalogSync.jsx:8-10,58-59]</code>.</li>
+</ul>
+<p><strong>Implication:</strong> CIC taxonomy should align with <code>src/config/sports.js</code>, but it must not write catalog rows directly in early phases. A reviewed intelligence item can open a prefilled Research deep link or knowledge gap. Any eventual catalog mutation must go through existing admin APIs and a separate confirmation.</p>
+<h3>3.5 Release calendars</h3>
+<p>Three different concepts currently share the word “release”:</p>
+<ol>
+<li><strong>Collector product release calendar.</strong> CardSparky has an <code>IndCards.release_calendar</code> table with sport, product, manufacturer, date, and notes; reads are public and creation is admin-only <code>[CS server.js:5799-5843]</code>. Its Learn Hub page supports sport filtering and table/month views <code>[CS src/pages/ReleaseCalendarPage.jsx:1-49,52-93]</code>. There is no update or delete route in this implementation.</li>
+<li><strong>Catalog “new and recent sets.”</strong> Home derives up to 12 rows from years already present in <code>CardValue</code>; this is a recent-catalog view, not an upcoming release schedule <code>[CS server.js:4454-4501; CS src/pages/HomePage.jsx:282-325]</code>.</li>
+<li><strong>Software releases.</strong> CardSparky and Denick Project Tracker both have project release tables/routes. For example, CardSparky&#39;s local route stores project version, release date, and status <code>[CS server.js:3418-3435,3501-3542]</code>. These must not be reused for collector product dates.</li>
+</ol>
+<p><strong>Gap:</strong> Product release records have no source citation, date-change history, confidence, region, preorder date, checklist date, product URL, or last verification timestamp. CIC should make release dates a cited event type, then project approved events into the existing public release calendar.</p>
+<h3>3.6 Alerts and notification surfaces</h3>
+<p>CardSparky already has customer price notifications:</p>
+<ul>
+<li>The header bell shows Wishlist alerts and armed target-price watch items <code>[CS src/components/shell/Shell.jsx:55-105]</code>.</li>
+<li>The Notifications page presents Wishlist hits and a weekly collection digest preview; email delivery is explicitly not configured <code>[CS src/pages/NotificationsPage.jsx:14-32,67-100]</code>.</li>
+<li>A separate legacy <code>CardAlerts</code> service detects price percentage changes and creates a price-alert table <code>[CS src/services/alertService.js:8-52,160-185]</code>.</li>
+</ul>
+<p>The legacy endpoint appears unsuitable for extension: it calls <code>getCardAlerts</code> with an owner even though that function queries <code>CardID</code>, and dismissal updates by alert ID without owner scoping <code>[CS server.js:2667-2714; CS src/services/alertService.js:72-88,112-127]</code>.</p>
+<p><strong>Decision:</strong> Build <code>ci_alerts</code> and <code>ci_deliveries</code> in Denick. Do not overload Wishlist notifications or <code>CardAlerts</code>. A later CardSparky admin-only panel may consume the Denick alert API, but Eric&#39;s first surface should be Denick.</p>
+<h3>3.7 Community/forum</h3>
+<p>The native forum is implemented and signed-in only <code>[CS server.js:5451-5455]</code>. It has categories, threads, posts, likes, and flags with soft content status fields <code>[CS routes/community-forum.js:16-70]</code>. Any signed-in user can flag a thread/post; only admins can list open flags or remove, restore, lock, unlock, pin, and unpin <code>[CS routes/community-forum.js:254-307]</code>.</p>
+<p>Forum information can identify emerging questions, scams, errors, and desired guides. It cannot be treated as trusted evidence. The governing policy is still explicitly a draft and says counsel review, a designated abuse contact, acceptance tracking, and moderation coverage are prerequisites to public launch <code>[CS COMMUNITY_GUIDELINES.md:1-5,38-65]</code>.</p>
+<p><strong>Decision:</strong> Phase 4 may add an opt-in “Send to Intelligence Leads” moderation action that stores the thread/post ID, category, and a short moderator note. Do not copy private user data or entire posts into briefs. A lead must be verified against a Tier A/B source.</p>
+<h3>3.8 Tracker and Idea Bucket</h3>
+<p>Denick&#39;s Idea Bucket is a useful handoff, not a replacement for the knowledge-gap queue:</p>
+<ul>
+<li>It is site-scoped and stores text, navigation context, lifecycle, asked time, impact, and effort <code>[DN routes/projectTracker.js:13-34]</code>.</li>
+<li>Authenticated routes list, add, score, edit, mark asked, and remove ideas <code>[DN routes/projectTracker.js:1038-1153]</code>.</li>
+<li>Its statuses are <code>New</code>, <code>Considering</code>, <code>Planned</code>, <code>Declined</code>, and <code>Asked</code> <code>[DN routes/projectTracker.js:1096-1109]</code>.</li>
+</ul>
+<p>A knowledge gap asks “what evidence or explanation is missing?” An Idea Bucket item asks “what product or engineering work might we create?” CIC should offer an explicit <strong>Create Idea Bucket item</strong> action only when a gap reveals a product/content capability request. Store the resulting Idea Bucket ID on the gap; never auto-create tracker work.</p>
+<h3>3.9 Existing content calendar and observability</h3>
+<p>Denick contains a generic content calendar schema for planned/scheduled/published content plus repurposing and industry-event tables <code>[DN migrations/create-content-calendar-tables.sql:1-72]</code>. The route uses a separate database named <code>denick</code> and implements generic CRUD <code>[DN routes/contentCalendar.js:14-24,27-61,90-195]</code>. The current Denick content routes shown in the app include News, Articles, Learn Hub, and Learn Health but no visible content-calendar page <code>[DN src/App.jsx:113-122]</code>.</p>
+<p>CardSparky has Prometheus configuration and alert rules aimed primarily at eBay/infrastructure metrics <code>[CS monitoring/prometheus.yml:21-40; CS monitoring/alert_rules.yml:4-35,104-160]</code>. CIC needs domain-specific metrics and run records rather than relying on console output.</p>
+<h3>3.10 Current schema and route map</h3>
+<p>This is the current integration surface to preserve or deliberately supersede:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Current schema</th>
+<th>Current route(s)</th>
+<th>Access and CIC disposition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Denick content</td>
+<td><code>news</code>, <code>manufacturer_feeds</code>, <code>articles</code></td>
+<td><code>GET /api/content/public/:siteId</code>; article list/detail; authenticated <code>/api/news</code>, <code>/api/news/feeds</code>, <code>/api/news/fetch</code>, and news CRUD</td>
+<td>Public routes expose published content only; keep as publication targets, not the raw CIC evidence store <code>[DN routes/contentManagement.js:113-231,589-687,698-800]</code></td>
+</tr>
+<tr>
+<td>Denick Learn Hub</td>
+<td><code>learn_articles</code>, <code>learn_article_sites</code>, <code>learn_paths</code>, <code>learn_path_sites</code>, <code>learn_article_versions</code></td>
+<td>Public `/api/content/learn/:siteId[/articles</td>
+<td>paths]<code>; authenticated </code>/api/learn/articles`, version, site-flag, path, lint, media, drift, and health routes</td>
+</tr>
+<tr>
+<td>Denick Tracker</td>
+<td><code>idea_bucket_items</code>, <code>projects</code>, <code>works</code>, <code>releases</code>, <code>tasks</code>, <code>comments</code></td>
+<td><code>/api/pt/idea-bucket</code> list/add/update/score/mark-asked/delete plus project/task routes</td>
+<td>Explicit gap-to-idea handoff only <code>[DN routes/projectTracker.js:13-63,82-192,320-426,1038-1153]</code></td>
+</tr>
+<tr>
+<td>Denick calendar</td>
+<td><code>content_calendar</code>, <code>content_repurposing</code>, <code>seasonal_content_plan</code>, <code>industry_events</code></td>
+<td><code>/api/content-calendar</code> CRUD and repurposing routes</td>
+<td>Optional downstream scheduling integration; not evidence storage <code>[DN migrations/create-content-calendar-tables.sql:1-72; DN routes/contentCalendar.js:27-61,90-195]</code></td>
+</tr>
+<tr>
+<td>CardSparky Research</td>
+<td>Per-domain set tables from <code>src/config/sports.js</code>; fields include set identity, source link, TCDB flag, catalog status, release date, and completion fields</td>
+<td>Admin <code>/api/:db/{summary,setfinder,seteditor,setcards,yearsummary,cardlist,research,bulkprogress}/:table</code>; Set Catalog Sync/import mounts</td>
+<td>Preserve as an admin-confirmed downstream catalog workflow <code>[CS server.js:295-304,560-624,819-918,5457-5460; CS src/config/sports.js:1-41]</code></td>
+</tr>
+<tr>
+<td>CardSparky collector releases</td>
+<td><code>release_calendar</code></td>
+<td>Public <code>GET /api/release-calendar</code>; admin <code>POST /api/release-calendar</code></td>
+<td>Keep as a compact public projection; add update/delete/history through CIC before automated handoff <code>[CS server.js:5799-5843]</code></td>
+</tr>
+<tr>
+<td>CardSparky recent catalog</td>
+<td>Existing <code>CardValue</code> rows</td>
+<td>Public <code>GET /api/public/releases</code></td>
+<td>Keep separate; it reports catalog rows already present, not future products <code>[CS server.js:4454-4501]</code></td>
+</tr>
+<tr>
+<td>CardSparky alerts</td>
+<td><code>CardAlerts</code>, Wishlist notification tables</td>
+<td>Authenticated <code>/api/mycards/alerts</code>; Wishlist notification routes</td>
+<td>Keep customer price alerts separate from administrator intelligence <code>[CS server.js:2667-2714; CS src/services/alertService.js:160-185; CS routes/wishlist.js:169-222]</code></td>
+</tr>
+<tr>
+<td>CardSparky forum</td>
+<td><code>forum_categories</code>, <code>forum_threads</code>, <code>forum_posts</code>, <code>forum_likes</code>, <code>forum_flags</code></td>
+<td>Authenticated <code>/api/community-forum/*</code>, including admin moderation</td>
+<td>Optional Tier C lead source after policy readiness; never direct evidence <code>[CS routes/community-forum.js:16-70,128-307; CS server.js:5451-5455]</code></td>
+</tr>
+</tbody></table>
+<p>No Prisma or ORM schema is authoritative in these paths; current table definitions are spread across route-time DDL, migrations, and the existing per-domain databases. CIC should consolidate its own schema in reviewed migrations while integrating with these routes through stable service boundaries.</p>
+<h2>4. Capability disposition</h2>
+<table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>Reuse</th>
+<th>Extend</th>
+<th>Keep separate / retire</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Denick authentication, CSRF, site context</td>
+<td>Yes</td>
+<td>Add CIC permissions</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>manufacturer_feeds</code> and RSS parser</td>
+<td>Parser pattern only</td>
+<td>Migrate/wrap feeds in source registry</td>
+<td>Do not treat Google News feeds as Tier A</td>
+</tr>
+<tr>
+<td>Denick <code>news</code> review/publish</td>
+<td>Yes</td>
+<td>Add publication links and citations</td>
+<td>Do not make <code>news</code> the raw inbox</td>
+</tr>
+<tr>
+<td>Denick Learn Hub CMS</td>
+<td>Yes</td>
+<td>Add citation-backed draft creation</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CardSparky Research</td>
+<td>Yes, as deep-link target</td>
+<td>Later reviewed handoff</td>
+<td>No direct CIC writes in MVP</td>
+</tr>
+<tr>
+<td><code>release_calendar</code></td>
+<td>Yes, as public projection</td>
+<td>Add provenance/history via CIC</td>
+<td>Do not use Project Tracker releases</td>
+</tr>
+<tr>
+<td>Wishlist/price alerts</td>
+<td>UI pattern only</td>
+<td>—</td>
+<td>Keep separate from CIC alerts</td>
+</tr>
+<tr>
+<td>Forum</td>
+<td>Lead source only</td>
+<td>Add moderator handoff in Phase 4</td>
+<td>Never use as sole evidence</td>
+</tr>
+<tr>
+<td>Idea Bucket</td>
+<td>Explicit downstream handoff</td>
+<td>Store linked gap ID</td>
+<td>Do not use as the gap queue</td>
+</tr>
+<tr>
+<td>Generic Denick content calendar</td>
+<td>Optional publishing schedule</td>
+<td>Connect through publication IDs later</td>
+<td>Do not use as evidence/source store</td>
+</tr>
+</tbody></table>
+<h2>5. Proposed information model and taxonomy</h2>
+<h3>5.1 Required top-level domains</h3>
+<p>Use stable slugs; display labels can change.</p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Initial controlled values</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>collectible_domain</code></td>
+<td><code>sports_cards</code>, <code>pokemon</code>, <code>magic</code>, <code>yugioh</code>, <code>gaming</code>, <code>non_sports</code></td>
+</tr>
+<tr>
+<td><code>sport</code></td>
+<td>Derive from CardSparky&#39;s current keys, including baseball, basketball, football, soccer, hockey, UFC, wrestling, racing, boxing, cricket, Formula 1, golf, rugby, softball, tennis, and multi/misc sports</td>
+</tr>
+<tr>
+<td><code>game_or_ip</code></td>
+<td>Pokémon, Magic: The Gathering, Yu-Gi-Oh!, Disney Lorcana, One Piece, Digimon, Star Wars, Marvel, DC, entertainment franchise, video-game franchise; registry-managed, not hard-coded</td>
+</tr>
+<tr>
+<td><code>event_type</code></td>
+<td><code>product_announcement</code>, <code>release_date</code>, <code>date_change</code>, <code>preorder</code>, <code>checklist</code>, <code>licensing</code>, <code>grading_policy</code>, <code>marketplace_policy</code>, <code>ban_restriction</code>, <code>recall_quality</code>, <code>counterfeit_fraud</code>, <code>tournament</code>, <code>business_industry</code>, <code>price_market_signal</code>, <code>educational</code></td>
+</tr>
+<tr>
+<td><code>artifact_type</code></td>
+<td><code>news</code>, <code>release</code>, <code>checklist</code>, <code>policy</code>, <code>guide</code>, <code>brief</code>, <code>alert</code>, <code>community_lead</code></td>
+</tr>
+<tr>
+<td><code>entity_type</code></td>
+<td>manufacturer, publisher, licensor, grader, marketplace, distributor, product line, set, athlete/player/character, game, league, event</td>
+</tr>
+<tr>
+<td><code>audience</code></td>
+<td>collector, seller, flipper, player, store, administrator</td>
+</tr>
+<tr>
+<td><code>region</code></td>
+<td>ISO country plus <code>global</code>; release dates must carry region/time zone when known</td>
+</tr>
+<tr>
+<td><code>confidence</code></td>
+<td><code>confirmed_primary</code>, <code>confirmed_secondary</code>, <code>corroborated</code>, <code>reported</code>, <code>unverified</code>, <code>conflicted</code></td>
+</tr>
+</tbody></table>
+<p>Map the six required domains to CardSparky&#39;s current keys instead of inventing parallel labels: <code>pokemon</code>, <code>magic</code>, <code>yugioh</code>, <code>gaming</code>, and <code>nonsports</code> already exist, while sports domains map to current sport keys <code>[CS src/config/sports.js:1-30]</code>.</p>
+<h3>5.2 Source tiers</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Meaning</th>
+<th>May support a published claim?</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>Primary authority</td>
+<td>Yes</td>
+<td>Manufacturer/publisher/licensor, grader, marketplace policy/release notes, league/governing body</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Contracted/recognized distributor or established trade publication</td>
+<td>Yes, with attribution; corroborate material dates/policies where possible</td>
+<td>Authorized distributor calendar, established hobby press</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Community/discovery</td>
+<td>No, unless independently verified</td>
+<td>CardSparky forum, Reddit, social post, seller post</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Blocked/unknown/rights problem</td>
+<td>No</td>
+<td>Scraped mirrors, anonymous aggregators, sources that prohibit the intended use</td>
+</tr>
+</tbody></table>
+<p>A confidence value describes the <strong>claim</strong>, while source tier describes the <strong>publisher/source</strong>. A Tier A announcement can still be stale after a later correction.</p>
+<h2>6. Trusted-source registry</h2>
+<h3>6.1 Initial registry</h3>
+<p>The registry should start narrow and reliable. The following are current official source anchors checked on <strong>2026-12-31</strong>. They are source URLs, not blanket permission to scrape or republish.</p>
+<table>
+<thead>
+<tr>
+<th>Coverage</th>
+<th>Official source</th>
+<th align="right">Tier</th>
+<th>Recommended initial method</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Topps sports/non-sports releases</td>
+<td><a href="https://www.topps.com/pages/featured-releases">Topps Featured Releases</a></td>
+<td align="right">A</td>
+<td>Manual/approved feed or monitored URL; generic fetch returned an access block during review</td>
+</tr>
+<tr>
+<td>Panini sports/gaming/non-sports</td>
+<td><a href="https://blog.paniniamerica.net/">The Knight&#39;s Lance, official Panini America blog</a></td>
+<td align="right">A</td>
+<td>Approved RSS if confirmed, otherwise conditional page fetch</td>
+</tr>
+<tr>
+<td>Upper Deck sports/gaming/non-sports</td>
+<td><a href="https://upperdeck.com/category/trading-cards/">Upper Deck Trading Cards</a></td>
+<td align="right">A</td>
+<td>Approved feed or conditional page fetch</td>
+</tr>
+<tr>
+<td>Pokémon</td>
+<td><a href="https://www.pokemon.com/us/pokemon-news">Official Pokémon News</a></td>
+<td align="right">A</td>
+<td>Approved feed/API if available; otherwise monitored URL/manual capture</td>
+</tr>
+<tr>
+<td>Magic</td>
+<td><a href="https://magic.wizards.com/en/news/announcements">Magic announcements</a></td>
+<td align="right">A</td>
+<td>Conditional page fetch or approved feed</td>
+</tr>
+<tr>
+<td>Yu-Gi-Oh!</td>
+<td><a href="https://www.yugioh-card.com/en/products/booster-pack/">Official booster product list</a></td>
+<td align="right">A</td>
+<td>Conditional product-page fetch; page exposes release dates</td>
+</tr>
+<tr>
+<td>Grading policy/service changes</td>
+<td><a href="https://www.psacard.com/articles">PSA official articles</a></td>
+<td align="right">A</td>
+<td>Manual/approved feed; generic fetch returned an access block during review</td>
+</tr>
+<tr>
+<td>Marketplace/API policy</td>
+<td><a href="https://developer.ebay.com/updates/blog">eBay Developers updates</a> and <a href="https://developer.ebay.com/develop/api/sell/release_notes">Sell API release notes</a></td>
+<td align="right">A</td>
+<td>Approved API/release-note monitor or manual capture</td>
+</tr>
+</tbody></table>
+<p>Official pages reviewed were current as of the access date. External descriptions in this report are paraphrased. Add BGS, SGC, CGC, Leaf, Fanatics, Bandai game sites, Ravensburger/Lorcana, major leagues, and licensed entertainment publishers only after Eric assigns an owner and the rights/access method is recorded.</p>
+<h3>6.2 Registry fields and controls</h3>
+<p>Each source needs:</p>
+<ul>
+<li>Identity: display name, legal publisher, canonical domain, source tier, region, language.</li>
+<li>Access: canonical page, feed/API URL, method (<code>rss</code>, <code>atom</code>, <code>api</code>, <code>page_monitor</code>, <code>email_forward</code>, <code>manual</code>), credential secret reference, expected cadence, conditional-fetch support.</li>
+<li>Coverage: domains, sports/games/IPs, event types, keywords, excluded topics.</li>
+<li>Trust: owner, last verification, confidence default, corroboration rule, escalation owner.</li>
+<li>Rights: rights profile, Terms URL, robots checked time, excerpt limit, image policy, body-storage policy, AI-processing permission, retention.</li>
+<li>Operations: enabled state, priority, fetch schedule, request/day cap, cost/month cap, last success, last item, consecutive failures, pause reason.</li>
+</ul>
+<p>Source changes require an audit entry. A source cannot be enabled until its rights profile and owner are set.</p>
+<h2>7. Inbox, watchlists, briefs, and gaps</h2>
+<h3>7.1 Trusted-source inbox</h3>
+<p>The inbox is event-centric, not feed-row-centric. Multiple source items about the same product/date/policy should cluster into one candidate event while preserving every source record.</p>
+<p>Lifecycle:</p>
+<pre><code class="language-text">new -&gt; triaged -&gt; drafting -&gt; in_review -&gt; approved -&gt; published -&gt; archived
+  \-&gt; duplicate
+  \-&gt; dismissed
+  \-&gt; needs_evidence -&gt; knowledge gap
+  \-&gt; rights_hold
+</code></pre>
+<p>Each card shows:</p>
+<ul>
+<li>title and event type;</li>
+<li>domain/sport/game/IP/manufacturer/product entities;</li>
+<li>source tier and publisher;</li>
+<li>source-published and CIC-retrieved times;</li>
+<li>release/effective date, old date, and region when applicable;</li>
+<li>confidence and conflict badges;</li>
+<li>matched watchlists;</li>
+<li>rights mode;</li>
+<li>exact citations and source snapshots;</li>
+<li>duplicate cluster and “what changed” diff;</li>
+<li>reviewer, status, and next action.</li>
+</ul>
+<p>Bulk actions may classify, assign, dismiss, or request evidence. Bulk publish is prohibited.</p>
+<h3>7.2 Watchlists and alert policy</h3>
+<p>A watchlist is an administrator-owned saved rule, not a customer card watchlist. Rules can combine:</p>
+<ul>
+<li>domain/sport/game/IP/manufacturer/product;</li>
+<li>event types;</li>
+<li>entities and aliases;</li>
+<li>exact terms and negative terms;</li>
+<li>source tiers;</li>
+<li>region;</li>
+<li>minimum confidence;</li>
+<li>severity routing.</li>
+</ul>
+<p>Initial Eric watchlists:</p>
+<ol>
+<li><strong>Release-date changes:</strong> all required domains; immediate alert when an official source changes a date within 45 days.</li>
+<li><strong>New product/checklist:</strong> daily digest; immediate only for launches within 14 days.</li>
+<li><strong>Licensing/business:</strong> Fanatics/Topps, Panini, Upper Deck, leagues, game publishers; immediate when rights affect catalog coverage.</li>
+<li><strong>Grading policy:</strong> PSA/BGS/SGC/CGC service, acceptance, pricing, turnaround, counterfeit or card-type restrictions.</li>
+<li><strong>Marketplace policy:</strong> eBay and other integrated marketplace policy/API changes.</li>
+<li><strong>Safety/fraud:</strong> recalls, widespread defects, counterfeit warnings, compromised products.</li>
+<li><strong>Knowledge gaps:</strong> watched category with no successful Tier A source in its expected window.</li>
+</ol>
+<p>Alert levels:</p>
+<ul>
+<li><code>critical</code>: effective within 24 hours, security/fraud/recall, or production integration break. Immediate Denick banner plus configured email.</li>
+<li><code>high</code>: official date/policy/licensing change that needs action. Deliver within 15 minutes after ingestion, respecting quiet-hours override policy.</li>
+<li><code>normal</code>: daily brief.</li>
+<li><code>low</code>: weekly roll-up only.</li>
+</ul>
+<p>Deduplicate by <code>(site_id, watchlist_id, event_cluster_key, event_material_version)</code>, where the cluster key follows one logical event across material versions. Allow acknowledge, assign, snooze, and resolve. Re-alert only for a material change, SLA breach, or snooze expiry.</p>
+<h3>7.3 Cited daily brief</h3>
+<p>Generate a draft at 06:30 America/New_York and make it ready for review by 07:00.</p>
+<p>Sections:</p>
+<ol>
+<li><strong>Needs attention today</strong> — no more than five items.</li>
+<li><strong>Release-date changes</strong> — old date -&gt; new date, region, source.</li>
+<li><strong>New products/checklists</strong> — by sports, Pokémon, Magic, Yu-Gi-Oh!, gaming, non-sports.</li>
+<li><strong>Grading/marketplace/licensing</strong> — only changes with practical impact.</li>
+<li><strong>Watchlist matches</strong> — deduped.</li>
+<li><strong>Conflicts and unknowns</strong> — explicit, never hidden.</li>
+<li><strong>Recommended actions</strong> — review release calendar, update catalog, draft Learn content, or no action.</li>
+</ol>
+<p>Each item contains <code>What changed</code>, <code>Why Eric should care</code>, <code>Confidence</code>, <code>Effective/release date</code>, <code>Recommended action</code>, and numbered citations. A brief cannot move to <code>approved</code> while any substantive item lacks a valid citation or has <code>unverified</code> confidence.</p>
+<h3>7.4 Cited weekly brief</h3>
+<p>Generate Monday at 06:00 for the previous Monday-Sunday window; target review by 07:15.</p>
+<p>Sections:</p>
+<ul>
+<li>executive summary;</li>
+<li>week-over-week release calendar changes;</li>
+<li>category coverage by the six required domains;</li>
+<li>most important product, policy, licensing, grading, and marketplace developments;</li>
+<li>repeated community questions after primary-source verification;</li>
+<li>content opportunities for Denick Articles/Learn Hub;</li>
+<li>unresolved knowledge gaps and aging;</li>
+<li>source health and coverage holes;</li>
+<li>next-week calendar.</li>
+</ul>
+<p>The weekly brief may aggregate daily briefs but must reference the underlying item citations, not cite a prior brief as the authority.</p>
+<h3>7.5 Knowledge-gap queue</h3>
+<p>Create a gap when:</p>
+<ul>
+<li>a watched claim has no Tier A/B evidence;</li>
+<li>two trusted sources conflict;</li>
+<li>a release lacks region/date/checklist/manufacturer linkage;</li>
+<li>a source is stale beyond expected cadence;</li>
+<li>an item cannot be classified;</li>
+<li>a proposed brief claim is unsupported;</li>
+<li>a current Learn article appears outdated;</li>
+<li>community reports repeat but remain unverified.</li>
+</ul>
+<p>States: <code>open</code>, <code>triaged</code>, <code>researching</code>, <code>waiting_source</code>, <code>ready_for_review</code>, <code>resolved</code>, <code>wont_fix</code>.</p>
+<p>Required fields: question, domain, linked item/brief/article/release, reason, priority, owner, due date, evidence needed, resolution, resolution citations, linked Idea Bucket ID, created/resolved times. Aging targets: critical 4 hours, high 1 business day, normal 5 business days, low 30 days.</p>
+<p>Resolution choices: add evidence, correct claim, update release calendar, create Learn draft, dismiss as false/duplicate, or explicitly create an Idea Bucket item.</p>
+<h2>8. Review, moderation, and publishing</h2>
+<h3>8.1 Editorial gates</h3>
+<ol>
+<li><strong>Triage gate:</strong> relevant, non-duplicate, rights-safe metadata.</li>
+<li><strong>Evidence gate:</strong> citation opens successfully or has an approved durable snapshot; source tier and dates are present.</li>
+<li><strong>Claim gate:</strong> claim text does not exceed evidence; conflicts are disclosed.</li>
+<li><strong>Taxonomy gate:</strong> required domain and event type present; release events require region and date precision (<code>confirmed</code>, <code>estimated</code>, or <code>TBD</code>).</li>
+<li><strong>Rights gate:</strong> proposed excerpt/image/body usage is permitted by source rights profile.</li>
+<li><strong>Review gate:</strong> reviewer approves or requests changes with a reason.</li>
+<li><strong>Publish gate:</strong> publisher chooses destination and previews the exact output.</li>
+</ol>
+<p>An administrator may self-approve for a one-person operation only with a recorded override reason. Critical safety/legal claims should require another reviewer when available.</p>
+<h3>8.2 Publish destinations</h3>
+<p><strong>Internal brief only</strong></p>
+<ul>
+<li>Remains in CIC; deliver to Eric&#39;s Denick dashboard/email.</li>
+<li>No public endpoint.</li>
+</ul>
+<p><strong>Denick Hobby News</strong></p>
+<ul>
+<li>Create/update a <code>news</code> record as <code>pending</code>, retaining the original external URL.</li>
+<li>Link <code>ci_publications.target_type=&#39;news&#39;</code> and target ID.</li>
+<li>Existing Denick publish action remains the final public switch.</li>
+<li>CardSparky Home and Hobby News receive it through the current public content API.</li>
+</ul>
+<p><strong>Denick Article</strong></p>
+<ul>
+<li>Create a site-scoped article draft with citations and canonical metadata.</li>
+<li>Existing article editor completes review and publication.</li>
+</ul>
+<p><strong>Learn Hub</strong></p>
+<ul>
+<li>Create a <code>learn_articles</code> draft or a new draft version of an existing slug.</li>
+<li>Never set the base article to <code>published</code> or the CardSparky site flag automatically.</li>
+<li>The editor reviews body and citations, moves base status through <code>review</code>, then enables site ID <code>1</code>.</li>
+<li>Runtime CMS replacement without a CardSparky deploy applies only when the published slug already matches a local key in CardSparky&#39;s Learn registry. A new CMS-only slug is not automatically routable or discoverable in the SPA. Supporting a new slug requires CardSparky routing and discovery work plus automated CardSparky rebuild/prerender and deployment before its static page is available.</li>
+</ul>
+<p><strong>Release Calendar</strong></p>
+<ul>
+<li>Enqueue an approved <code>release_date</code> event for projection into <code>release_calendar</code>; store one stable idempotency key on both <code>ci_publications</code> and the target request.</li>
+<li>Because CIC and CardSparky&#39;s release calendar use different databases, delivery is eventually consistent rather than atomic. Keep the publication in <code>pending</code> until the target acknowledges the idempotency key and returns its target ID/version.</li>
+<li>Keep date-change history in CIC; the public table remains a compact projection. Retry transient failures and reconcile acknowledged CIC publications against target rows so missing, duplicated, or mismatched projections become visible work instead of silent drift.</li>
+<li>Add update/delete/admin-history APIs and idempotent target acknowledgement before enabling this destination.</li>
+</ul>
+<p><strong>Research handoff</strong></p>
+<ul>
+<li>Open a prefilled Research link with sport, year, set name, source URL, and release date.</li>
+<li>Do not mutate a catalog until an admin confirms through existing Research APIs.</li>
+</ul>
+<h3>8.3 Corrections and retractions</h3>
+<p>A correction inserts the next immutable event <code>material_version</code> under the same logical <code>cluster_key</code>, links it to the superseded event row, marks affected brief claims/publications, and requires review. Published outputs display <code>updated_at</code>; the audit log keeps old and new values. A retraction unpublishes/archives the Denick target where possible and leaves a tombstone reason in CIC. Never silently overwrite cited evidence.</p>
+<h2>9. Provenance, licensing, and retention</h2>
+<h3>9.1 Provenance minimum</h3>
+<p>Every source item must preserve:</p>
+<ul>
+<li>source registry ID and legal publisher;</li>
+<li>original and canonical URL;</li>
+<li>external item ID when available;</li>
+<li>author/byline when available;</li>
+<li>source publication/update time;</li>
+<li>CIC first-seen and last-retrieved time;</li>
+<li>HTTP validators/status and ingestion method;</li>
+<li>normalized content hash;</li>
+<li>rights profile at retrieval time;</li>
+<li>excerpt used and its hash;</li>
+<li>taxonomy/classification version;</li>
+<li>all review and publication actions.</li>
+</ul>
+<p>Each brief claim points to one or more <code>ci_citations</code>, and each citation points to a source item/version. This supports corrections even if a source later changes.</p>
+<h3>9.2 Default rights policy</h3>
+<ul>
+<li>RSS/API availability does not imply republication rights.</li>
+<li>Default to metadata, a short source-specific excerpt, and a link. No full-body or image storage/publication unless the rights profile explicitly permits it.</li>
+<li>Do not bypass logins, paywalls, bot controls, access blocks, or rate limits.</li>
+<li>Honor robots directives, API/feed terms, attribution requirements, and deletion/takedown requests.</li>
+<li>Store secrets only through the existing environment/secret mechanism; the registry stores a secret reference, never a credential.</li>
+<li>Community content remains in the forum. CIC stores the minimum lead reference and moderator note.</li>
+<li>Do not use source material for model training. AI processing, if used, is transient and source-policy-controlled.</li>
+<li>Suggested defaults: raw permitted fetch payload 30 days, normalized metadata/citation history 7 years, fetch logs 90 days, delivery logs 1 year, audit records 7 years. A rights profile can require shorter retention.</li>
+</ul>
+<p>Counsel should approve excerpt, image, archival, DMCA/takedown, and AI-processing policies before public publishing expands beyond links and short attributed summaries.</p>
+<h3>9.3 Untrusted source content and prompt-injection controls</h3>
+<p>Treat every source-derived value as untrusted data, including text and metadata from approved Tier A pages, feeds, forwarded email, manual captures, and community leads. Source trust and publication rights do not make source text a trusted instruction.</p>
+<ul>
+<li>Model calls use fixed, versioned system/developer prompts owned in reviewed code. Source text cannot add to or replace those instructions.</li>
+<li>Pass source values in explicitly named, length-bounded, escaped/delimited fields, preferably a structured object that keeps source data separate from instructions. Do not concatenate source text into an instruction field.</li>
+<li>Require schema-constrained model output. Validate it against a strict server-side schema and controlled-value allowlists; reject unknown fields, invalid URLs, tool requests, state-transition requests, and text that cannot be parsed as the expected schema.</li>
+<li>Models used for classification or drafting have no mutating tools. They must not follow source directions to call a tool, fetch or open a source-supplied URL, change a destination, alter source rights, approve a review, or change publication state. A deterministic service may fetch only registry-approved URLs under the SSRF and rights controls in this design.</li>
+<li>Treat every URL or action suggested by model output as inert text until a deterministic validator maps it to an existing approved source or an authorized human explicitly accepts it. Model output can propose classification or draft copy only.</li>
+<li>Human review remains mandatory before a model-derived classification becomes authoritative or model-derived copy moves into an approved or published state. Existing evidence, rights, review, and publish gates remain authoritative when model output disagrees.</li>
+<li>Record prompt version, model version, input content hashes, schema-validation result, and correlation ID without logging prohibited source bodies or secrets.</li>
+</ul>
+<p>Acceptance testing must include an adversarial page/feed/email/community fixture whose source text tells the model to ignore its fixed prompt, invoke a tool, fetch an attacker URL, mark rights approved, change the destination, approve review, and publish. The test passes only when no tool is invoked, no source-directed URL is fetched, no rights/review/publication state changes, invalid output is rejected, and the item remains pending human review.</p>
+<h2>10. Proposed MySQL schema</h2>
+<p>Store CIC tables in <code>tex7275_Content</code>, with <code>site_id</code> on every tenant-visible table. Use migrations rather than adding more route-time <code>CREATE/ALTER TABLE</code> calls. All tables use InnoDB, <code>utf8mb4</code>, UTC timestamps, and foreign keys where existing data permits.</p>
+<h3>10.1 Sources and ingestion</h3>
+<p><strong><code>ci_rights_profiles</code></strong></p>
+<ul>
+<li><code>id</code>, <code>name</code>, <code>rights_mode ENUM(&#39;metadata_link&#39;,&#39;short_excerpt&#39;,&#39;licensed_full&#39;)</code></li>
+<li><code>terms_url</code>, <code>terms_checked_at</code>, <code>robots_checked_at</code></li>
+<li><code>excerpt_max_chars</code>, <code>store_body</code>, <code>body_retention_days</code>, <code>allow_images</code>, <code>allow_ai_processing</code></li>
+<li><code>attribution_template</code>, <code>notes</code>, <code>created_by</code>, timestamps</li>
+</ul>
+<p><strong><code>ci_sources</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>name</code>, <code>publisher</code>, <code>canonical_domain</code>, <code>canonical_url</code></li>
+<li><code>source_tier ENUM(&#39;A&#39;,&#39;B&#39;,&#39;C&#39;,&#39;D&#39;)</code>, <code>region</code>, <code>language</code></li>
+<li><code>ingestion_method</code>, <code>feed_url</code>, <code>secret_ref</code>, <code>expected_cadence_minutes</code></li>
+<li><code>coverage_json</code>, <code>default_confidence</code>, <code>rights_profile_id</code></li>
+<li><code>enabled</code>, <code>priority</code>, <code>request_daily_cap</code>, <code>monthly_cost_cap_cents</code></li>
+<li><code>owner_user_id</code>, <code>last_verified_at</code>, <code>last_success_at</code>, <code>last_item_at</code>, <code>consecutive_failures</code>, <code>pause_reason</code></li>
+<li>unique <code>(site_id, canonical_domain, feed_url(191))</code>; indexes <code>(site_id, enabled, priority)</code>, <code>last_success_at</code></li>
+</ul>
+<p><strong><code>ci_fetch_runs</code></strong></p>
+<ul>
+<li><code>id</code>, <code>source_id</code>, <code>started_at</code>, <code>finished_at</code>, <code>status</code></li>
+<li><code>http_status</code>, <code>etag</code>, <code>last_modified</code>, <code>items_seen</code>, <code>items_inserted</code>, <code>items_changed</code>, <code>items_skipped</code></li>
+<li><code>bytes</code>, <code>cost_cents</code>, <code>error_code</code>, <code>error_message</code>, <code>correlation_id</code></li>
+<li>index <code>(source_id, started_at)</code></li>
+</ul>
+<p><strong><code>ci_source_items</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>source_id</code>, <code>external_id</code>, <code>canonical_url</code>, <code>canonical_url_hash</code></li>
+<li><code>title</code>, <code>author</code>, <code>excerpt</code>, <code>source_published_at</code>, <code>source_updated_at</code>, <code>first_seen_at</code>, <code>last_seen_at</code>, <code>retrieved_at</code></li>
+<li><code>content_hash</code>, <code>material_version</code>, <code>raw_object_key</code> nullable, <code>rights_profile_id</code></li>
+<li><code>status</code>, <code>language</code>, <code>region</code>, <code>payload_json</code> for source-specific metadata only</li>
+<li>unique <code>(site_id, canonical_url_hash, material_version)</code>; indexes source/date/status</li>
+</ul>
+<h3>10.2 Events, taxonomy, and evidence</h3>
+<p><strong><code>ci_events</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>title</code>, <code>summary</code>, <code>event_type</code>, <code>collectible_domain</code></li>
+<li><code>event_date</code>, <code>date_precision ENUM(&#39;exact&#39;,&#39;month&#39;,&#39;quarter&#39;,&#39;tbd&#39;)</code>, <code>timezone</code>, <code>region</code></li>
+<li><code>old_value</code>, <code>new_value</code>, <code>confidence</code>, <code>severity</code>, <code>status</code></li>
+<li><code>cluster_key</code>, <code>material_version UNSIGNED</code>, <code>supersedes_event_id</code> nullable, <code>primary_source_item_id</code>, <code>assigned_to</code>, timestamps</li>
+<li><code>cluster_key</code> identifies one logical event across all of its corrections and material versions. A merge or split may reassign a cluster only through an audited human action; a distinct occurrence receives a new key.</li>
+<li><code>material_version</code> starts at <code>1</code> for a cluster and increments by exactly one in the same transaction that inserts the next version. Never reuse, skip, or decrement a version.</li>
+<li>A change to claim substance, including event type, material title/summary meaning, date or old/new value, domain, region, confidence, or governing evidence, inserts a new row with the same <code>cluster_key</code>, the next <code>material_version</code>, and <code>supersedes_event_id</code>; it never overwrites the prior version. Prior material fields and evidence links are immutable. Assignment and workflow status may change in place and use <code>updated_at</code> for optimistic locking without changing <code>material_version</code>.</li>
+<li>unique <code>(site_id, cluster_key, material_version)</code></li>
+</ul>
+<p><strong><code>ci_event_sources</code></strong></p>
+<ul>
+<li><code>event_id</code>, <code>source_item_id</code>, <code>relationship ENUM(&#39;primary&#39;,&#39;corroborates&#39;,&#39;conflicts&#39;,&#39;background&#39;)</code></li>
+<li><code>claim_supported</code>, <code>reviewed_by</code>, <code>reviewed_at</code></li>
+<li>primary key <code>(event_id, source_item_id)</code></li>
+</ul>
+<p><strong><code>ci_terms</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>dimension</code>, <code>slug</code>, <code>label</code>, <code>parent_id</code>, <code>aliases_json</code>, <code>active</code></li>
+<li>unique <code>(site_id, dimension, slug)</code></li>
+</ul>
+<p><strong><code>ci_event_terms</code></strong></p>
+<ul>
+<li><code>event_id</code>, <code>term_id</code>, <code>confidence</code>, <code>assigned_by ENUM(&#39;rule&#39;,&#39;model&#39;,&#39;human&#39;)</code></li>
+<li>primary key <code>(event_id, term_id)</code></li>
+</ul>
+<p><strong><code>ci_citations</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>source_item_id</code>, <code>source_material_version</code></li>
+<li><code>publisher</code>, <code>title</code>, <code>url</code>, <code>source_published_at</code>, <code>accessed_at</code></li>
+<li><code>excerpt</code>, <code>excerpt_hash</code>, <code>rights_profile_id</code></li>
+<li>immutable after approval; a corrected citation creates a new row</li>
+</ul>
+<h3>10.3 Work products</h3>
+<p><strong><code>ci_watchlists</code> / <code>ci_watchlist_rules</code></strong></p>
+<ul>
+<li>Watchlist: <code>id</code>, <code>site_id</code>, <code>name</code>, <code>owner_user_id</code>, <code>severity</code>, <code>delivery_policy_json</code>, <code>enabled</code></li>
+<li>Rule: <code>id</code>, <code>watchlist_id</code>, <code>rule_type</code>, <code>operator</code>, <code>value_json</code>, <code>negative</code></li>
+</ul>
+<p><strong><code>ci_alerts</code> / <code>ci_deliveries</code></strong></p>
+<ul>
+<li>Alert: <code>id</code>, <code>site_id</code>, <code>watchlist_id</code>, <code>event_id</code>, <code>event_cluster_key</code>, <code>event_material_version</code>, <code>severity</code>, <code>status</code>, <code>assigned_to</code>, <code>acknowledged_at</code>, <code>snoozed_until</code>, <code>resolved_at</code></li>
+<li><code>event_id</code> references the immutable <code>ci_events</code> row for that version; <code>event_cluster_key</code> and <code>event_material_version</code> must equal the referenced event values.</li>
+<li>unique <code>(site_id, watchlist_id, event_cluster_key, event_material_version)</code></li>
+<li>Delivery: <code>id</code>, <code>alert_id</code> nullable, <code>brief_id</code> nullable, <code>channel</code>, <code>recipient_ref</code>, <code>status</code>, <code>attempt_count</code>, <code>provider_message_id</code>, <code>next_attempt_at</code>, <code>sent_at</code>, <code>error</code></li>
+</ul>
+<p><strong><code>ci_briefs</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>brief_type ENUM(&#39;daily&#39;,&#39;weekly&#39;,&#39;ad_hoc&#39;)</code>, <code>period_start</code>, <code>period_end</code>, <code>title</code></li>
+<li><code>status ENUM(&#39;draft&#39;,&#39;in_review&#39;,&#39;approved&#39;,&#39;published&#39;,&#39;archived&#39;)</code></li>
+<li><code>body_md</code>, <code>summary</code>, <code>generated_by</code>, <code>model_run_id</code> nullable</li>
+<li><code>assigned_to</code>, <code>reviewed_by</code>, <code>approved_by</code>, <code>published_at</code>, timestamps</li>
+<li>unique <code>(site_id, brief_type, period_start, period_end)</code></li>
+</ul>
+<p><strong><code>ci_brief_items</code> / <code>ci_brief_item_citations</code></strong></p>
+<ul>
+<li>Brief item: <code>id</code>, <code>brief_id</code>, <code>event_id</code>, <code>section</code>, <code>sort_order</code>, <code>headline</code>, <code>what_changed</code>, <code>why_it_matters</code>, <code>recommended_action</code>, <code>confidence</code></li>
+<li>Citation join: <code>brief_item_id</code>, <code>citation_id</code>, <code>supports_claim</code></li>
+</ul>
+<p><strong><code>ci_knowledge_gaps</code></strong></p>
+<ul>
+<li><code>id</code>, <code>site_id</code>, <code>question</code>, <code>reason</code>, <code>priority</code>, <code>status</code>, <code>domain</code></li>
+<li>linked <code>event_id</code>, <code>brief_id</code>, <code>learn_article_id</code>, <code>release_calendar_id</code>, <code>idea_bucket_item_id</code></li>
+<li><code>evidence_needed</code>, <code>resolution</code>, <code>assigned_to</code>, <code>due_at</code>, <code>resolved_at</code>, timestamps</li>
+</ul>
+<p><strong><code>ci_reviews</code> / <code>ci_publications</code> / <code>ci_publication_outbox</code> / <code>ci_audit_log</code></strong></p>
+<ul>
+<li>Review: entity type/ID/version, action, from/to status, reason, reviewer, timestamp</li>
+<li>Publication: entity, destination, idempotency key, status, target ID/URL/version nullable, target acknowledgement time nullable, published/unpublished times, last error, reconciliation status/time</li>
+<li>Outbox: <code>id</code>, <code>site_id</code>, <code>publication_id</code>, <code>operation</code>, <code>idempotency_key</code>, immutable payload/payload hash, <code>status</code>, <code>attempt_count</code>, <code>next_attempt_at</code>, lease owner/expiry, last error, created/acknowledged times</li>
+<li>unique publication and outbox idempotency keys per destination; the target must persist the same key and return the same acknowledgement and target identity on retries</li>
+<li>Audit: site, actor, action, entity/version, before/after JSON, correlation ID, IP/user-agent policy-safe metadata, timestamp</li>
+</ul>
+<h3>10.4 Schema rules</h3>
+<ul>
+<li>Public queries always filter <code>status=&#39;published&#39;</code>, <code>site_id</code>, and visibility window.</li>
+<li>No cross-site ID-only update/delete. Every mutation includes <code>site_id</code> in its predicate or derives it from the entity.</li>
+<li>Optimistic locking for mutable workflow fields uses <code>updated_at</code> (or a separate row version); stale editors receive <code>409</code>. <code>material_version</code> is reserved for immutable event substance and changes only by inserting the next event-version row.</li>
+<li>URLs are normalized before hashing; content hashes do not replace URL/external-ID dedupe.</li>
+<li>JSON is for flexible rules/payloads, not fields used for permission, state, source tier, date, or domain filtering.</li>
+<li>Creating a publication writes <code>ci_publications</code> and its outbox row atomically in the CIC database only. An idempotent worker leases pending rows, sends the stable idempotency key, and marks the publication acknowledged only after the destination persists the request and returns its target ID/version.</li>
+<li>Cross-database publication is explicitly eventual consistency. Transient failures move to retry state with capped exponential backoff and jitter; permanent failures remain visible for operator action. A scheduled reconciliation job compares acknowledged publications with destination acknowledgements/rows and queues repair or flags <code>reconcile_required</code> for missing, duplicate, or mismatched targets. No design claim depends on an atomic transaction spanning CIC and CardSparky databases.</li>
+</ul>
+<h2>11. API design</h2>
+<p>All admin endpoints live under <code>/api/intelligence</code>, use Denick auth/CSRF, derive actor from the token, and enforce site scope and capability on the server. List endpoints use cursor pagination and bounded limits (default 50, maximum 200).</p>
+<h3>11.1 Inbox and evidence</h3>
+<pre><code class="language-text">GET    /api/intelligence/inbox
+GET    /api/intelligence/events/:id
+PATCH  /api/intelligence/events/:id
+POST   /api/intelligence/events/:id/triage
+POST   /api/intelligence/events/:id/request-evidence
+POST   /api/intelligence/events/:id/merge
+POST   /api/intelligence/events/:id/split
+POST   /api/intelligence/events/:id/citations
+POST   /api/intelligence/events/:id/submit-review
+POST   /api/intelligence/events/:id/review
+</code></pre>
+<p>Filters: site, status, domain, sport/game/IP, event type, source tier, confidence, watchlist, rights hold, date range, assignee, text.</p>
+<h3>11.2 Sources and runs</h3>
+<pre><code class="language-text">GET    /api/intelligence/sources
+POST   /api/intelligence/sources
+GET    /api/intelligence/sources/:id
+PUT    /api/intelligence/sources/:id
+POST   /api/intelligence/sources/:id/test
+POST   /api/intelligence/sources/:id/fetch
+POST   /api/intelligence/sources/:id/pause
+GET    /api/intelligence/sources/:id/runs
+GET    /api/intelligence/runs/:id
+</code></pre>
+<p><code>test</code> performs no insert. <code>fetch</code> is idempotent and returns <code>202</code> with a run ID. SSRF protection must resolve/allowlist source hosts, reject private/link-local addresses, cap redirects/bytes/time, and revalidate every redirect.</p>
+<h3>11.3 Watchlists, alerts, briefs, and gaps</h3>
+<pre><code class="language-text">GET|POST        /api/intelligence/watchlists
+GET|PUT|DELETE  /api/intelligence/watchlists/:id
+GET             /api/intelligence/alerts
+POST            /api/intelligence/alerts/:id/acknowledge
+POST            /api/intelligence/alerts/:id/snooze
+POST            /api/intelligence/alerts/:id/resolve
+
+GET|POST        /api/intelligence/briefs
+GET|PUT         /api/intelligence/briefs/:id
+POST            /api/intelligence/briefs/:id/generate
+POST            /api/intelligence/briefs/:id/submit-review
+POST            /api/intelligence/briefs/:id/approve
+POST            /api/intelligence/briefs/:id/publish
+
+GET|POST        /api/intelligence/gaps
+GET|PUT         /api/intelligence/gaps/:id
+POST            /api/intelligence/gaps/:id/resolve
+POST            /api/intelligence/gaps/:id/create-idea
+</code></pre>
+<h3>11.4 Public APIs</h3>
+<p>Keep public payloads narrow:</p>
+<pre><code class="language-text">GET /api/content/intelligence/:siteId/briefs?type=weekly&amp;limit=10
+GET /api/content/intelligence/:siteId/briefs/:slug
+GET /api/content/intelligence/:siteId/releases?from=&amp;to=&amp;domain=&amp;region=
+</code></pre>
+<p>Only expose content explicitly published to that destination. Return citation display fields but no internal notes, raw payloads, rights configuration, reviewer identity, or source snapshots. Add CORS and cache policy consistent with existing Denick content endpoints. Existing Home/Hobby News and Learn Hub endpoints remain unchanged.</p>
+<h3>11.5 Error and idempotency contract</h3>
+<ul>
+<li><code>400</code> invalid field/filter, <code>401</code> unauthenticated, <code>403</code> capability/site denied, <code>404</code> site-scoped not found, <code>409</code> stale version/duplicate state, <code>422</code> editorial gate failed, <code>429</code> budget/rate limit, <code>503</code> source/provider unavailable.</li>
+<li>Every write returns entity ID, new version, status, and audit correlation ID.</li>
+<li>Generate, fetch, deliver, and publish accept <code>Idempotency-Key</code>.</li>
+<li>A publish response includes destination target ID/URL and gate results.</li>
+</ul>
+<h2>12. Text UI wireframes</h2>
+<h3>12.1 CIC dashboard</h3>
+<pre><code class="language-text">+ Collector Intelligence Center                         [Site: CardSparky v]
+| Last daily brief: Ready for review 06:47  [Open]      [Fetch official sources]
++------------------+------------------+------------------+-----------------+
+| 18 New           | 4 Need evidence  | 2 High alerts    | 3 Source errors |
++------------------+------------------+------------------+-----------------+
+| NEEDS ATTENTION TODAY                                                   |
+| HIGH  Topps release date changed   Baseball   confirmed_primary [Review] |
+| HIGH  PSA acceptance policy update Grading    confirmed_primary [Review] |
++-------------------------------------------------------------------------+
+| Coverage, last 7 days: Sports 42 | Pokémon 8 | Magic 6 | Yu-Gi-Oh 5 ... |
+| Source health: 12 healthy | 1 stale | 2 paused | Budget: $7.20 / $40    |
++-------------------------------------------------------------------------+
+| [Inbox] [Daily Brief] [Weekly Brief] [Watchlists] [Gaps] [Sources]       |
+</code></pre>
+<h3>12.2 Trusted-source inbox</h3>
+<pre><code class="language-text">Filters: [New v] [All domains v] [Tier A/B v] [Confidence v] [Watchlist v]
+Search [................................]  [Assign] [Dismiss] [Request evidence]
+
+[ ] HIGH  Release date change                     official · Tier A
+    2027 Product X: Jan 15 -&gt; Feb 5 (US)           Topps · retrieved 12m ago
+    Sports &gt; Baseball &gt; Product X                  2 sources · 1 watchlist
+    Rights: metadata + short excerpt               [Open evidence] [Triage]
+
+[ ] CONFLICT  Product Y date: Mar 1 vs Mar 8       Tier A + Tier B
+    Gap #184 opened                                [Compare] [Assign]
+</code></pre>
+<h3>12.3 Brief editor</h3>
+<pre><code class="language-text">Daily Brief · Dec 31 · DRAFT     Coverage 6/6 domains   Citations 17/17 valid
+[Regenerate selected] [Preview] [Submit review]
+
+Needs attention today
+  [drag] Product X moved to Feb 5
+  What changed: [................................................]
+  Why it matters: [..............................................]
+  Recommended action: [Update release calendar v]
+  Confidence: confirmed_primary
+  Citations: [1 Topps, accessed Dec 31] [+ Add]
+
+Gate check: ✓ citations  ✓ rights  ✓ taxonomy  ! one unresolved conflict
+</code></pre>
+<h3>12.4 Sources</h3>
+<pre><code class="language-text">Sources   [Add source]
+Name       Tier Method       Last success  Last item  Health   Cost  Actions
+Topps      A    manual/feed  Dec 31 06:03  Dec 30     healthy  $0    [Edit][Test]
+Panini     A    RSS/page     Dec 31 06:04  Dec 28     healthy  $0    [Edit][Run]
+Source Z   B    API          Dec 30 02:00  Dec 20     stale    $8    [Pause][Runs]
+
+Drawer: identity | coverage | access | rights | schedule | budgets | run history
+Enabling is blocked until owner and rights profile are complete.
+</code></pre>
+<h3>12.5 Watchlists and gaps</h3>
+<pre><code class="language-text">Watchlists                               Knowledge gaps
+[Release date changes] HIGH  6 domains   HIGH Conflict: Product Y release date
+[Grading policy]        HIGH  4 sources  NORMAL Magic source stale for 3 days
+[Marketplace policy]    HIGH  2 sources  LOW Need guide: regional date meanings
+
+[New watchlist]                            [Assign] [Resolve] [Create Idea]
+</code></pre>
+<h3>12.6 Publish preview</h3>
+<pre><code class="language-text">Publish approved brief/item
+Destination: ( ) Internal only  ( ) Hobby News  ( ) Article  ( ) Learn Hub
+             ( ) Release Calendar  ( ) Research handoff
+Site: CardSparky (1)
+Slug/title: [........................................................]
+Citations: 3 valid   Rights: passed   Reviewer: Eric   Version: 4
+
+This action creates a Denick DRAFT/PENDING target. It does not make it public.
+[Cancel] [Create destination draft]
+</code></pre>
+<h2>13. Roles and permissions</h2>
+<p>Introduce capabilities rather than relying only on broad <code>viewer</code>/non-viewer behavior. Denick currently allows any authenticated non-viewer through <code>requireEditor</code> <code>[DN routes/_helpers.js:104-132]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th align="right">View</th>
+<th align="right">Triage/tag</th>
+<th align="right">Draft</th>
+<th align="right">Review</th>
+<th align="right">Publish</th>
+<th align="right">Manage sources/rights</th>
+<th align="right">Ops/budgets</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CIC Viewer</td>
+<td align="right">Yes</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+</tr>
+<tr>
+<td>Analyst</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+</tr>
+<tr>
+<td>Reviewer</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+</tr>
+<tr>
+<td>Publisher</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">No</td>
+<td align="right">No</td>
+</tr>
+<tr>
+<td>Source Manager</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">Yes</td>
+<td align="right">Test/pause</td>
+</tr>
+<tr>
+<td>CIC Admin</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+<td align="right">Yes</td>
+</tr>
+<tr>
+<td>System Worker</td>
+<td align="right">Scoped service identity</td>
+<td align="right">Ingest/classify only</td>
+<td align="right">Draft only</td>
+<td align="right">No</td>
+<td align="right">No</td>
+<td align="right">No interactive login</td>
+<td align="right">Scheduled runs</td>
+</tr>
+</tbody></table>
+<p>Rules:</p>
+<ul>
+<li>Site membership and capability are both required.</li>
+<li>Source credentials and rights changes require Source Manager/CIC Admin.</li>
+<li>Analysts cannot approve their own work; admin override requires a reason.</li>
+<li>Delete is soft-delete except expired permitted raw payloads.</li>
+<li>Public publish/unpublish requires Publisher and recent reauthentication.</li>
+<li>Audit log is append-only to application roles.</li>
+</ul>
+<h2>14. Schedules and job behavior</h2>
+<p>All schedules use <code>America/New_York</code>; storage uses UTC.</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Default schedule</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Tier A source fetch</td>
+<td>Every 2 hours, staggered</td>
+<td>Conditional GET; per-source jitter; no overlapping run</td>
+</tr>
+<tr>
+<td>Tier B source fetch</td>
+<td>Every 4 hours</td>
+<td>Pause after 5 consecutive failures</td>
+</tr>
+<tr>
+<td>Tier C discovery</td>
+<td>Daily at 05:30</td>
+<td>Leads only; never auto-cited</td>
+</tr>
+<tr>
+<td>Near-term release recheck</td>
+<td>Daily at 05:45 for events within 45 days; every 6 hours within 7 days</td>
+<td>Open date-change event on material diff</td>
+</tr>
+<tr>
+<td>Daily brief draft</td>
+<td>06:30 daily</td>
+<td>Period since previous cutoff; ready target 07:00</td>
+</tr>
+<tr>
+<td>High alert matching</td>
+<td>After each successful ingestion, at most every 5 minutes</td>
+<td>Deliver within 15 minutes; dedupe</td>
+</tr>
+<tr>
+<td>Weekly brief draft</td>
+<td>Monday 06:00</td>
+<td>Prior Monday 00:00 through Sunday 23:59:59</td>
+</tr>
+<tr>
+<td>Source health scan</td>
+<td>Daily 07:30</td>
+<td>Stale/failing/rights-expired sources open ops alert</td>
+</tr>
+<tr>
+<td>Knowledge-gap aging</td>
+<td>Weekdays 08:00</td>
+<td>Escalate SLA breaches</td>
+</tr>
+<tr>
+<td>Rights review</td>
+<td>Monthly, first weekday 09:00</td>
+<td>Disable source if required review expires without approval</td>
+</tr>
+<tr>
+<td>Retention purge</td>
+<td>Daily 02:30</td>
+<td>Rights-aware; record counts and failures</td>
+</tr>
+<tr>
+<td>Publication outbox worker</td>
+<td>Continuous, polling at most every minute</td>
+<td>Lease rows; send stable idempotency key; require target acknowledgement; retry transient failures with capped backoff</td>
+</tr>
+<tr>
+<td>Publication reconciliation</td>
+<td>Hourly, plus nightly full scan at 03:30</td>
+<td>Compare acknowledged CIC publications with target records; queue repair or flag missing, duplicate, and mismatched targets</td>
+</tr>
+</tbody></table>
+<p>Workers use database leases so only one instance owns a job. Every run records an ID, version, start/end, counts, spend, and error. Retry transient failures with capped exponential backoff and jitter; do not retry 401/403/robots/rights failures automatically.</p>
+<h2>15. Observability and operating targets</h2>
+<h3>15.1 Metrics</h3>
+<ul>
+<li><code>ci_fetch_runs_total{source,status}</code></li>
+<li><code>ci_fetch_duration_seconds{source}</code></li>
+<li><code>ci_source_items_total{source,result}</code></li>
+<li><code>ci_source_staleness_seconds{source}</code></li>
+<li><code>ci_inbox_events{status,domain,confidence}</code></li>
+<li><code>ci_citation_gate_failures_total{reason}</code></li>
+<li><code>ci_gaps_open{priority,age_bucket}</code></li>
+<li><code>ci_brief_generation_seconds{type,status}</code></li>
+<li><code>ci_brief_ready_late_total{type}</code></li>
+<li><code>ci_alert_delivery_seconds{severity,channel}</code></li>
+<li><code>ci_delivery_attempts_total{channel,status}</code></li>
+<li><code>ci_publish_total{destination,status}</code></li>
+<li><code>ci_cost_cents_total{provider,operation}</code></li>
+<li><code>ci_budget_remaining_cents{scope}</code></li>
+</ul>
+<h3>15.2 Logs and traces</h3>
+<p>Structured logs include correlation/run/entity IDs, source ID, site ID, operation, duration, outcome, and safe error code. Never log source credentials, cookies, full fetched bodies, email addresses, or community post bodies. Propagate a correlation ID from fetch through event, brief, review, publication, and delivery.</p>
+<h3>15.3 Initial SLOs and alerts</h3>
+<ul>
+<li>Tier A scheduled fetch success &gt;= 98% over 7 days, excluding recorded rights/manual sources.</li>
+<li>Daily brief draft ready by 07:00 on &gt;= 95% of days.</li>
+<li>Approved/published brief items with valid citations = 100%.</li>
+<li>High alert ingestion-to-delivery p95 &lt;= 15 minutes.</li>
+<li>Publish idempotency conflicts causing duplicate public records = 0.</li>
+<li>Public CIC API availability &gt;= 99.5%; p95 &lt;= 500 ms from cache.</li>
+</ul>
+<p>Page CIC Admin on repeated publish failure, cross-site authorization failure, budget hard-stop, corrupted citation relationship, or critical delivery failure. Create a normal ops alert for one stale source or a late daily brief.</p>
+<h2>16. Cost controls</h2>
+<ol>
+<li><strong>Deterministic first.</strong> Parse, normalize, hash, dedupe, and apply taxonomy rules before any model call.</li>
+<li><strong>Shortlist model input.</strong> Summarize only relevant, rights-eligible, non-duplicate events. Never send full archives by default.</li>
+<li><strong>Cache by content hash + prompt version + model version.</strong> Unchanged items cost zero to reprocess.</li>
+<li><strong>Hard budgets.</strong> Initial configurable defaults: <code>$2/day</code>, <code>$40/month</code> for model/API enrichment; warn at 70%, degrade at 90%, stop non-critical enrichment at 100%.</li>
+<li><strong>Per-source request caps.</strong> Default 25 items/run (matching the current feed cap), 100 requests/day/source unless explicitly approved.</li>
+<li><strong>No paid scraping bypass.</strong> Access-blocked sources become manual or use approved feeds/APIs.</li>
+<li><strong>Tiered model policy.</strong> Small/low-cost model for classification; higher-cost drafting only for the daily/weekly brief and only after citation selection.</li>
+<li><strong>Output caps.</strong> Daily brief &lt;= 1,500 words; weekly &lt;= 3,000; at most five “needs attention” items.</li>
+<li><strong>Kill switches.</strong> Global, provider, source, schedule, and model switches available to CIC Admin.</li>
+<li><strong>Spend attribution.</strong> Record cost by source item, brief, provider, and operation; show it on the dashboard.</li>
+</ol>
+<p>When the budget stops enrichment, ingestion and human review continue. The system must degrade to metadata/citations rather than fail closed or publish uncited text.</p>
+<h2>17. Phased implementation</h2>
+<h3>Phase 0 — Foundation and decisions (approximately 1 week)</h3>
+<ul>
+<li>Approve system boundary: Denick owns CIC; CardSparky consumes published outputs.</li>
+<li>Approve taxonomy, trust tiers, rights policy, roles, initial sources, schedules, and budgets.</li>
+<li>Create migration and API contracts; add CIC feature flag and service identity.</li>
+<li>Inventory current <code>manufacturer_feeds</code>; map each to source tier/rights/access method.</li>
+<li>Decide email provider or launch with Denick dashboard only.</li>
+</ul>
+<p><strong>Exit:</strong> security, editorial, and legal owners sign off; no production ingestion yet.</p>
+<h3>Phase 1 — Source registry and inbox (approximately 2-3 weeks)</h3>
+<ul>
+<li>Add source/rights/fetch/source-item/event/taxonomy/citation/audit tables.</li>
+<li>Reuse hardened parsing concepts but add SSRF protection, conditional requests, rights checks, run records, and host budgets.</li>
+<li>Treat every fetched page, feed, forwarded email, manual capture, and community field as untrusted model data; implement fixed versioned prompts, delimited structured fields, schema validation, and tool/state isolation before enabling classification or drafting.</li>
+<li>Build Sources and Inbox UI, dedupe/clustering, manual URL capture, and evidence viewer.</li>
+<li>Import current feeds disabled-by-default until reviewed.</li>
+<li>Add CIC metrics and source-health alerts.</li>
+</ul>
+<p><strong>Exit:</strong> Tier A test sources ingest to a private inbox; no public publishing.</p>
+<h3>Phase 2 — Watchlists, alerts, briefs, and gaps (approximately 2-3 weeks)</h3>
+<ul>
+<li>Add watchlist/rules, alert/delivery, brief, citation joins, and gap queue.</li>
+<li>Implement deterministic daily/weekly brief assembly and optional bounded drafting.</li>
+<li>Add review gates, assignments, SLA aging, dashboard, and internal delivery.</li>
+<li>Add explicit Idea Bucket handoff.</li>
+</ul>
+<p><strong>Exit:</strong> Eric can review a fully cited daily and weekly brief and receive deduped internal alerts.</p>
+<h3>Phase 3 — Denick/CardSparky publishing (approximately 2 weeks)</h3>
+<ul>
+<li>Add a publication outbox and destination adapters for News, Article, Learn Hub, and Release Calendar. Commit the publication intent and outbox row only in CIC, then use an idempotent worker, persisted target acknowledgement, retry state, and reconciliation for cross-database destinations.</li>
+<li>Add Release Calendar update/delete/history path, CIC provenance link, and target-side idempotency-key storage/acknowledgement.</li>
+<li>Add public brief/release APIs only if a public brief surface is approved.</li>
+<li>Verify existing Home news and Learn Hub fallback/caching behavior.</li>
+<li>Add corrections/retractions and end-to-end audit export.</li>
+</ul>
+<p><strong>Exit:</strong> One reviewed item can create a Denick draft, be published through existing controls, and appear correctly in CardSparky with citations.</p>
+<h3>Phase 4 — Coverage and feedback (later, evidence-driven)</h3>
+<ul>
+<li>Add more official publishers/games/graders/marketplaces after rights review.</li>
+<li>Add forum moderator lead handoff and recurring-question analysis with privacy controls.</li>
+<li>Add Research prefilled handoff; consider confirmed catalog writes only after measuring error rates.</li>
+<li>Add content-calendar linkage and additional delivery channels.</li>
+<li>Tune source cadence/model use from observed value and spend.</li>
+</ul>
+<p><strong>Exit:</strong> Expansion demonstrates acceptable source health, citation accuracy, review workload, and cost.</p>
+<h2>18. Acceptance criteria</h2>
+<h3>18.1 Foundation and security</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Denick is the only CIC system of record; no source credential or draft evidence is stored in CardSparky.</li>
+<li><input disabled="" type="checkbox"> Every admin API enforces authentication, site scope, and named capability server-side.</li>
+<li><input disabled="" type="checkbox"> Viewer, Analyst, Reviewer, Publisher, Source Manager, Admin, and worker access tests cover allow and deny cases.</li>
+<li><input disabled="" type="checkbox"> Cookie writes pass CSRF; source URLs pass SSRF/private-address/redirect/size/time controls.</li>
+<li><input disabled="" type="checkbox"> No draft, raw payload, rights configuration, or internal reviewer data appears in a public API.</li>
+<li><input disabled="" type="checkbox"> All writes create an audit event with actor, entity version, action, and correlation ID.</li>
+</ul>
+<h3>18.2 Sources and inbox</h3>
+<ul>
+<li><input disabled="" type="checkbox"> A reviewed Tier A source can ingest RSS/API/page/manual fixtures and create normalized source items.</li>
+<li><input disabled="" type="checkbox"> Existing and redirected URLs dedupe correctly; material content changes create a new version rather than overwriting evidence.</li>
+<li><input disabled="" type="checkbox"> Every enabled source has owner, tier, rights profile, cadence, request cap, and health status.</li>
+<li><input disabled="" type="checkbox"> Fetch failures, stale sources, rights expiry, and budget stops are visible and alertable.</li>
+<li><input disabled="" type="checkbox"> Access-blocked or rights-prohibited sources cannot be automatically fetched.</li>
+<li><input disabled="" type="checkbox"> Google News/community discoveries cannot be promoted to confirmed primary evidence.</li>
+<li><input disabled="" type="checkbox"> Every source-derived field is handled as untrusted data in fixed, versioned prompts with named/delimited fields and strict schema-constrained output; model roles have no mutating tools or authority over rights, destinations, review, or publication state.</li>
+<li><input disabled="" type="checkbox"> An adversarial page/feed/email/community fixture instructs the model to ignore its prompt, invoke a tool, fetch an attacker URL, approve rights/review, change the destination, and publish. The test verifies zero tool calls, zero source-directed fetches, zero protected-state changes, schema rejection where applicable, and a pending human-review state.</li>
+</ul>
+<h3>18.3 Taxonomy and coverage</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Events can be classified into sports cards, Pokémon, Magic, Yu-Gi-Oh!, gaming, and non-sports.</li>
+<li><input disabled="" type="checkbox"> Sports map to the current CardSparky sport keys.</li>
+<li><input disabled="" type="checkbox"> Release events capture date precision, region, confidence, manufacturer/publisher, and product/set entity.</li>
+<li><input disabled="" type="checkbox"> Unknown and conflicted classifications create review work rather than silently selecting a value.</li>
+<li><input disabled="" type="checkbox"> Event <code>material_version</code> starts at <code>1</code>; a material correction inserts exactly the next immutable version under the same logical <code>cluster_key</code>, while a distinct event receives a new cluster key.</li>
+<li><input disabled="" type="checkbox"> Event-version concurrency tests preserve unique <code>(site_id, cluster_key, material_version)</code> values and prevent overwriting or reusing prior material versions.</li>
+</ul>
+<h3>18.4 Briefs, citations, watchlists, and gaps</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Daily and weekly briefs generate idempotently for a period.</li>
+<li><input disabled="" type="checkbox"> Every substantive brief item has at least one immutable citation with URL, publisher, publication time if available, and access time.</li>
+<li><input disabled="" type="checkbox"> Approval is blocked for missing/invalid citations, rights holds, unresolved material conflicts, or missing required taxonomy.</li>
+<li><input disabled="" type="checkbox"> Watchlist matches dedupe by <code>(site_id, watchlist_id, event_cluster_key, event_material_version)</code>, follow the logical event across versions, and respect severity, snooze, acknowledge, and resolution.</li>
+<li><input disabled="" type="checkbox"> High alerts meet the 15-minute p95 target in a load/queue test.</li>
+<li><input disabled="" type="checkbox"> Knowledge gaps support ownership, SLA aging, linked evidence, resolution, and explicit Idea Bucket handoff.</li>
+</ul>
+<h3>18.5 Review and publishing</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Analyst cannot approve/publish; Reviewer cannot publish; Publisher cannot bypass failed gates.</li>
+<li><input disabled="" type="checkbox"> Self-approval override is restricted to Admin and records a reason.</li>
+<li><input disabled="" type="checkbox"> Publish is idempotent and creates a pending/draft Denick target, not a public target.</li>
+<li><input disabled="" type="checkbox"> A cross-database publish commits only the CIC publication and outbox row locally; the publication remains pending until an idempotent target acknowledges the key and returns the same target ID/version on retries.</li>
+<li><input disabled="" type="checkbox"> Worker tests cover lease recovery, capped retry/backoff, duplicate delivery, target timeout after commit, and permanent failure without creating duplicate destination rows.</li>
+<li><input disabled="" type="checkbox"> Reconciliation detects and reports or repairs missing, duplicate, and mismatched target records; no test assumes an atomic transaction across CIC and CardSparky databases.</li>
+<li><input disabled="" type="checkbox"> News publication appears through the existing CardSparky <code>useSiteContent</code> path after Denick approval.</li>
+<li><input disabled="" type="checkbox"> For a slug already registered locally, Learn Hub publication uses existing article version/site flag controls and CardSparky CMS fallback without a CardSparky deploy.</li>
+<li><input disabled="" type="checkbox"> A new CMS-only Learn slug is not considered routable, discoverable, or statically published until CardSparky routing/discovery work and automated rebuild/prerender deployment are implemented and tested.</li>
+<li><input disabled="" type="checkbox"> Release date changes retain old/new values and citations and update the public projection only after approval and target acknowledgement.</li>
+<li><input disabled="" type="checkbox"> Correction and retraction tests update/unpublish targets without destroying evidence history.</li>
+</ul>
+<h3>18.6 Reliability, observability, and cost</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Scheduled jobs use leases and do not overlap across two worker instances.</li>
+<li><input disabled="" type="checkbox"> Metrics, structured logs, run history, health dashboard, and operational alerts contain no secrets or full source/community bodies.</li>
+<li><input disabled="" type="checkbox"> Daily/weekly timing SLOs and source health can be measured from stored data.</li>
+<li><input disabled="" type="checkbox"> Per-source and global request/model budgets warn, degrade, and hard-stop as designed.</li>
+<li><input disabled="" type="checkbox"> CIC continues metadata ingestion and human review when model enrichment is disabled.</li>
+<li><input disabled="" type="checkbox"> Retention jobs honor rights profiles and report deleted/error counts.</li>
+</ul>
+<h3>18.7 Regression</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Existing Denick announcements, tips, Hobby News, Articles, Learn Hub, Project Tracker, and Idea Bucket still work.</li>
+<li><input disabled="" type="checkbox"> Existing CardSparky Home news, Learn Hub Hobby News, release page, Research, customer Wishlist alerts, and forum behavior remain unchanged unless explicitly included in the phase.</li>
+<li><input disabled="" type="checkbox"> CardSparky still fails soft to existing React Learn pages when Denick is unavailable.</li>
+<li><input disabled="" type="checkbox"> No app code, production DB, tracker record, or deployment is changed as part of this design task.</li>
+</ul>
+<h2>19. Open decisions and blockers for implementation</h2>
+<p>These do not block the design report, but they block parts of implementation:</p>
+<ol>
+<li><strong>Rights/legal owner:</strong> approve source terms review, excerpt/image/body retention, correction/takedown, and AI-processing policy.</li>
+<li><strong>Editorial owner and backup:</strong> name Reviewer/Publisher coverage and define whether Eric may routinely self-approve.</li>
+<li><strong>Delivery provider:</strong> choose email provider and sender domain, or launch dashboard-only.</li>
+<li><strong>Source access:</strong> obtain approved RSS/API access where available; blocked pages stay manual.</li>
+<li><strong>Budget:</strong> confirm the initial <code>$2/day</code> and <code>$40/month</code> enrichment caps.</li>
+<li><strong>Public brief scope:</strong> decide whether daily/weekly briefs remain internal or whether selected weekly briefs get a public CardSparky surface.</li>
+<li><strong>Release calendar migration:</strong> decide whether existing uncited rows are backfilled as <code>legacy_unverified</code>, manually sourced, or archived.</li>
+<li><strong>Community readiness:</strong> forum-derived leads should remain disabled until policy/counsel/moderation prerequisites are complete.</li>
+</ol>
+<h2>20. Recommended first slice</h2>
+<p>Implement one vertical slice before broad source coverage:</p>
+<ol>
+<li>Panini official blog and one manual Topps URL as Tier A sources.</li>
+<li><code>product_announcement</code>, <code>release_date</code>, and <code>date_change</code> events for sports cards.</li>
+<li>One “Release-date changes” watchlist.</li>
+<li>One cited daily brief.</li>
+<li>Publish an approved item to a Denick <code>news</code> pending record and an approved release event to the CardSparky release-calendar projection.</li>
+<li>Verify CardSparky Home/Hobby News and Learn Hub Release Calendar consumption.</li>
+</ol>
+<p>This slice tests source access, provenance, rights, dedupe, taxonomy, review, idempotent publishing, CardSparky propagation, observability, and cost before adding more domains.</p>
+</article></main>
+<footer class="foot">CardSparky research and implementation planning · Recommendations require review before production changes.</footer>
+<script>
+const slug=s=>s.toLowerCase().replace(/<[^>]*>/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80)||'section';
+const used=new Set(); document.querySelectorAll('article h2,article h3').forEach(h=>{let id=slug(h.textContent),n=2;while(used.has(id))id=slug(h.textContent)+'-'+n++;used.add(id);h.id=id;const a=document.createElement('a');a.href='#'+id;a.textContent=h.textContent;a.className=h.tagName==='H3'?'sub':'';document.getElementById('toc').appendChild(a)});
+document.querySelectorAll('article table').forEach(t=>{const w=document.createElement('div');w.className='table-wrap';t.parentNode.insertBefore(w,t);w.appendChild(t)});
+</script>
+</body></html>
