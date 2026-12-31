@@ -8,11 +8,11 @@ function pct(done, total) { return total > 0 ? Math.round((Number(done) / Number
 // Same status-badge language as Set Finder (CT/ST/MB/CL/Pass), but showing
 // % complete for the year instead of a single set's done/not-done state.
 const PCT_PILLS = [
-  { key: 'cardTypeDone', label: 'CT', title: 'Card Type' },
-  { key: 'setTypeDone',  label: 'ST', title: 'Set Type' },
-  { key: 'mfgBrandDone', label: 'MB', title: 'Mfg/Brand' },
-  { key: 'cardListDone', label: 'CL', title: 'Card List' },
-  { key: 'passDone',     label: 'Pass', title: 'Pass/Fail' },
+  { key: 'cataloguedDone', label: 'Cat', title: 'Catalogued' },
+  { key: 'cardListDone',   label: 'CL', title: 'Card List' },
+  { key: 'cardTypeDone',   label: 'CT', title: 'Card Type' },
+  { key: 'setTypeDone',    label: 'ST', title: 'Set Type' },
+  { key: 'mfgBrandDone',   label: 'MB', title: 'Mfg/Brand' },
 ]
 function pillColor(p) {
   if (p >= 100) return { bg: 'rgba(3,194,82,0.15)', color: 'var(--green)' }
@@ -102,13 +102,17 @@ export default function YearSummary({ sport }) {
       1990: 'rgba(2,113,235,0.06)',   2000: 'rgba(229,62,62,0.06)',
       2010: 'rgba(13,148,136,0.06)', 2020: 'rgba(255,203,62,0.06)',
     }
-    return { background: colors[decade] ?? {} }
+    return colors[decade] ? { background: colors[decade] } : {}
   }
 
   if (error) return <div className="opp-error">⚠️ {error}</div>
 
   return (
-    <div>
+    <div className="ys-compact">
+      <style>{`
+        .ys-compact .btn-save, .ys-compact .btn-cancel, .ys-compact .icon-btn { padding: 0.25rem 0.6rem; font-size: 0.78rem; }
+        .ys-compact .opp-pagination button { padding: 0.18rem 0.5rem; font-size: 0.78rem; min-width: 0; }
+      `}</style>
       {/* KPI totals */}
       {totals && (
         <div className="kpi-grid" style={{ marginBottom: '1.5rem' }}>

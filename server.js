@@ -414,27 +414,28 @@ app.get('/api/:db/summary/:table', async (req, res) => {
   const { db, table } = req.params
   try {
     const p = pools[db]
-    const [[categories], [bySetType], [byCardType], [byPassFail], [byMfgBrand], [byCardType2], [byCardList], [progress]] = await Promise.all([
-      p.query(`SELECT Category, SUM(PriceInfo) AS PriceInfo, COUNT(*) AS TotalSets, SUM(CardList) AS CardList, SUM(TotalCards) AS TotalCards, SUM(TotalValue) AS TotalValue, SUM(NoValue) AS NoValue FROM \`${table}\` GROUP BY Category ORDER BY Category`),
-      p.query(`SELECT CASE WHEN SetTypeStatus=1 THEN 'Completed' ELSE 'New' END AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY SetTypeStatus ORDER BY SetTypeStatus`),
-      p.query(`SELECT CASE WHEN CardTypeStatus=1 THEN 'Completed' ELSE 'New' END AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY CardTypeStatus ORDER BY CardTypeStatus`),
-      p.query(`SELECT PassFail AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY PassFail ORDER BY PassFail`),
-      p.query(`SELECT CASE WHEN MFGBrandStatus=1 THEN 'Completed' ELSE 'New' END AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY MFGBrandStatus ORDER BY MFGBrandStatus`),
-      p.query(`SELECT COALESCE(CardType,'(Unspecified)') AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY COALESCE(CardType,'(Unspecified)') ORDER BY total DESC`),
-      p.query(`SELECT CardList AS label, COUNT(CASE WHEN PriceInfo=0 THEN 1 END) AS pi0, COUNT(CASE WHEN PriceInfo=1 THEN 1 END) AS pi1, COUNT(*) AS total FROM \`${table}\` GROUP BY CardList ORDER BY total DESC`),
-      // Completion progress for each Set Finder / TCDB flag (checkbox) across all sets.
+    const [[categories], [byCardType], [progress]] = await Promise.all([
+      // Per-category aggregates. Catalogued = sets with a built catalog
+      // (catalog_status base/full/verified), which replaces the old PriceInfo metric.
+      p.query(`SELECT Category, COUNT(*) AS TotalSets, SUM(CardList) AS CardList,
+                      SUM(TotalCards) AS TotalCards, SUM(TotalValue) AS TotalValue,
+                      SUM(CASE WHEN catalog_status IN ('base','full','verified') THEN 1 ELSE 0 END) AS Catalogued
+               FROM \`${table}\` GROUP BY Category ORDER BY Category`),
+      // Card Type breakdown: total sets + total cards per type (NULL/Insert/Parallel/Base …).
+      p.query(`SELECT COALESCE(NULLIF(CardType,''),'(NULL)') AS label, COUNT(*) AS sets, SUM(TotalCards) AS cards
+               FROM \`${table}\` GROUP BY COALESCE(NULLIF(CardType,''),'(NULL)') ORDER BY sets DESC`),
+      // Completion progress for each Set Finder flag (checkbox) across all sets.
       p.query(`SELECT COUNT(*) AS total,
                  SUM(MFGBrandStatus) AS mb,
                  SUM(CardTypeStatus) AS ct,
                  SUM(SetTypeStatus) AS st,
                  SUM(CASE WHEN CardList=1 THEN 1 ELSE 0 END) AS list,
                  SUM(CASE WHEN TCDB=1 THEN 1 ELSE 0 END) AS tcdb,
-                 SUM(CASE WHEN PriceInfo=1 THEN 1 ELSE 0 END) AS price,
-                 SUM(CASE WHEN PassFail IN ('Pass','PassPrice','PassPrice0','Complete') THEN 1 ELSE 0 END) AS passed,
+                 SUM(CASE WHEN catalog_status IN ('base','full','verified') THEN 1 ELSE 0 END) AS catalogued,
                  SUM(CASE WHEN ReleaseDate IS NOT NULL THEN 1 ELSE 0 END) AS releasedate
                FROM \`${table}\``),
     ])
-    res.json({ categories, bySetType, byCardType, byPassFail, byMfgBrand, byCardType2, byCardList, progress: progress[0] })
+    res.json({ categories, byCardType, progress: progress[0] })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -1109,7 +1110,7 @@ app.get('/api/:db/yearsummary/:table', async (req, res) => {
                 SUM(SetTypeStatus)   AS setTypeDone,
                 SUM(MFGBrandStatus)  AS mfgBrandDone,
                 SUM(CardList = 1)                  AS cardListDone,
-                SUM(PassFail IN ('Pass','PassPrice','Complete')) AS passDone
+                SUM(CASE WHEN catalog_status IN ('base','full','verified') THEN 1 ELSE 0 END) AS cataloguedDone
          FROM \`${table}\` ${whereSql} GROUP BY Year ORDER BY Year ASC LIMIT ? OFFSET ?`,
         [...params, limit, offset]),
       pools[db].query(`SELECT COUNT(DISTINCT Year) AS total FROM \`${table}\` ${whereSql}`, params),

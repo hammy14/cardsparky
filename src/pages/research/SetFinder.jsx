@@ -237,7 +237,10 @@ function EditableDate({ rowId, column, initialValue, onSave }) {
 }
 
 export default function SetFinder({ sport, variant = 'setfinder' }) {
-  const isTcdb = variant === 'tcdb'
+  // Set Finder and TCDB are one tab now: `view` toggles between the full
+  // editor and the TCDB-focused layout (which hides the Link/List cards).
+  const [view, setView] = useState(variant)
+  const isTcdb = view === 'tcdb'
   const [rows, setRows]       = useState([])
   const [total, setTotal]     = useState(0)
   const [years, setYears]     = useState([])
@@ -429,8 +432,17 @@ export default function SetFinder({ sport, variant = 'setfinder' }) {
 
   return (
     <div>
-      {/* Focus toggle + intro / active-filter summary */}
+      {/* View toggle (Set Finder / TCDB) + Focus toggle + intro / active-filter summary */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }} title="Switch between the full Set Finder editor and the TCDB-focused view">
+          {['setfinder', 'tcdb'].map(v => (
+            <button key={v} onClick={() => setView(v)}
+              style={{ padding: '0.25rem 0.7rem', fontSize: '0.8rem', border: 'none', height: 30, lineHeight: 1, cursor: 'pointer',
+                background: view === v ? 'var(--blue)' : 'var(--card)', color: view === v ? '#fff' : 'var(--text)', fontWeight: view === v ? 700 : 500 }}>
+              {v === 'tcdb' ? 'TCDB' : 'Set Finder'}
+            </button>
+          ))}
+        </div>
         <button
           className="btn-cancel"
           onClick={() => setFocusMode(f => !f)}

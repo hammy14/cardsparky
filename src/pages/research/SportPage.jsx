@@ -14,7 +14,6 @@ const PriceGuideImport = lazy(() => import('./PriceGuideImport'))
 const SUB_PAGES = [
   { key: 'summary',    label: 'Summary' },
   { key: 'set-finder', label: 'Set Finder', adminOnly: true },
-  { key: 'tcdb',       label: 'TCDB', adminOnly: true },
   { key: 'numbers',    label: 'Numbers Update', adminOnly: true },
   { key: 'set-editor', label: 'Set Editor', adminOnly: true },
   { key: 'set-cards',  label: 'Cards in Set', adminOnly: true },
@@ -60,7 +59,6 @@ export default function SportPage({ sport, onBack }) {
       <div style={{ marginTop: '1.5rem' }}>
         {activePage === 'summary'    && <Summary sport={sport} />}
         {activePage === 'set-finder' && isAdmin && <SetFinder sport={sport} />}
-        {activePage === 'tcdb'       && isAdmin && <SetFinder sport={sport} variant="tcdb" />}
         {activePage === 'numbers'    && isAdmin && <NumbersUpdate sport={sport} />}
         {activePage === 'set-editor' && isAdmin && <SetEditor sport={sport} />}
         {activePage === 'set-cards'  && isAdmin && <SetCards sport={sport} />}
